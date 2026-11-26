@@ -2822,8 +2822,8 @@ html[data-wp-dark-mode-scheme="dark"] .btn-glass:hover {
 .adp-badge > span:not(.pulse-dot):not(.dot):not(.dashicons),
 .adp-roadmap__badge > span:not(.pulse-dot):not(.dot):not(.dashicons),
 .live-chip > span:not(.pulse-dot):not(.dot):not(.dashicons),
-.btn > span:not(.pulse-dot):not(.dot):not(.dashicons),
-.aura-btn > span:not(.pulse-dot):not(.dot):not(.dashicons),
+.btn > span:not(.pulse-dot):not(.dot):not(.dashicons):not([style*="display:none"]):not([style*="display: none"]):not([hidden]),
+.aura-btn > span:not(.pulse-dot):not(.dot):not(.dashicons):not([style*="display:none"]):not([style*="display: none"]):not([hidden]),
 .tab-btn > span:not(.pulse-dot):not(.dot):not(.dashicons),
 .aura-tab-btn > span:not(.pulse-dot):not(.dot):not(.dashicons),
 .kpi-change > span:not(.pulse-dot):not(.dot):not(.dashicons) {

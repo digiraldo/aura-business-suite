@@ -242,6 +242,23 @@ class Aura_Library_Admin
             $asset_ver($css_dir . 'library-dashboard.css')
         );
 
+        // Phase 2: Cropper.js para recorte libre de portadas en el catálogo de libros
+        if ($current_page === 'aura-library-books') {
+            wp_enqueue_style(
+                'cropperjs-css',
+                'https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css',
+                array(),
+                '1.6.2'
+            );
+            wp_enqueue_script(
+                'cropperjs',
+                'https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js',
+                array(),
+                '1.6.2',
+                true
+            );
+        }
+
         // Admin scripts globales
         wp_enqueue_script(
             'aura-admin-scripts',

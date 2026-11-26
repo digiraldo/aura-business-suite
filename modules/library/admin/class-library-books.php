@@ -29,6 +29,8 @@ class Aura_Library_Books {
             'search'             => 'ajax_search',
             'lookup_isbn'        => 'ajax_lookup_isbn',
             'search_external'    => 'ajax_search_external',
+            'crop_cover'         => 'ajax_crop_cover',
+            'delete_temp_cover'  => 'ajax_delete_temp_cover',
             'create_remote_scan' => 'ajax_create_remote_scan',
             'poll_remote_scan'   => 'ajax_poll_remote_scan',
         ];
@@ -148,11 +150,14 @@ class Aura_Library_Books {
                 $row->display_status       = $row->status;
                 $row->display_status_label = $row->status_label;
             }
-            $row->cover_thumb_url = $row->cover_image_id
+            $row->cover_thumb_url    = $row->cover_image_id
                 ? ( wp_get_attachment_image_url( $row->cover_image_id, 'medium' ) ?: wp_get_attachment_image_url( $row->cover_image_id, 'full' ) )
                 : '';
-            $row->cover_full_url  = $row->cover_image_id
+            $row->cover_full_url     = $row->cover_image_id
                 ? ( wp_get_attachment_image_url( $row->cover_image_id, 'large' ) ?: wp_get_attachment_image_url( $row->cover_image_id, 'full' ) )
+                : '';
+            $row->cover_original_url = $row->cover_image_id
+                ? ( wp_get_attachment_image_url( $row->cover_image_id, 'full' ) ?: '' )
                 : '';
             $row->can_edit   = current_user_can( 'aura_library_edit' )   || current_user_can( 'manage_options' );
             $row->can_delete = current_user_can( 'aura_library_delete' ) || current_user_can( 'manage_options' );
@@ -214,8 +219,10 @@ class Aura_Library_Books {
             $year = $year ?: null;
         }
 
-        $cover_image_id = intval( $_POST['cover_image_id'] ?? 0 );
-        $cover_url      = esc_url_raw( wp_unslash( $_POST['cover_url'] ?? '' ) );
+        $cover_image_id    = intval( $_POST['cover_image_id'] ?? 0 );
+        $cover_url         = esc_url_raw( wp_unslash( $_POST['cover_url'] ?? '' ) );
+        $discard_ids_raw   = sanitize_text_field( wp_unslash( $_POST['discard_cover_ids'] ?? '' ) );
+        $discard_cover_ids = array_filter( array_map( 'absint', explode( ',', $discard_ids_raw ) ) );
         if ( ! $cover_image_id && $cover_url ) {
             $sideloaded_id = self::sideload_cover_image( $cover_url, $title );
             if ( $sideloaded_id > 0 ) {
@@ -260,6 +267,12 @@ class Aura_Library_Books {
 
             $id = $wpdb->insert_id;
 
+            foreach ( $discard_cover_ids as $did ) {
+                if ( $did > 0 && $did !== $cover_image_id ) {
+                    self::maybe_delete_unused_cover_attachment( $did, (int) $id );
+                }
+            }
+
             Aura_Library_Setup::log( 'create_book', 'book', $id, [], $data );
 
             wp_send_json_success( [
@@ -269,11 +282,13 @@ class Aura_Library_Books {
 
         } else {
             $existing = $wpdb->get_row( $wpdb->prepare(
-                "SELECT id, total_copies, available_copies FROM {$table} WHERE id = %d AND deleted_at IS NULL", $id
+                "SELECT id, total_copies, available_copies, cover_image_id FROM {$table} WHERE id = %d AND deleted_at IS NULL", $id
             ) );
             if ( ! $existing ) {
                 wp_send_json_error( [ 'message' => __( 'Libro no encontrado.', 'aura-suite' ) ] );
             }
+
+            $old_cover_id = (int) ( $existing->cover_image_id ?? 0 );
 
             // Ajustar available_copies si cambió total_copies
             $diff = $total_copies - (int) $existing->total_copies;
@@ -285,6 +300,16 @@ class Aura_Library_Books {
             $result   = $wpdb->update( $table, $data, [ 'id' => $id ] );
             if ( $result === false ) {
                 wp_send_json_error( [ 'message' => __( 'Error al actualizar el libro.', 'aura-suite' ) ] );
+            }
+
+            // Eliminar del servidor la portada anterior o borradores temporales de esta edición
+            if ( $old_cover_id > 0 && $old_cover_id !== $cover_image_id ) {
+                self::maybe_delete_unused_cover_attachment( $old_cover_id, $id );
+            }
+            foreach ( $discard_cover_ids as $did ) {
+                if ( $did > 0 && $did !== $cover_image_id && $did !== $old_cover_id ) {
+                    self::maybe_delete_unused_cover_attachment( $did, $id );
+                }
             }
 
             Aura_Library_Setup::log( 'update_book', 'book', $id, $old_data, $data );
@@ -363,11 +388,13 @@ class Aura_Library_Books {
             wp_send_json_error( [ 'message' => __( 'Libro no encontrado.', 'aura-suite' ) ] );
         }
 
-        $book->status_label    = self::get_status_label( $book->status );
-        $book->cover_full_url  = $book->cover_image_id
+        $book->status_label       = self::get_status_label( $book->status );
+        $book->cover_full_url     = $book->cover_image_id
             ? ( wp_get_attachment_image_url( $book->cover_image_id, 'large' ) ?: wp_get_attachment_image_url( $book->cover_image_id, 'full' ) ) : '';
-        $book->cover_thumb_url = $book->cover_image_id
+        $book->cover_thumb_url    = $book->cover_image_id
             ? ( wp_get_attachment_image_url( $book->cover_image_id, 'medium' ) ?: wp_get_attachment_image_url( $book->cover_image_id, 'full' ) ) : '';
+        $book->cover_original_url = $book->cover_image_id
+            ? ( wp_get_attachment_image_url( $book->cover_image_id, 'full' ) ?: '' ) : '';
 
         // Historial de préstamos (últimos 20)
         $t_contacts = $wpdb->prefix . 'aura_contacts';
@@ -1121,6 +1148,292 @@ class Aura_Library_Books {
         }
 
         return (int) $attachment_id;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // RECORTE LIBRE DE PORTADA Y LIMPIEZA DEL SERVIDOR
+    // ─────────────────────────────────────────────────────────────
+
+    /**
+     * AJAX: Recorta libremente (sin relación de aspecto fija) una portada subida en
+     * Media Library, arrastrada al dropzone o descargada por URL, y elimina el
+     * archivo original recién subido o recortes temporales previos si no están en uso.
+     */
+    public static function ajax_crop_cover(): void {
+        check_ajax_referer( self::NONCE, 'nonce' );
+
+        if (
+            ! current_user_can( 'aura_library_create' ) &&
+            ! current_user_can( 'aura_library_edit' ) &&
+            ! current_user_can( 'manage_options' )
+        ) {
+            wp_send_json_error( [ 'message' => __( 'Sin permisos para modificar portadas.', 'aura-suite' ) ] );
+        }
+
+        $book_id         = absint( $_POST['book_id'] ?? 0 );
+        $source_id       = absint( $_POST['attachment_id'] ?? 0 );
+        $discard_temp_id = absint( $_POST['discard_temp_id'] ?? 0 );
+        $delete_source   = ! empty( $_POST['delete_source'] ) && $_POST['delete_source'] !== '0';
+        $external_url    = esc_url_raw( wp_unslash( $_POST['external_url'] ?? '' ) );
+        $book_title      = sanitize_text_field( wp_unslash( $_POST['book_title'] ?? '' ) );
+
+        $saved_book_cover_id = 0;
+        if ( $book_id > 0 ) {
+            $book = self::get_by_id( $book_id );
+            if ( $book ) {
+                $saved_book_cover_id = (int) ( $book->cover_image_id ?? 0 );
+            }
+        }
+
+        require_once ABSPATH . 'wp-admin/includes/file.php';
+        require_once ABSPATH . 'wp-admin/includes/image.php';
+        require_once ABSPATH . 'wp-admin/includes/media.php';
+
+        $new_id = 0;
+
+        // Caso 1: Recorte exportado directo desde el navegador (drag & drop local o rotación WYSIWYG)
+        if ( ! empty( $_FILES['cropped_file']['tmp_name'] ) ) {
+            $file = $_FILES['cropped_file'];
+            $max_bytes = 10 * 1024 * 1024;
+            if ( (int) ( $file['size'] ?? 0 ) > $max_bytes ) {
+                wp_send_json_error( [ 'message' => __( 'La portada recortada supera el límite de 10 MB.', 'aura-suite' ) ] );
+            }
+
+            $allowed_mimes = [
+                'jpg|jpeg|jpe' => 'image/jpeg',
+                'png'          => 'image/png',
+                'webp'         => 'image/webp',
+            ];
+            $uploaded = wp_handle_upload( $file, [
+                'test_form' => false,
+                'mimes'     => $allowed_mimes,
+            ] );
+            if ( isset( $uploaded['error'] ) ) {
+                wp_send_json_error( [ 'message' => $uploaded['error'] ] );
+            }
+
+            $new_id = self::register_cover_attachment(
+                $uploaded['file'],
+                (string) $uploaded['type'],
+                $book_title
+            );
+            if ( ! $new_id ) {
+                @unlink( $uploaded['file'] );
+                wp_send_json_error( [ 'message' => __( 'No se pudo registrar la portada recortada.', 'aura-suite' ) ] );
+            }
+        } else {
+            // Caso 2: Recorte en servidor por coordenadas libres (archivo en Media Library o URL externa)
+            $crop_x = max( 0, (int) round( (float) ( $_POST['x'] ?? 0 ) ) );
+            $crop_y = max( 0, (int) round( (float) ( $_POST['y'] ?? 0 ) ) );
+            $crop_w = (int) round( (float) ( $_POST['width'] ?? 0 ) );
+            $crop_h = (int) round( (float) ( $_POST['height'] ?? 0 ) );
+
+            if ( $crop_w < 10 || $crop_h < 10 ) {
+                wp_send_json_error( [ 'message' => __( 'Selecciona un área de recorte válida (mínimo 10×10 px).', 'aura-suite' ) ] );
+            }
+
+            $tmp_download  = '';
+            $original_path = '';
+            $orig_mime     = 'image/jpeg';
+
+            if ( $source_id > 0 ) {
+                if ( ! wp_attachment_is_image( $source_id ) ) {
+                    wp_send_json_error( [ 'message' => __( 'El archivo seleccionado no es una imagen.', 'aura-suite' ) ] );
+                }
+                $original_path = (string) get_attached_file( $source_id );
+                $orig_mime     = (string) ( get_post_mime_type( $source_id ) ?: 'image/jpeg' );
+            } elseif ( $external_url && preg_match( '#^https?://#i', $external_url ) ) {
+                $tmp_download = download_url( $external_url, 15 );
+                if ( is_wp_error( $tmp_download ) ) {
+                    wp_send_json_error( [ 'message' => $tmp_download->get_error_message() ] );
+                }
+                $original_path = (string) $tmp_download;
+                $orig_mime     = function_exists( 'mime_content_type' ) ? (string) mime_content_type( $original_path ) : 'image/jpeg';
+            }
+
+            if ( ! $original_path || ! file_exists( $original_path ) ) {
+                if ( $tmp_download && file_exists( $tmp_download ) ) {
+                    @unlink( $tmp_download );
+                }
+                wp_send_json_error( [ 'message' => __( 'Archivo original de portada no encontrado.', 'aura-suite' ) ] );
+            }
+
+            $editor = wp_get_image_editor( $original_path );
+            if ( is_wp_error( $editor ) ) {
+                if ( $tmp_download && file_exists( $tmp_download ) ) {
+                    @unlink( $tmp_download );
+                }
+                wp_send_json_error( [ 'message' => $editor->get_error_message() ] );
+            }
+
+            // Ajustar coordenadas al límite real de la imagen para evitar errores por subpíxeles
+            $img_size = $editor->get_size();
+            if ( ! empty( $img_size['width'] ) && ! empty( $img_size['height'] ) ) {
+                $crop_x = min( $crop_x, max( 0, $img_size['width'] - 10 ) );
+                $crop_y = min( $crop_y, max( 0, $img_size['height'] - 10 ) );
+                $crop_w = min( $crop_w, $img_size['width'] - $crop_x );
+                $crop_h = min( $crop_h, $img_size['height'] - $crop_y );
+            }
+
+            $crop_result = $editor->crop( $crop_x, $crop_y, $crop_w, $crop_h );
+            if ( is_wp_error( $crop_result ) ) {
+                if ( $tmp_download && file_exists( $tmp_download ) ) {
+                    @unlink( $tmp_download );
+                }
+                wp_send_json_error( [ 'message' => $crop_result->get_error_message() ] );
+            }
+
+            // Sin proporción ni tamaño fijo; solo limitar escaneos enormes >1600 px manteniendo aspecto libre
+            $after_size = $editor->get_size();
+            if ( ( $after_size['width'] ?? 0 ) > 1600 || ( $after_size['height'] ?? 0 ) > 1600 ) {
+                $editor->resize( 1600, 1600, false );
+            }
+
+            if ( $orig_mime === 'image/png' ) {
+                $save_mime = 'image/png';
+                $save_ext  = 'png';
+            } elseif ( $orig_mime === 'image/webp' && function_exists( 'imagewebp' ) ) {
+                $save_mime = 'image/webp';
+                $save_ext  = 'webp';
+                $editor->set_quality( 85 );
+            } else {
+                $save_mime = 'image/jpeg';
+                $save_ext  = 'jpg';
+                $editor->set_quality( 85 );
+            }
+
+            $upload_dir = wp_upload_dir();
+            $slug       = sanitize_title( $book_title ?: 'portada-libro' );
+            $filename   = 'portada-' . $slug . '-' . time() . '-' . wp_rand( 1000, 9999 ) . '.' . $save_ext;
+            $save_path  = trailingslashit( $upload_dir['path'] ) . $filename;
+            $saved      = $editor->save( $save_path, $save_mime );
+
+            if ( $tmp_download && file_exists( $tmp_download ) ) {
+                @unlink( $tmp_download );
+            }
+
+            if ( is_wp_error( $saved ) ) {
+                wp_send_json_error( [ 'message' => $saved->get_error_message() ] );
+            }
+
+            $new_id = self::register_cover_attachment( $saved['path'], $save_mime, $book_title );
+            if ( ! $new_id ) {
+                @unlink( $saved['path'] );
+                wp_send_json_error( [ 'message' => __( 'Error al guardar la portada recortada.', 'aura-suite' ) ] );
+            }
+        }
+
+        $deleted_source = false;
+        // Borrar de inmediato el original recién subido (si NO es la portada actualmente guardada de este libro)
+        if ( $delete_source && $source_id > 0 && $source_id !== $new_id && $source_id !== $saved_book_cover_id ) {
+            $deleted_source = self::maybe_delete_unused_cover_attachment( $source_id, $book_id );
+        }
+        // Limpiar recorte temporal previo de esta misma sesión de modal si volvió a recortar
+        if ( $discard_temp_id > 0 && $discard_temp_id !== $new_id && $discard_temp_id !== $saved_book_cover_id ) {
+            self::maybe_delete_unused_cover_attachment( $discard_temp_id, $book_id );
+        }
+
+        $thumb_url = wp_get_attachment_image_url( $new_id, 'medium' ) ?: wp_get_attachment_image_url( $new_id, 'full' );
+        $full_url  = wp_get_attachment_image_url( $new_id, 'full' ) ?: $thumb_url;
+
+        wp_send_json_success( [
+            'attachment_id'  => $new_id,
+            'thumb_url'      => $thumb_url,
+            'full_url'       => $full_url,
+            'deleted_source' => $deleted_source,
+            'is_saved_book'  => ( $saved_book_cover_id > 0 && $source_id === $saved_book_cover_id ),
+        ] );
+    }
+
+    /**
+     * AJAX: Limpia adjuntos temporales de portada si el usuario cancela antes de guardar el libro.
+     */
+    public static function ajax_delete_temp_cover(): void {
+        check_ajax_referer( self::NONCE, 'nonce' );
+
+        if (
+            ! current_user_can( 'aura_library_create' ) &&
+            ! current_user_can( 'aura_library_edit' ) &&
+            ! current_user_can( 'manage_options' )
+        ) {
+            wp_send_json_error( [ 'message' => __( 'Sin permisos.', 'aura-suite' ) ] );
+        }
+
+        $ids_raw = sanitize_text_field( wp_unslash( $_POST['attachment_ids'] ?? '' ) );
+        $ids     = array_filter( array_map( 'absint', explode( ',', $ids_raw ) ) );
+        $deleted = 0;
+
+        foreach ( $ids as $att_id ) {
+            if ( self::maybe_delete_unused_cover_attachment( $att_id, 0 ) ) {
+                $deleted++;
+            }
+        }
+
+        wp_send_json_success( [ 'deleted' => $deleted ] );
+    }
+
+    /**
+     * Registra la imagen de portada recortada en la Media Library con título legible.
+     */
+    private static function register_cover_attachment( string $file_path, string $mime, string $book_title = '' ): int {
+        $post_title = $book_title !== ''
+            ? $book_title
+            : sanitize_file_name( pathinfo( $file_path, PATHINFO_FILENAME ) );
+
+        $attachment_id = wp_insert_attachment( [
+            'post_mime_type' => $mime,
+            'post_title'     => $post_title,
+            'post_content'   => '',
+            'post_status'    => 'inherit',
+        ], $file_path );
+
+        if ( ! $attachment_id || is_wp_error( $attachment_id ) ) {
+            return 0;
+        }
+
+        $metadata = wp_generate_attachment_metadata( $attachment_id, $file_path );
+        if ( is_array( $metadata ) ) {
+            wp_update_attachment_metadata( $attachment_id, $metadata );
+        }
+
+        return (int) $attachment_id;
+    }
+
+    /**
+     * Elimina físicamente del servidor un adjunto de portada siempre que no esté
+     * asignado a otro libro ni sea imagen destacada de otro contenido de WordPress.
+     */
+    private static function maybe_delete_unused_cover_attachment( int $attachment_id, int $exclude_book_id = 0 ): bool {
+        if ( $attachment_id <= 0 || get_post_type( $attachment_id ) !== 'attachment' ) {
+            return false;
+        }
+
+        global $wpdb;
+        $table = $wpdb->prefix . 'aura_library_books';
+
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $used_by_books = (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COUNT(*) FROM {$table} WHERE cover_image_id = %d AND id != %d",
+                $attachment_id,
+                $exclude_book_id
+            )
+        );
+        if ( $used_by_books > 0 ) {
+            return false;
+        }
+
+        $used_by_posts = (int) $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = '_thumbnail_id' AND meta_value = %s",
+                (string) $attachment_id
+            )
+        );
+        if ( $used_by_posts > 0 ) {
+            return false;
+        }
+
+        return (bool) wp_delete_attachment( $attachment_id, true );
     }
 
     // ─────────────────────────────────────────────────────────────

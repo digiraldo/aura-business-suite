@@ -501,6 +501,7 @@ Responde todos los campos en [IDIOMA_BUSQUEDA] y busca la carátula del libro.' 
             </label>
             <input type="hidden" id="aura-lib-f-cover-id" name="cover_image_id" value="0">
             <input type="hidden" id="aura-lib-f-cover-url" name="cover_url" value="">
+            <input type="hidden" id="aura-lib-f-discard-cover-ids" name="discard_cover_ids" value="">
 
             <div class="aura-lib-dropzone" id="aura-lib-dropzone">
                 <div id="aura-lib-cover-preview" class="aura-lib-dz-preview-wrap">
@@ -514,6 +515,10 @@ Responde todos los campos en [IDIOMA_BUSQUEDA] y busca la carátula del libro.' 
                     <button type="button" id="aura-lib-btn-select-cover" class="btn btn-glass btn-sm btn-lift">
                         <span class="dashicons dashicons-upload"></span>
                         <?php esc_html_e( 'Seleccionar imagen', 'aura-suite' ); ?>
+                    </button>
+                    <button type="button" id="aura-lib-btn-edit-cover" class="btn btn-indigo btn-sm btn-lift" style="display:none;">
+                        <span class="dashicons dashicons-image-crop"></span>
+                        <?php esc_html_e( 'Editar', 'aura-suite' ); ?>
                     </button>
                     <button type="button" id="aura-lib-btn-remove-cover" class="btn btn-rose btn-sm btn-lift" style="display:none;">
                         🗑️ <?php esc_html_e( 'Quitar portada', 'aura-suite' ); ?>

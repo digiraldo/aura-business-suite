@@ -284,7 +284,7 @@ wp_enqueue_script(
 wp_enqueue_script(
     'aura-lib-books',
     AURA_PLUGIN_URL . 'assets/js/library-books.js',
-    ['jquery', 'datatables-responsive-js', 'aura-ui-core', 'html5-qrcode', 'wp-i18n'],
+    ['jquery', 'datatables-responsive-js', 'aura-ui-core', 'html5-qrcode', 'cropperjs', 'wp-i18n'],
     $books_js_ver,
     true
 
@@ -292,7 +292,7 @@ wp_enqueue_script(
 wp_enqueue_style(
     'aura-lib-books-css',
     AURA_PLUGIN_URL . 'assets/css/library-books.css',
-    ['aura-design-system'],
+    ['aura-design-system', 'cropperjs-css'],
     $books_css_ver
 );
 // Media uploader para modal de form
@@ -570,6 +570,63 @@ if (!isset($aura_ai_modal_locales[$aura_ai_modal_active])) {
             </button>
             <button type="button" class="btn btn-glass btn-lift aura-lib-ai-modal-close" data-ai-modal-close="1">
                 <?php esc_html_e('Cerrar', 'aura-suite'); ?>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Recorte Libre de Portada (Cropper.js sin tamaño fijo) -->
+<div id="aura-lib-crop-modal" class="aura-lib-crop-modal-overlay" style="display:none;" role="dialog"
+    aria-modal="true" aria-labelledby="aura-lib-crop-title" aria-hidden="true">
+    <div class="aura-modal-container aura-lib-modal-container aura-lib-crop-modal-container">
+        <div class="aura-modal-header">
+            <div>
+                <h2 id="aura-lib-crop-title">✂️ <?php esc_html_e('Recortar portada del libro', 'aura-suite'); ?></h2>
+                <p class="aura-lib-crop-subtitle"><?php esc_html_e('Ajusta libremente las esquinas para eliminar los márgenes del escaneo. La imagen anterior se eliminará del servidor para ahorrar espacio.', 'aura-suite'); ?></p>
+            </div>
+            <button type="button" class="aura-modal-close aura-lib-crop-close" data-crop-modal-close="1"
+                aria-label="<?php esc_attr_e('Cerrar', 'aura-suite'); ?>"
+                title="<?php esc_attr_e('Cerrar', 'aura-suite'); ?>">✕</button>
+        </div>
+        <div class="aura-modal-body aura-lib-crop-modal-body">
+            <div class="aura-lib-crop-toolbar">
+                <div class="aura-lib-crop-tools">
+                    <button type="button" class="btn btn-glass btn-sm" id="aura-lib-crop-rotate-left" title="<?php esc_attr_e('Rotar 90° a la izquierda', 'aura-suite'); ?>">
+                        ⟲ <?php esc_html_e('Rotar -90°', 'aura-suite'); ?>
+                    </button>
+                    <button type="button" class="btn btn-glass btn-sm" id="aura-lib-crop-rotate-right" title="<?php esc_attr_e('Rotar 90° a la derecha', 'aura-suite'); ?>">
+                        ⟳ <?php esc_html_e('Rotar +90°', 'aura-suite'); ?>
+                    </button>
+                    <button type="button" class="btn btn-glass btn-sm" id="aura-lib-crop-zoom-out" title="<?php esc_attr_e('Alejar imagen', 'aura-suite'); ?>">
+                        🔍−
+                    </button>
+                    <button type="button" class="btn btn-glass btn-sm" id="aura-lib-crop-zoom-in" title="<?php esc_attr_e('Acercar imagen', 'aura-suite'); ?>">
+                        🔍+
+                    </button>
+                    <button type="button" class="btn btn-glass btn-sm" id="aura-lib-crop-reset" title="<?php esc_attr_e('Restablecer recuadro de recorte', 'aura-suite'); ?>">
+                        ↺ <?php esc_html_e('Restablecer', 'aura-suite'); ?>
+                    </button>
+                </div>
+                <span class="aura-lib-crop-dims-badge" id="aura-lib-crop-dims">
+                    <?php esc_html_e('Recorte libre', 'aura-suite'); ?>
+                </span>
+            </div>
+            <div class="aura-lib-crop-stage-wrap">
+                <div class="aura-lib-crop-stage" id="aura-lib-crop-stage">
+                    <img id="aura-lib-crop-img" src="" alt="<?php esc_attr_e('Vista previa para recortar portada', 'aura-suite'); ?>">
+                </div>
+            </div>
+        </div>
+        <div class="aura-modal-footer aura-lib-modal-footer">
+            <button type="button" class="btn btn-glass btn-lift" id="aura-lib-crop-cancel">
+                <?php esc_html_e('Cancelar', 'aura-suite'); ?>
+            </button>
+            <button type="button" class="btn btn-glass btn-lift" id="aura-lib-crop-use-original" style="display:none;">
+                <?php esc_html_e('Usar sin recortar', 'aura-suite'); ?>
+            </button>
+            <button type="button" class="btn btn-shimmer btn-indigo btn-lift" id="aura-lib-crop-apply">
+                <span class="dashicons dashicons-image-crop"></span>
+                <span class="aura-lib-crop-apply-label"><?php esc_html_e('Recortar y usar portada', 'aura-suite'); ?></span>
             </button>
         </div>
     </div>

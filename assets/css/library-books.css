@@ -1007,9 +1007,23 @@ html[data-wp-dark-mode-scheme="dark"] .aura-lib-ai-modal-lang-select,
     gap: 12px;
 }
 
+.aura-lib-btn-save-main .aura-lib-btn-loading {
+    display: none;
+    align-items: center;
+    gap: 6px;
+}
+
 .aura-lib-btn-save-main.saving {
-    opacity: 0.75;
+    opacity: 0.78;
     cursor: not-allowed;
+}
+
+.aura-lib-btn-save-main.saving .aura-lib-btn-label {
+    display: none !important;
+}
+
+.aura-lib-btn-save-main.saving .aura-lib-btn-loading {
+    display: inline-flex !important;
 }
 
 /* ── Input wrapper con icono validación ── */
@@ -1336,6 +1350,154 @@ html[data-wp-dark-mode-scheme="dark"] .aura-lib-dewey-desc {
     display: flex;
     flex-direction: column;
     gap: 8px;
+}
+
+/* ── Modal de Recorte Libre de Portada ── */
+.aura-lib-crop-modal-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 1000020 !important;
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.aura-lib-crop-modal-container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 880px !important;
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.aura-lib-crop-subtitle {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: var(--aura-text-muted, #64748b);
+    line-height: 1.4;
+}
+
+.aura-lib-crop-modal-body {
+    padding: 14px 20px 18px;
+    overflow-y: auto;
+}
+
+.aura-lib-crop-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.aura-lib-crop-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.aura-lib-crop-dims-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--aura-surface-alt, #f1f5f9);
+    border: 1px solid var(--aura-border, #e2e8f0);
+    color: var(--aura-text-secondary, #475569);
+}
+
+.aura-lib-crop-stage-wrap {
+    width: 100%;
+    min-height: 280px;
+    max-height: 62vh;
+    padding: 14px;
+    border-radius: 12px;
+    background: radial-gradient(circle at center, rgba(30, 41, 59, 0.55) 0%, #0b1120 100%);
+    border: 1px solid var(--aura-border, rgba(148, 163, 184, 0.25));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.aura-lib-crop-stage {
+    display: block;
+    position: relative;
+    margin: 0 auto;
+    max-width: 100%;
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.aura-lib-crop-stage img {
+    display: block;
+    max-width: 100%;
+}
+
+/* Estética profesional para Cropper.js sin cuadrícula artificial */
+.aura-lib-crop-stage .cropper-bg {
+    background-image: none !important;
+    background-color: transparent !important;
+}
+
+.aura-lib-crop-stage .cropper-modal {
+    background-color: #020617;
+    opacity: 0.65;
+}
+
+.aura-lib-crop-stage .cropper-view-box {
+    outline: 2px solid #818cf8;
+    outline-color: rgba(129, 140, 248, 0.95);
+}
+
+.aura-lib-crop-stage .cropper-line {
+    background-color: #818cf8;
+}
+
+.aura-lib-crop-stage .cropper-dashed {
+    border-color: rgba(255, 255, 255, 0.45);
+}
+
+.aura-lib-crop-stage .cropper-point {
+    width: 10px;
+    height: 10px;
+    opacity: 0.95;
+    background-color: #6366f1;
+    border-radius: 2px;
+}
+
+.aura-lib-crop-stage .cropper-point.point-nw,
+.aura-lib-crop-stage .cropper-point.point-ne,
+.aura-lib-crop-stage .cropper-point.point-sw,
+.aura-lib-crop-stage .cropper-point.point-se {
+    width: 13px;
+    height: 13px;
+    border: 2px solid #ffffff;
+    border-radius: 3px;
+    background-color: #4f46e5;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+.aura-lib-spin {
+    animation: auraLibSpin 0.9s linear infinite;
+}
+
+@keyframes auraLibSpin {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
 }
 
 @keyframes auraShake {
@@ -2041,6 +2203,14 @@ html[data-wp-dark-mode-scheme="dark"] .aura-lib-child-card,
 .aura-dark-mode .aura-lib-child-card,
 body.admin-color-midnight .aura-lib-child-card {
     background: var(--aura-surface, #16152b);
+    color: var(--aura-text, #f0efff);
+}
+[data-theme="dark"] .aura-lib-crop-dims-badge,
+.wp-dark-mode-active .aura-lib-crop-dims-badge,
+html[data-wp-dark-mode-scheme="dark"] .aura-lib-crop-dims-badge,
+.aura-dark-mode .aura-lib-crop-dims-badge {
+    background: var(--aura-surface-alt, #1f1d38);
+    border-color: var(--aura-border, rgba(255, 255, 255, 0.14));
     color: var(--aura-text, #f0efff);
 }
 [data-theme="dark"] .aura-child-meta-item,

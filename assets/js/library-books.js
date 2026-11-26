@@ -17,8 +17,14 @@
     var currentPage = 1;
     var perPage     = 20;
     var totalPages  = 1;
-    var _booksTable = null;
-    var _booksMap   = {};
+    var _booksTable           = null;
+    var _booksMap             = {};
+    var _coverCropper         = null;
+    var _cropState            = null;
+    var _savedBookCoverId     = 0;
+    var _currentCoverCropSrc  = '';
+    var _tempCoverIds         = [];
+    var _bookFormSavedSuccess = false;
 
     // ──────────────────────────────────────────────────────────────
     // INIT
@@ -309,6 +315,13 @@
         if (!window.__auraLibAiEscBound) {
             window.__auraLibAiEscBound = true;
             window.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && $('#aura-lib-crop-modal').hasClass('active')) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+                    closeCoverCropModal();
+                    return;
+                }
                 if (e.key === 'Escape' && $('#aura-lib-ai-picker-modal').hasClass('is-open')) {
                     e.preventDefault();
                     e.stopPropagation();
@@ -318,7 +331,7 @@
             }, true);
         }
         $(document).on('keydown', function (e) {
-            if (e.key === 'Escape' && !$('#aura-lib-ai-picker-modal').hasClass('is-open')) {
+            if (e.key === 'Escape' && !$('#aura-lib-crop-modal').hasClass('active') && !$('#aura-lib-ai-picker-modal').hasClass('is-open')) {
                 closeAllModals();
             }
         });
@@ -448,13 +461,49 @@
             }
         });
 
-        // Media uploader (portada)
+        // Media uploader / recorte / quitar portada
         $(document).on('click', '#aura-lib-btn-select-cover', function (e) {
             e.preventDefault();
             openMediaUploader();
         });
+        $(document).on('click', '#aura-lib-btn-edit-cover', function (e) {
+            e.preventDefault();
+            openEditCurrentCover();
+        });
         $(document).on('click', '#aura-lib-btn-remove-cover', function () {
             removeCover();
+        });
+
+        // Modal de recorte libre de portada
+        $(document).on('click', '#aura-lib-crop-cancel, [data-crop-modal-close="1"]', function (e) {
+            e.preventDefault();
+            closeCoverCropModal();
+        });
+        $(document).on('click', '#aura-lib-crop-modal', function (e) {
+            if (e.target === this) {
+                closeCoverCropModal();
+            }
+        });
+        $(document).on('click', '#aura-lib-crop-rotate-left', function () {
+            rotateCoverCrop(-90);
+        });
+        $(document).on('click', '#aura-lib-crop-rotate-right', function () {
+            rotateCoverCrop(90);
+        });
+        $(document).on('click', '#aura-lib-crop-zoom-in', function () {
+            if (_coverCropper) _coverCropper.zoom(0.12);
+        });
+        $(document).on('click', '#aura-lib-crop-zoom-out', function () {
+            if (_coverCropper) _coverCropper.zoom(-0.12);
+        });
+        $(document).on('click', '#aura-lib-crop-reset', function () {
+            resetCoverCrop();
+        });
+        $(document).on('click', '#aura-lib-crop-use-original', function () {
+            useOriginalWithoutCrop();
+        });
+        $(document).on('click', '#aura-lib-crop-apply', function () {
+            applyCoverCrop();
         });
 
         // Validación ISBN en tiempo real (legacy handler kept)
@@ -869,8 +918,13 @@
         updateCharCounter($('#aura-lib-f-title'), '#aura-lib-f-title', 255);
 
         // Portada
-        if (b.cover_image_id && b.cover_thumb_url) {
-            setDropzoneCover(b.cover_thumb_url, b.cover_image_id);
+        _savedBookCoverId = parseInt(b.cover_image_id, 10) || 0;
+        if (_savedBookCoverId && (b.cover_thumb_url || b.cover_full_url || b.cover_original_url)) {
+            setDropzoneCover(
+                b.cover_thumb_url || b.cover_full_url || b.cover_original_url,
+                _savedBookCoverId,
+                b.cover_original_url || b.cover_full_url || b.cover_thumb_url
+            );
         }
 
         $('.aura-lib-manual-input').each(function () { syncManualFieldState($(this)); });
@@ -884,11 +938,18 @@
     }
 
     function resetForm() {
+        cleanupUnsavedTempCovers();
+        closeCoverCropModal();
         var form = document.getElementById('aura-lib-book-form');
         if (form) form.reset();
         $('#aura-lib-book-id').val(0);
         $('#aura-lib-f-cover-id').val(0);
         $('#aura-lib-f-cover-url').val('');
+        $('#aura-lib-f-discard-cover-ids').val('');
+        _savedBookCoverId     = 0;
+        _currentCoverCropSrc  = '';
+        _tempCoverIds         = [];
+        _bookFormSavedSuccess = false;
         $('#aura-lib-quick-isbn').val('');
         stopBarcodeScanner();
         stopRemoteScan();
@@ -896,7 +957,7 @@
             .html('<span class="dashicons dashicons-format-image aura-lib-cover-placeholder"></span>' +
                   '<div class="aura-lib-dz-hint"><strong>' + escHtml(__('Arrastra una imagen aquí', 'aura-suite')) + '</strong><span>' + escHtml(__('o', 'aura-suite')) + '</span></div>');
         $('#aura-lib-dropzone').removeClass('has-image dragover');
-        $('#aura-lib-btn-remove-cover').hide();
+        $('#aura-lib-btn-edit-cover, #aura-lib-btn-remove-cover').hide();
         $('.aura-lib-isbn-error').hide();
         $('#aura-lib-isbn-icon').removeClass('valid invalid');
         $('#aura-lib-dewey-label').text('');
@@ -1045,20 +1106,33 @@
     }
 
     // ──────────────────────────────────────────────────────────────
-    // DROPPED FILE (drag & drop de imagen)
+    // DROPPED FILE (drag & drop de imagen -> recorte libre y subida directa)
     // ──────────────────────────────────────────────────────────────
     function handleDroppedFile(file) {
-        if (!file.type.startsWith('image/')) {
+        if (!file || !file.type || !file.type.startsWith('image/')) {
             showToast(__('El archivo debe ser una imagen.', 'aura-suite'), 'error');
+            return;
+        }
+        if (file.size > 15 * 1024 * 1024) {
+            showToast(__('La imagen supera el máximo permitido (15 MB).', 'aura-suite'), 'error');
             return;
         }
         var reader = new FileReader();
         reader.onload = function (e) {
-            setDropzoneCover(e.target.result, 0);
+            if (typeof Cropper !== 'undefined') {
+                openCoverCropModal({
+                    mode:          'blob',
+                    file:          file,
+                    imageUrl:      e.target.result,
+                    mimeType:      file.type,
+                    isFreshUpload: true,
+                    allowSkipCrop: false
+                });
+            } else {
+                showToast(__('Editor de recorte no disponible. Usa "Seleccionar imagen".', 'aura-suite'), 'error');
+            }
         };
         reader.readAsDataURL(file);
-        // Note: we can only preview local; to upload properly, we still need WP Media
-        showToast(__('Vista previa local. Usa "Seleccionar imagen" para cargar al servidor.', 'aura-suite'), 'error');
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -1094,11 +1168,54 @@
     // ──────────────────────────────────────────────────────────────
     // COVER HELPERS
     // ──────────────────────────────────────────────────────────────
-    function setDropzoneCover(src, attachmentId) {
-        $('#aura-lib-f-cover-id').val(attachmentId);
+    function trackTempCoverId(id) {
+        id = parseInt(id, 10) || 0;
+        if (id > 0 && id !== _savedBookCoverId && _tempCoverIds.indexOf(id) === -1) {
+            _tempCoverIds.push(id);
+        }
+        syncDiscardCoverIds();
+    }
+
+    function syncDiscardCoverIds() {
+        var activeId = parseInt($('#aura-lib-f-cover-id').val(), 10) || 0;
+        var discard  = _tempCoverIds.filter(function (id) {
+            return id > 0 && id !== activeId && id !== _savedBookCoverId;
+        });
+        $('#aura-lib-f-discard-cover-ids').val(discard.join(','));
+    }
+
+    function cleanupUnsavedTempCovers() {
+        if (_bookFormSavedSuccess || !_tempCoverIds.length) {
+            return;
+        }
+        var toDelete = _tempCoverIds.filter(function (id) {
+            return id > 0 && id !== _savedBookCoverId;
+        });
+        _tempCoverIds = [];
+        $('#aura-lib-f-discard-cover-ids').val('');
+        if (!toDelete.length) {
+            return;
+        }
+        $.post(cfg.ajaxurl, {
+            action:         'aura_library_books_delete_temp_cover',
+            nonce:          cfg.nonce,
+            attachment_ids: toDelete.join(',')
+        });
+    }
+
+    function setDropzoneCover(src, attachmentId, fullCropUrl) {
+        var cleanId = parseInt(attachmentId, 10) || 0;
+        $('#aura-lib-f-cover-id').val(cleanId);
         $('#aura-lib-cover-preview').html('<img src="' + escAttr(src) + '" alt="">');
         $('#aura-lib-dropzone').addClass('has-image');
-        $('#aura-lib-btn-remove-cover').show();
+        _currentCoverCropSrc = fullCropUrl || src || '';
+        syncDiscardCoverIds();
+        if (cleanId > 0 || _currentCoverCropSrc) {
+            $('#aura-lib-btn-edit-cover, #aura-lib-btn-remove-cover').show();
+        } else {
+            $('#aura-lib-btn-edit-cover').hide();
+            $('#aura-lib-btn-remove-cover').show();
+        }
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -1117,6 +1234,7 @@
         setSaveLoading(true);
         $('.aura-lib-save-msg').hide();
 
+        syncDiscardCoverIds();
         var formData = $('#aura-lib-book-form').serializeArray();
         var postData = { action: 'aura_library_books_save', nonce: cfg.nonce };
         $.each(formData, function (i, field) { postData[field.name] = field.value; });
@@ -1129,6 +1247,8 @@
                 showSaveMsg(msg, 'error');
                 return;
             }
+            _bookFormSavedSuccess = true;
+            _tempCoverIds         = [];
             showToast(cfg.txt.saved || __('Libro guardado correctamente.', 'aura-suite'), 'success');
             closeAllModals();
             setTimeout(function () { window.location.reload(); }, 450);
@@ -1320,39 +1440,385 @@
     }
 
     // ──────────────────────────────────────────────────────────────
-    // MEDIA UPLOADER (PORTADA)
+    // MEDIA UPLOADER & RECORTE LIBRE DE PORTADA
     // ──────────────────────────────────────────────────────────────
     var mediaFrame = null;
     function openMediaUploader() {
         if (mediaFrame) { mediaFrame.open(); return; }
 
         mediaFrame = wp.media({
-            title  : 'Seleccionar portada del libro',
-            button : { text: 'Usar esta imagen' },
+            title  : __('Seleccionar portada del libro', 'aura-suite'),
+            button : { text: __('Seleccionar y recortar', 'aura-suite') },
             multiple: false,
             library : { type: 'image' },
         });
 
         mediaFrame.on('select', function () {
             var attachment = mediaFrame.state().get('selection').first().toJSON();
-            var thumbUrl = (attachment.sizes && attachment.sizes.thumbnail)
-                ? attachment.sizes.thumbnail.url
-                : attachment.url;
-            $('#aura-lib-f-cover-url').val('');
-            setDropzoneCover(thumbUrl, attachment.id);
+            var fullUrl    = attachment.url || '';
+            var thumbUrl   = (attachment.sizes && attachment.sizes.medium)
+                ? attachment.sizes.medium.url
+                : ((attachment.sizes && attachment.sizes.thumbnail) ? attachment.sizes.thumbnail.url : fullUrl);
+
+            if (typeof Cropper !== 'undefined' && fullUrl) {
+                openCoverCropModal({
+                    mode:          'attachment',
+                    attachmentId:  attachment.id,
+                    imageUrl:      fullUrl,
+                    fallbackThumb: thumbUrl,
+                    mimeType:      attachment.mime || 'image/jpeg',
+                    isFreshUpload: true,
+                    allowSkipCrop: true
+                });
+            } else {
+                $('#aura-lib-f-cover-url').val('');
+                setDropzoneCover(thumbUrl, attachment.id, fullUrl);
+            }
         });
 
         mediaFrame.open();
     }
 
+    function openEditCurrentCover() {
+        var coverId  = parseInt($('#aura-lib-f-cover-id').val(), 10) || 0;
+        var extUrl   = $.trim($('#aura-lib-f-cover-url').val() || '');
+        var previewSrc = $('#aura-lib-cover-preview img').attr('src') || '';
+        var cropSrc  = _currentCoverCropSrc || extUrl || previewSrc;
+
+        if (!cropSrc) {
+            showToast(__('No hay portada cargada para recortar.', 'aura-suite'), 'error');
+            return;
+        }
+        if (typeof Cropper === 'undefined') {
+            showToast(__('No se pudo cargar el editor de recorte. Recarga la página.', 'aura-suite'), 'error');
+            return;
+        }
+
+        openCoverCropModal({
+            mode:          coverId > 0 ? 'attachment' : 'url',
+            attachmentId:  coverId,
+            imageUrl:      cropSrc,
+            mimeType:      'image/jpeg',
+            isFreshUpload: false,
+            allowSkipCrop: false
+        });
+    }
+
+    function openCoverCropModal(opts) {
+        closeCoverCropModal();
+
+        _cropState = $.extend({
+            mode:          'attachment',
+            attachmentId:  0,
+            imageUrl:      '',
+            fallbackThumb: '',
+            mimeType:      'image/jpeg',
+            file:          null,
+            isFreshUpload: false,
+            allowSkipCrop: false,
+            rotated:       0
+        }, opts || {});
+
+        var $modal = $('#aura-lib-crop-modal');
+        var $img   = $('#aura-lib-crop-img');
+
+        if ($modal.length && $modal.parent()[0] !== document.body) {
+            $modal.appendTo(document.body);
+        }
+
+        if (_cropState.allowSkipCrop) {
+            $('#aura-lib-crop-use-original').show();
+        } else {
+            $('#aura-lib-crop-use-original').hide();
+        }
+
+        $('#aura-lib-crop-dims').text(__('Recorte libre', 'aura-suite'));
+        setCropApplyLoading(false);
+
+        $img.removeAttr('crossorigin');
+        if (_cropState.mode === 'url' && /^https?:\/\//i.test(_cropState.imageUrl)) {
+            $img.attr('crossorigin', 'anonymous');
+        }
+        $img.attr('src', _cropState.imageUrl);
+
+        $modal.css('display', 'flex').attr('aria-hidden', 'false').addClass('active is-active');
+
+        $img.off('load.libcrop error.libcrop').on('load.libcrop', function () {
+            if (typeof Cropper === 'undefined') return;
+            if (_coverCropper) {
+                try { _coverCropper.destroy(); } catch (e) {}
+                _coverCropper = null;
+            }
+
+            var natW = $img[0].naturalWidth  || 600;
+            var natH = $img[0].naturalHeight || 800;
+            if (_cropState) {
+                _cropState.natW = natW;
+                _cropState.natH = natH;
+            }
+
+            var fit = computeCropStageSize(natW, natH, 0);
+            $('#aura-lib-crop-stage').css({ width: fit.w + 'px', height: fit.h + 'px' });
+
+            _coverCropper = new Cropper($img[0], {
+                aspectRatio:        NaN,
+                viewMode:           1,
+                dragMode:           'crop',
+                autoCropArea:       0.94,
+                responsive:         true,
+                restore:            false,
+                background:         false,
+                guides:             true,
+                center:             true,
+                highlight:          true,
+                zoomOnWheel:        true,
+                minContainerWidth:  fit.w,
+                minContainerHeight: fit.h,
+                checkCrossOrigin:   false,
+                ready: function () {
+                    fitCropperCanvasAndBox(fit.w, fit.h, 0.94);
+                },
+                crop: function (event) {
+                    var w = Math.max(0, Math.round(event.detail.width || 0));
+                    var h = Math.max(0, Math.round(event.detail.height || 0));
+                    $('#aura-lib-crop-dims').text(w && h ? (w + ' × ' + h + ' px · ' + __('Libre', 'aura-suite')) : __('Recorte libre', 'aura-suite'));
+                }
+            });
+        }).on('error.libcrop', function () {
+            if ($img.attr('crossorigin')) {
+                // Reintentar sin crossorigin cuando el servidor remoto no envía cabeceras CORS (el recorte se hará en servidor)
+                $img.removeAttr('crossorigin').attr('src', _cropState.imageUrl);
+                _cropState.corsBlocked = true;
+            }
+        });
+
+        if ($img[0] && $img[0].complete && $img[0].naturalWidth) {
+            $img.trigger('load.libcrop');
+        }
+    }
+
+    function computeCropStageSize(natW, natH, rotatedDeg) {
+        var swapped = Math.abs(rotatedDeg % 180) === 90;
+        var w       = Math.max(1, swapped ? natH : natW);
+        var h       = Math.max(1, swapped ? natW : natH);
+        var $wrap   = $('.aura-lib-crop-stage-wrap');
+        var maxW    = Math.max(280, Math.floor(($wrap.innerWidth() || 760) - 28));
+        var maxH    = Math.max(300, Math.min(Math.round(window.innerHeight * 0.56), 520));
+        var ratio   = w / h;
+
+        var fitW = maxW;
+        var fitH = Math.round(fitW / ratio);
+        if (fitH > maxH) {
+            fitH = maxH;
+            fitW = Math.max(180, Math.round(fitH * ratio));
+        }
+        return { w: fitW, h: fitH };
+    }
+
+    function fitCropperCanvasAndBox(fitW, fitH, areaRatio) {
+        if (!_coverCropper) return;
+        var ratio = areaRatio || 0.94;
+        _coverCropper.setCanvasData({
+            left:   0,
+            top:    0,
+            width:  fitW,
+            height: fitH
+        });
+        var cw = Math.max(40, Math.round(fitW * ratio));
+        var ch = Math.max(40, Math.round(fitH * ratio));
+        _coverCropper.setCropBoxData({
+            left:   Math.round((fitW - cw) / 2),
+            top:    Math.round((fitH - ch) / 2),
+            width:  cw,
+            height: ch
+        });
+    }
+
+    function rotateCoverCrop(delta) {
+        if (!_coverCropper || !_cropState) return;
+        _cropState.rotated = ((_cropState.rotated || 0) + delta) % 360;
+        var fit = computeCropStageSize(_cropState.natW || 600, _cropState.natH || 800, _cropState.rotated);
+        $('#aura-lib-crop-stage').css({ width: fit.w + 'px', height: fit.h + 'px' });
+        _coverCropper.rotate(delta);
+        if (typeof _coverCropper.resize === 'function') {
+            _coverCropper.resize();
+        }
+        fitCropperCanvasAndBox(fit.w, fit.h, 0.94);
+    }
+
+    function resetCoverCrop() {
+        if (!_coverCropper || !_cropState) return;
+        _cropState.rotated = 0;
+        var fit = computeCropStageSize(_cropState.natW || 600, _cropState.natH || 800, 0);
+        $('#aura-lib-crop-stage').css({ width: fit.w + 'px', height: fit.h + 'px' });
+        _coverCropper.reset();
+        if (typeof _coverCropper.resize === 'function') {
+            _coverCropper.resize();
+        }
+        fitCropperCanvasAndBox(fit.w, fit.h, 0.94);
+    }
+
+    function closeCoverCropModal() {
+        if (_coverCropper) {
+            try { _coverCropper.destroy(); } catch (e) {}
+            _coverCropper = null;
+        }
+        _cropState = null;
+        $('#aura-lib-crop-img').off('load.libcrop error.libcrop').attr('src', '');
+        $('#aura-lib-crop-modal').removeClass('active is-active').attr('aria-hidden', 'true').hide();
+        setCropApplyLoading(false);
+    }
+
+    function setCropApplyLoading(loading) {
+        var $btn = $('#aura-lib-crop-apply');
+        if (loading) {
+            $btn.prop('disabled', true);
+            $btn.find('.dashicons').attr('class', 'dashicons dashicons-update aura-lib-spin');
+            $btn.find('.aura-lib-crop-apply-label').text(__('Procesando recorte…', 'aura-suite'));
+        } else {
+            $btn.prop('disabled', false);
+            $btn.find('.dashicons').attr('class', 'dashicons dashicons-image-crop');
+            $btn.find('.aura-lib-crop-apply-label').text(__('Recortar y usar portada', 'aura-suite'));
+        }
+    }
+
+    function useOriginalWithoutCrop() {
+        if (!_cropState || !_cropState.attachmentId) {
+            closeCoverCropModal();
+            return;
+        }
+        $('#aura-lib-f-cover-url').val('');
+        var id   = _cropState.attachmentId;
+        var src  = _cropState.fallbackThumb || _cropState.imageUrl;
+        var full = _cropState.imageUrl;
+        closeCoverCropModal();
+        setDropzoneCover(src, id, full);
+    }
+
+    function applyCoverCrop() {
+        if (!_coverCropper || !_cropState) return;
+
+        var cropData = _coverCropper.getData(true);
+        if (!cropData || cropData.width < 10 || cropData.height < 10) {
+            showToast(__('Selecciona un área válida para recortar.', 'aura-suite'), 'error');
+            return;
+        }
+
+        setCropApplyLoading(true);
+
+        var currentActiveId = parseInt($('#aura-lib-f-cover-id').val(), 10) || 0;
+        var discardTempId   = (currentActiveId > 0 && currentActiveId !== _savedBookCoverId && currentActiveId !== (_cropState.attachmentId || 0))
+            ? currentActiveId
+            : 0;
+        var bookId    = parseInt($('#aura-lib-book-id').val(), 10) || 0;
+        var bookTitle = $.trim($('#aura-lib-f-title').val() || '');
+
+        var isRotated  = ((_cropState.rotated || 0) % 360) !== 0;
+        var mustBlob   = (_cropState.mode === 'blob') || (isRotated && !_cropState.corsBlocked);
+
+        if (mustBlob) {
+            var targetMime = (_cropState.mimeType === 'image/png' || _cropState.mimeType === 'image/webp')
+                ? _cropState.mimeType
+                : 'image/jpeg';
+            var targetExt  = targetMime === 'image/png' ? 'png' : (targetMime === 'image/webp' ? 'webp' : 'jpg');
+
+            try {
+                var canvas = _coverCropper.getCroppedCanvas({
+                    maxWidth:  1600,
+                    maxHeight: 1600,
+                    imageSmoothingEnabled: true,
+                    imageSmoothingQuality: 'high'
+                });
+                if (canvas && canvas.toBlob) {
+                    canvas.toBlob(function (blob) {
+                        if (!blob) {
+                            submitServerCropCoords(cropData, bookId, bookTitle, discardTempId);
+                            return;
+                        }
+                        var fd = new FormData();
+                        fd.append('action', 'aura_library_books_crop_cover');
+                        fd.append('nonce', cfg.nonce);
+                        fd.append('book_id', String(bookId));
+                        fd.append('book_title', bookTitle);
+                        fd.append('attachment_id', String(_cropState.attachmentId || 0));
+                        fd.append('delete_source', _cropState.isFreshUpload ? '1' : '0');
+                        fd.append('discard_temp_id', String(discardTempId));
+                        fd.append('cropped_file', blob, 'portada-recortada.' + targetExt);
+
+                        $.ajax({
+                            url:         cfg.ajaxurl,
+                            method:      'POST',
+                            data:        fd,
+                            processData: false,
+                            contentType: false,
+                            success:     handleCropAjaxSuccess,
+                            error:       handleCropAjaxError
+                        });
+                    }, targetMime, 0.88);
+                    return;
+                }
+            } catch (err) {
+                // Canvas tainted por CORS: hacer fallback en servidor
+            }
+        }
+
+        submitServerCropCoords(cropData, bookId, bookTitle, discardTempId);
+    }
+
+    function submitServerCropCoords(cropData, bookId, bookTitle, discardTempId) {
+        if (!_cropState) return;
+        $.post(cfg.ajaxurl, {
+            action:          'aura_library_books_crop_cover',
+            nonce:           cfg.nonce,
+            book_id:         bookId,
+            book_title:      bookTitle,
+            attachment_id:   _cropState.attachmentId || 0,
+            external_url:    _cropState.mode === 'url' ? _cropState.imageUrl : '',
+            delete_source:   _cropState.isFreshUpload ? 1 : 0,
+            discard_temp_id: discardTempId,
+            x:               cropData.x,
+            y:               cropData.y,
+            width:           cropData.width,
+            height:          cropData.height
+        }, handleCropAjaxSuccess).fail(handleCropAjaxError);
+    }
+
+    function handleCropAjaxSuccess(res) {
+        setCropApplyLoading(false);
+        if (!res || !res.success || !res.data) {
+            showToast((res && res.data && res.data.message) ? res.data.message : __('Error al recortar la portada.', 'aura-suite'), 'error');
+            return;
+        }
+        var d = res.data;
+        $('#aura-lib-f-cover-url').val('');
+        trackTempCoverId(d.attachment_id);
+        closeCoverCropModal();
+        setDropzoneCover(d.thumb_url || d.full_url, d.attachment_id, d.full_url || d.thumb_url);
+
+        if (d.deleted_source) {
+            showToast(__('Portada recortada aplicada y archivo original eliminado del servidor.', 'aura-suite'), 'success');
+        } else if (d.is_saved_book) {
+            showToast(__('Portada recortada lista. Pulsa "Guardar libro" para reemplazar y eliminar la anterior.', 'aura-suite'), 'success');
+        } else {
+            showToast(__('Portada recortada lista para guardar.', 'aura-suite'), 'success');
+        }
+    }
+
+    function handleCropAjaxError() {
+        setCropApplyLoading(false);
+        showToast(__('Error de conexión al guardar el recorte de la portada.', 'aura-suite'), 'error');
+    }
+
     function removeCover() {
         $('#aura-lib-f-cover-id').val(0);
         $('#aura-lib-f-cover-url').val('');
+        _currentCoverCropSrc = '';
+        syncDiscardCoverIds();
         $('#aura-lib-cover-preview')
             .html('<span class="dashicons dashicons-format-image aura-lib-cover-placeholder"></span>' +
                   '<div class="aura-lib-dz-hint"><strong>' + escHtml(__('Arrastra una imagen aquí', 'aura-suite')) + '</strong><span>' + escHtml(__('o', 'aura-suite')) + '</span></div>');
         $('#aura-lib-dropzone').removeClass('has-image');
-        $('#aura-lib-btn-remove-cover').hide();
+        $('#aura-lib-btn-edit-cover, #aura-lib-btn-remove-cover').hide();
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -1415,6 +1881,8 @@
         $('body').addClass('aura-lib-modal-open');
     }
     function closeAllModals() {
+        cleanupUnsavedTempCovers();
+        closeCoverCropModal();
         closeAiPickerModal();
         stopBarcodeScanner();
         stopRemoteScan();
@@ -1493,7 +1961,7 @@
 
         if (d.cover_url) {
             $('#aura-lib-f-cover-url').val(d.cover_url);
-            setDropzoneCover(d.cover_url, 0);
+            setDropzoneCover(d.cover_url, 0, d.cover_url);
         }
 
         updateCharCounter($('#aura-lib-f-title'), '#aura-lib-f-title', 255);
