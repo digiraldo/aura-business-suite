@@ -64,6 +64,9 @@ $audit = Aura_DocVerify_Manager::list_logs( [
                     <select name="event_type" class="form-select form-control">
                         <option value=""><?php esc_html_e( 'Todos los eventos', 'aura-suite' ); ?></option>
                         <option value="created" <?php selected( $event_type, 'created' ); ?>>created</option>
+                        <option value="reserved" <?php selected( $event_type, 'reserved' ); ?>>reserved</option>
+                        <option value="pdf_attached" <?php selected( $event_type, 'pdf_attached' ); ?>>pdf_attached</option>
+                        <option value="download_cert_sheet" <?php selected( $event_type, 'download_cert_sheet' ); ?>>download_cert_sheet</option>
                         <option value="verify_qr" <?php selected( $event_type, 'verify_qr' ); ?>>verify_qr</option>
                         <option value="verify_manual" <?php selected( $event_type, 'verify_manual' ); ?>>verify_manual</option>
                         <option value="verify_hash_ok" <?php selected( $event_type, 'verify_hash_ok' ); ?>>verify_hash_ok</option>

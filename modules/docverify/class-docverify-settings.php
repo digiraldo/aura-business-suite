@@ -55,9 +55,12 @@ class Aura_DocVerify_Settings {
             'prefix_authorization' => 'AUT',
             'prefix_agreement'     => 'CNV',
             'prefix_other'         => 'DOC',
-            'default_stamp_mode'   => 'annex_page',
-            'default_stamp_pos'    => 'bottom_right',
-            'default_privacy_mode' => 'standard_masked',
+            'default_stamp_mode'      => 'annex_page',
+            'default_stamp_pos'       => 'bottom_right',
+            'enforce_stamp_mode'      => false,
+            'physical_sheet_closing'  => 'qr_only',
+            'org_seal_url'            => '',
+            'default_privacy_mode'    => 'standard_masked',
             'use_google_drive'     => true,
             'keep_local_backup'    => false,
             'drive_folder_name'    => 'Validación Documental',
@@ -158,6 +161,87 @@ class Aura_DocVerify_Settings {
     }
 
     /**
+     * Catálogo genérico e internacional de tipos de identificación del titular (cualquier país).
+     */
+    public static function get_holder_doc_types(): array {
+        return [
+            'passport'         => __( 'Pasaporte / Documento de Viaje', 'aura-suite' ),
+            'national_id'      => __( 'Documento Nacional de Identidad (DNI / ID / Cédula)', 'aura-suite' ),
+            'residence_permit' => __( 'Tarjeta o Permiso de Residencia / Extranjería', 'aura-suite' ),
+            'driver_license'   => __( 'Licencia de Conducir Oficial', 'aura-suite' ),
+            'tax_id'           => __( 'Identificación Fiscal / Tributaria (Tax ID / TIN)', 'aura-suite' ),
+            'institutional_id' => __( 'Credencial Institucional / Registro Oficial', 'aura-suite' ),
+            'other_id'         => __( 'Otro Documento Oficial de Identidad', 'aura-suite' ),
+            'none'             => __( 'No aplica / Sin documento asociado', 'aura-suite' ),
+        ];
+    }
+
+    /**
+     * Etiqueta bilingüe del tipo de identificación oficial del titular (ES / EN).
+     */
+    public static function get_holder_doc_type_labels( string $type ): array {
+        $map = [
+            'passport' => [
+                'es' => 'Pasaporte / Documento de Viaje',
+                'en' => 'Passport / Travel Document',
+            ],
+            'national_id' => [
+                'es' => 'Documento Nacional de Identidad',
+                'en' => 'National ID / Citizen Card',
+            ],
+            'residence_permit' => [
+                'es' => 'Permiso / Tarjeta de Residencia',
+                'en' => 'Residence Permit / Foreign ID',
+            ],
+            'driver_license' => [
+                'es' => 'Licencia de Conducir Oficial',
+                'en' => 'Official Driver\'s License',
+            ],
+            'tax_id' => [
+                'es' => 'Identificación Fiscal (Tax ID / TIN)',
+                'en' => 'Tax Identification Number (TIN)',
+            ],
+            'institutional_id' => [
+                'es' => 'Credencial / Registro Oficial',
+                'en' => 'Institutional / Official ID',
+            ],
+            'other_id' => [
+                'es' => 'Documento Oficial de Identidad',
+                'en' => 'Official Identification Document',
+            ],
+            'none' => [
+                'es' => 'No aplica',
+                'en' => 'Not applicable',
+            ],
+        ];
+        return $map[ $type ] ?? $map['other_id'];
+    }
+
+    /**
+     * Etiqueta legible del modo de sellado PDF.
+     */
+    public static function get_stamp_mode_label( string $mode ): string {
+        $labels = [
+            'annex_page'     => __( 'Hoja Anexa Oficial ES/EN', 'aura-suite' ),
+            'overlay_corner' => __( 'Estampar Sello QR compacto en última página', 'aura-suite' ),
+            'none'           => __( 'Solo generar QR (no modificar el PDF)', 'aura-suite' ),
+        ];
+        return $labels[ $mode ] ?? $labels['annex_page'];
+    }
+
+    /**
+     * Modos disponibles para el cierre/pie de la Hoja de Certificación para Original Físico.
+     */
+    public static function get_physical_sheet_closing_modes(): array {
+        return [
+            'qr_only'                  => __( 'Solo Constancia QR (sin casillas de firma ni sello manual)', 'aura-suite' ),
+            'signature_only'           => __( 'Solo Firma Autógrafa y Fecha (sin sello húmedo/seco)', 'aura-suite' ),
+            'signature_digital_seal'   => __( 'Firma Autógrafa + Sello Digital Institucional (PNG)', 'aura-suite' ),
+            'signature_physical_stamp' => __( 'Firma Autógrafa + Recuadro para Sello Físico (Húmedo / Seco)', 'aura-suite' ),
+        ];
+    }
+
+    /**
      * Prefijo configurado según el tipo documental.
      */
     public static function get_prefix_for_type( string $doc_type ): string {
@@ -254,6 +338,14 @@ class Aura_DocVerify_Settings {
             $stamp_pos = sanitize_key( wp_unslash( $_POST['default_stamp_pos'] ?? $current['default_stamp_pos'] ) );
             if ( in_array( $stamp_pos, [ 'bottom_right', 'bottom_left', 'bottom_bar' ], true ) ) {
                 $current['default_stamp_pos'] = $stamp_pos;
+            }
+            $current['enforce_stamp_mode'] = ! empty( $_POST['enforce_stamp_mode'] );
+            $closing_mode = sanitize_key( wp_unslash( $_POST['physical_sheet_closing'] ?? $current['physical_sheet_closing'] ) );
+            if ( array_key_exists( $closing_mode, self::get_physical_sheet_closing_modes() ) ) {
+                $current['physical_sheet_closing'] = $closing_mode;
+            }
+            if ( isset( $_POST['org_seal_url'] ) ) {
+                $current['org_seal_url'] = esc_url_raw( wp_unslash( $_POST['org_seal_url'] ) );
             }
             $privacy = sanitize_key( wp_unslash( $_POST['default_privacy_mode'] ?? $current['default_privacy_mode'] ) );
             if ( in_array( $privacy, [ 'standard_masked', 'pin_protected', 'public_summary' ], true ) ) {

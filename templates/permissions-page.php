@@ -75,6 +75,24 @@ if (isset($_POST['aura_assign_permissions']) && isset($_POST['user_id']) && wp_v
             }
         }
         
+        // Guardar cargo institucional y correo de confirmación opcionales (para firmas en Validación Documental)
+        if (isset($_POST['aura_signer_title'])) {
+            $signer_title = sanitize_text_field(wp_unslash($_POST['aura_signer_title']));
+            if ($signer_title !== '') {
+                update_user_meta($user_id, 'aura_docverify_signer_title', $signer_title);
+            } else {
+                delete_user_meta($user_id, 'aura_docverify_signer_title');
+            }
+        }
+        if (isset($_POST['aura_signer_email'])) {
+            $signer_email = sanitize_email(wp_unslash($_POST['aura_signer_email']));
+            if ($signer_email !== '' && is_email($signer_email)) {
+                update_user_meta($user_id, 'aura_docverify_signer_email', $signer_email);
+            } else {
+                delete_user_meta($user_id, 'aura_docverify_signer_email');
+            }
+        }
+
         // Redirigir de vuelta al usuario con mensaje de éxito
         wp_redirect(add_query_arg([
             'page' => 'aura-permissions',
@@ -942,6 +960,47 @@ $active_tab = isset($_GET['tab']) ? sanitize_key($_GET['tab']) : ($selected_user
         <form method="post" action="" id="aura-perm-form">
             <?php wp_nonce_field('assign_permissions', 'aura_permissions_nonce'); ?>
             <input type="hidden" name="user_id" value="<?php echo $selected_user->ID; ?>">
+
+            <!-- Cargo Institucional y Correo de Confirmación Opcionales para Firma Documental -->
+            <?php
+            $saved_signer_title = (string) get_user_meta($selected_user->ID, 'aura_docverify_signer_title', true);
+            $saved_signer_email = (string) get_user_meta($selected_user->ID, 'aura_docverify_signer_email', true);
+            ?>
+            <div class="aura-config-section glass-card fade-up delay-1" style="margin-bottom:16px;">
+                <div class="aura-section-header" style="margin-bottom:12px;">
+                    <div>
+                        <h2>
+                            <span class="dashicons dashicons-awards" style="color:#0284c7;"></span>
+                            <span><?php _e('Datos de Firmante en Validación Documental (Opcionales)', 'aura-suite'); ?></span>
+                        </h2>
+                        <p class="description">
+                            <?php _e('Opcionales. Si activas el permiso "Firmar documentos oficiales", estos datos se autocompletarán al elegir a este usuario en el modal de Firmantes. Si los dejas vacíos, podrás escribirlos manualmente en cada documento o usar el correo institucional global.', 'aura-suite'); ?>
+                        </p>
+                    </div>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:14px;">
+                    <div>
+                        <label style="display:block;font-weight:600;font-size:12.5px;margin-bottom:6px;color:var(--tx-primary,#0f172a);">
+                            <?php _e('Cargo Institucional (Opcional)', 'aura-suite'); ?>
+                        </label>
+                        <input type="text"
+                               name="aura_signer_title"
+                               class="form-control aura-input-control"
+                               value="<?php echo esc_attr($saved_signer_title); ?>"
+                               placeholder="<?php esc_attr_e('Ej: Director Administrativo / Representante Legal', 'aura-suite'); ?>">
+                    </div>
+                    <div>
+                        <label style="display:block;font-weight:600;font-size:12.5px;margin-bottom:6px;color:var(--tx-primary,#0f172a);">
+                            <?php _e('Correo de Confirmación Consular (Opcional)', 'aura-suite'); ?>
+                        </label>
+                        <input type="email"
+                               name="aura_signer_email"
+                               class="form-control aura-input-control"
+                               value="<?php echo esc_attr($saved_signer_email); ?>"
+                               placeholder="<?php echo esc_attr($selected_user->user_email ?: 'confirmaciones@tuempresa.org'); ?>">
+                    </div>
+                </div>
+            </div>
 
             <!-- SECCIÓN: ASIGNAR ÁREAS Y PROGRAMAS -->
             <div class="aura-config-section glass-card fade-up delay-1">

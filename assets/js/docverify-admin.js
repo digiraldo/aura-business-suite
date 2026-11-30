@@ -71,15 +71,20 @@
 
     function renderDetailModalBody(d) {
         var i18n = cfg.i18n || {};
+        var hasPdf = d.has_original_pdf !== false && !!d.sha256_original;
         var statusBadge = d.effective_status === 'active'
             ? '<span class="badge badge-traffic-success"><span class="traffic-dot traffic-dot-success"></span> ' + escHtml(i18n.statusActive || 'Vigente') + '</span>'
-            : (d.effective_status === 'expired'
-                ? '<span class="badge badge-traffic-warning"><span class="traffic-dot traffic-dot-warning"></span> ' + escHtml(i18n.statusExpired || 'Expirado') + '</span>'
-                : '<span class="badge badge-traffic-danger"><span class="traffic-dot traffic-dot-danger"></span> ' + escHtml(i18n.statusRevoked || 'Revocado') + '</span>');
+            : (d.effective_status === 'pending_pdf'
+                ? '<span class="badge badge-traffic-info"><span class="traffic-dot traffic-dot-info"></span> ' + escHtml(i18n.statusPendingPdf || 'Folio Reservado (Sin PDF)') + '</span>'
+                : (d.effective_status === 'expired'
+                    ? '<span class="badge badge-traffic-warning"><span class="traffic-dot traffic-dot-warning"></span> ' + escHtml(i18n.statusExpired || 'Expirado') + '</span>'
+                    : '<span class="badge badge-traffic-danger"><span class="traffic-dot traffic-dot-danger"></span> ' + escHtml(i18n.statusRevoked || 'Revocado') + '</span>'));
 
-        var driveBadge = d.storage_driver === 'google_drive'
-            ? '<span class="badge badge-cyan badge-sm">☁️ ' + escHtml(i18n.drivePrivate || 'Google Drive (Privado)') + '</span>'
-            : '<span class="badge badge-slate badge-sm">🔒 ' + escHtml(i18n.localVault || 'Almacenamiento Local') + '</span>';
+        var driveBadge = !hasPdf
+            ? '<span class="badge badge-slate badge-sm">📝 ' + escHtml(i18n.reservedNoPdf || 'Reserva Previa a Firma') + '</span>'
+            : (d.storage_driver === 'google_drive'
+                ? '<span class="badge badge-cyan badge-sm">☁️ ' + escHtml(i18n.drivePrivate || 'Google Drive (Privado)') + '</span>'
+                : '<span class="badge badge-slate badge-sm">🔒 ' + escHtml(i18n.localVault || 'Almacenamiento Local') + '</span>');
 
         var html = '<div class="aura-dv-modal-hero">';
         html += '<div class="aura-dv-modal-qr-box">' +
@@ -98,7 +103,7 @@
                 '<h3 style="margin:0 0 10px;font-size:16px;">' + escHtml(d.title_subject) + '</h3>' +
                 '<div class="aura-dv-modal-specs">' +
                     '<div class="aura-dv-spec-box"><small>' + escHtml(i18n.verifCode || 'Código de Verificación') + '</small><strong><code>' + escHtml(d.verification_code) + '</code></strong></div>' +
-                    '<div class="aura-dv-spec-box"><small>' + escHtml(i18n.holderLabel || 'Titular / Invitado') + '</small><strong>' + escHtml(d.holder_name) + (d.holder_doc_masked ? ' (' + escHtml(d.holder_doc_masked) + ')' : '') + '</strong></div>' +
+                    '<div class="aura-dv-spec-box"><small>' + escHtml(i18n.holderLabel || 'Titular / Invitado') + '</small><strong>' + escHtml(d.holder_name) + (d.holder_doc_masked ? ' (' + escHtml((d.holder_doc_type_label ? d.holder_doc_type_label + ': ' : '') + d.holder_doc_masked) + ')' : '') + '</strong></div>' +
                     '<div class="aura-dv-spec-box"><small>' + escHtml(i18n.recipientLabel || 'Entidad Destinataria') + '</small><strong>' + escHtml(d.recipient_entity || '—') + (d.recipient_country ? ' · ' + escHtml(d.recipient_country) : '') + '</strong></div>' +
                     (d.stay_address ? '<div class="aura-dv-spec-box"><small>' + escHtml(i18n.stayLabel || 'Lugar de Estadía / Respaldo') + '</small><strong>' + escHtml(d.stay_address) + '</strong></div>' : '') +
                     '<div class="aura-dv-spec-box"><small>' + escHtml(i18n.signerLabel || 'Firmante Autorizado') + '</small><strong>' + escHtml((d.signer_name || '—') + (d.signer_title ? ' — ' + d.signer_title : '')) + '</strong></div>' +
@@ -118,15 +123,19 @@
                 '<a href="' + escHtml(d.verify_url) + '" target="_blank" rel="noopener noreferrer" class="btn btn-glass btn-sm">' + escHtml(i18n.openLink || 'Abrir') + '</a>' +
                 '</div></div>';
 
-        html += '<div class="aura-dv-spec-box" style="margin-top:10px;">' +
-                '<small>' + escHtml(i18n.shaOrigLabel || 'SHA-256 PDF Original') + '</small>' +
-                '<code style="font-size:11px;word-break:break-all;">' + escHtml(d.sha256_original || '—') + '</code>' +
-                (d.sha256_stamped ? '<small style="margin-top:6px;">' + escHtml(i18n.shaStampLabel || 'SHA-256 PDF Sellado / Anexo') + '</small><code style="font-size:11px;word-break:break-all;">' + escHtml(d.sha256_stamped) + '</code>' : '') +
-                '</div>';
+        if (hasPdf) {
+            html += '<div class="aura-dv-spec-box" style="margin-top:10px;">' +
+                    '<small>' + escHtml(i18n.shaOrigLabel || 'SHA-256 PDF Original') + '</small>' +
+                    '<code style="font-size:11px;word-break:break-all;">' + escHtml(d.sha256_original || '—') + '</code>' +
+                    (d.sha256_stamped ? '<small style="margin-top:6px;">' + escHtml(i18n.shaStampLabel || 'SHA-256 PDF Sellado / Anexo') + '</small><code style="font-size:11px;word-break:break-all;">' + escHtml(d.sha256_stamped) + '</code>' : '') +
+                    '</div>';
+        }
 
         html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">' +
-                '<a href="' + escHtml(d.download_original_url) + '" class="btn btn-secondary btn-sm"><span class="dashicons dashicons-download"></span> ' + escHtml(i18n.dlOrigBtn || 'Descargar PDF Original') + '</a>' +
+                (hasPdf ? '<a href="' + escHtml(d.download_original_url) + '" class="btn btn-secondary btn-sm"><span class="dashicons dashicons-download"></span> ' + escHtml(i18n.dlOrigBtn || 'Descargar PDF Original') + '</a>' : '') +
                 (d.has_stamped_pdf ? '<a href="' + escHtml(d.download_stamped_url) + '" class="btn btn-primary btn-shimmer btn-sm"><span class="dashicons dashicons-shield"></span> ' + escHtml(i18n.dlStampBtn || 'Descargar PDF Certificado / Anexo') + '</a>' : '') +
+                (d.download_cert_sheet_url ? '<a href="' + escHtml(d.download_cert_sheet_url) + '" class="btn btn-secondary btn-sm">🖨️ ' + escHtml(i18n.dlCertSheetBtn || 'Hoja de Certificación (Original Físico)') + '</a>' : '') +
+                (!hasPdf && d.edit_url ? '<a href="' + escHtml(d.edit_url) + '" class="btn btn-primary btn-shimmer btn-sm">📤 ' + escHtml(i18n.attachPdfBtn || 'Subir PDF Firmado Definitivo') + '</a>' : '') +
                 '</div>';
 
         html += '</div></div>';
@@ -382,6 +391,20 @@
             });
         }
 
+        $('input[name="reg_mode"]').on('change', function () {
+            var isReserve = ($(this).val() === 'reserve_folio');
+            $('.aura-dv-mode-option').removeClass('is-active');
+            $(this).closest('.aura-dv-mode-option').addClass('is-active');
+            $('#aura-dv-reserve-only').val(isReserve ? '1' : '0');
+            $('#aura-dv-reserve-banner').toggle(isReserve);
+            $('#aura-dv-pdf-dropzone').toggle(!isReserve);
+            var $btn = $('#aura-dv-submit-btn');
+            var $lbl = $btn.find('.aura-dv-submit-label');
+            if ($lbl.length) {
+                $lbl.text(isReserve ? ($btn.data('label-reserve') || $lbl.text()) : ($btn.data('label-upload') || $lbl.text()));
+            }
+        });
+
         $('#aura-dv-stamp-mode').on('change', function () {
             $('#aura-dv-stamp-pos-wrap').toggle($(this).val() === 'overlay_corner');
         });
@@ -398,27 +421,74 @@
             }
         });
 
-        $('#aura-dv-signer-preset').on('change', function () {
-            var $opt = $(this).find('option:selected');
-            if ($opt.val()) {
-                $('#aura-dv-signer-name').val($opt.data('name') || '');
-                $('#aura-dv-signer-title').val($opt.data('title') || '');
+        $('#aura-dv-btn-signer-explorer').on('click', function () {
+            if (!window.AuraThirdPartySelector || typeof window.AuraThirdPartySelector.openExplorer !== 'function') {
+                toast(cfg.i18n.error, 'error');
+                return;
             }
+            var i18n = cfg.i18n || {};
+            window.AuraThirdPartySelector.openExplorer({
+                defaultTab: 'employee',
+                requiredCap: 'aura_docverify_sign',
+                enableAreaFilter: true,
+                modalTitle: i18n.signerModalTitle || 'Firmantes Autorizados (Por Permiso y Área)',
+                modalSubtitle: i18n.signerModalSubtitle || 'Solo se muestran usuarios con permiso para firmar documentos oficiales.',
+                emptyHint: i18n.signerEmptyHint || 'No hay usuarios con el permiso "Firmar documentos oficiales".',
+                footerManageUrl: cfg.permissionsUrl || '',
+                footerManageLabel: i18n.signerManageLabel || 'Configurar Firmantes, Permisos y Áreas (CBAC)',
+                onSelect: function (item) {
+                    if (!item || !item.is_wp_user) return;
+                    var uid = parseInt(item.user_id || 0, 10) || 0;
+                    $('#aura-dv-signer-id').val(uid);
+                    $('#aura-dv-signer-name').val(item.name || '');
+                    if (item.signer_title) {
+                        $('#aura-dv-signer-title').val(item.signer_title);
+                    }
+                    if (item.signer_email) {
+                        $('#aura-dv-signer-email').val(item.signer_email);
+                    } else if (item.email && !$('#aura-dv-signer-email').val()) {
+                        $('#aura-dv-signer-email').val(item.email);
+                    }
+
+                    var areaNames = Array.isArray(item.areas) ? item.areas.map(function (a) { return a.name; }).filter(Boolean) : [];
+                    var avatarHtml = item.logo_url
+                        ? '<img src="' + escHtml(item.logo_url) + '" alt="" class="aura-dv-signer-avatar">'
+                        : '<div class="aura-dv-signer-avatar aura-dv-signer-avatar--placeholder"><span class="dashicons dashicons-admin-users"></span></div>';
+                    var infoHtml = avatarHtml +
+                        '<div class="aura-dv-signer-chip-info">' +
+                            '<strong>' + escHtml(item.name || '') + '</strong>' +
+                            '<span>' + escHtml(item.signer_title || (item.login ? '@' + item.login : '')) + '</span>' +
+                            (areaNames.length ? '<small>🏢 ' + escHtml(areaNames.join(' · ')) + '</small>' : '') +
+                        '</div>';
+
+                    $('#aura-dv-signer-preview').html(infoHtml).show();
+                    $('#aura-dv-btn-signer-clear').show();
+                }
+            });
+        });
+
+        $('#aura-dv-btn-signer-clear').on('click', function () {
+            $('#aura-dv-signer-id').val('0');
+            $('#aura-dv-signer-preview').hide().empty();
+            $(this).hide();
         });
 
         $('#aura-docverify-register-form').on('submit', function (e) {
             e.preventDefault();
             var formEl = this;
             var docId = parseInt($(formEl).find('input[name="id"]').val(), 10) || 0;
+            var reserveOnly = ($('#aura-dv-reserve-only').val() === '1');
             var inputFile = ($fileInput[0] && $fileInput[0].files && $fileInput[0].files[0]) ? $fileInput[0].files[0] : null;
             var activeFile = inputFile || selectedPdfFile;
-            if (docId === 0 && !activeFile) {
+            if (docId === 0 && !reserveOnly && !activeFile) {
                 toast(cfg.i18n.needPdf, 'error');
                 return;
             }
 
             var fd = new FormData(formEl);
-            if (docId === 0 && !inputFile && activeFile) {
+            if (docId === 0 && reserveOnly) {
+                fd.delete('signed_pdf');
+            } else if (!inputFile && activeFile) {
                 fd.set('signed_pdf', activeFile, activeFile.name || 'document.pdf');
             }
             fd.append('action', 'aura_docverify_save');
@@ -468,6 +538,28 @@
                 }
             });
             frame.open();
+        });
+
+        $('#dv-physical-sheet-closing').on('change', function () {
+            $('#aura-dv-digital-seal-wrap').toggle($(this).val() === 'signature_digital_seal');
+        });
+
+        $('#aura-dv-pick-seal').on('click', function () {
+            if (!window.wp || !wp.media) return;
+            var frame = wp.media({ title: 'Seleccionar Sello Digital Institucional (PNG)', multiple: false, library: { type: 'image' } });
+            frame.on('select', function () {
+                var att = frame.state().get('selection').first().toJSON();
+                if (att && att.url) {
+                    $('#dv-org-seal').val(att.url);
+                    $('#aura-dv-clear-seal').show();
+                }
+            });
+            frame.open();
+        });
+
+        $('#aura-dv-clear-seal').on('click', function () {
+            $('#dv-org-seal').val('');
+            $(this).hide();
         });
 
         $('#aura-docverify-settings-form').on('submit', function (e) {

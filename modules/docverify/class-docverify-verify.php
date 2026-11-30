@@ -271,10 +271,11 @@ class Aura_DocVerify_Verify {
             $eff_status === 'active' ? 'valid' : $eff_status
         );
 
-        $settings    = Aura_DocVerify_Settings::get_all();
-        $type_labels = Aura_DocVerify_Settings::get_document_type_labels( (string) $doc->doc_type );
-        $has_pin     = ! empty( $doc->access_pin_hash ) || ! empty( $doc->holder_doc_hash );
-        $is_locked   = ( $doc->privacy_mode === 'pin_protected' && $has_pin );
+        $settings       = Aura_DocVerify_Settings::get_all();
+        $type_labels    = Aura_DocVerify_Settings::get_document_type_labels( (string) $doc->doc_type );
+        $id_type_labels = Aura_DocVerify_Settings::get_holder_doc_type_labels( (string) $doc->holder_doc_type );
+        $has_pin        = ! empty( $doc->access_pin_hash ) || ! empty( $doc->holder_doc_hash );
+        $is_locked      = ( $doc->privacy_mode === 'pin_protected' && $has_pin );
 
         $verify_sig  = Aura_DocVerify_Folio::build_hmac_token( (string) $doc->folio, (string) $doc->verification_code, 'verify' );
         $pdf_sig     = Aura_DocVerify_Folio::build_hmac_token( (string) $doc->folio, (string) $doc->verification_code, 'public_pdf' );
@@ -296,6 +297,8 @@ class Aura_DocVerify_Verify {
             'purpose'               => $doc->purpose,
             'holder_name'           => $doc->holder_name,
             'holder_doc_type'       => $doc->holder_doc_type,
+            'holder_doc_type_es'    => $id_type_labels['es'],
+            'holder_doc_type_en'    => $id_type_labels['en'],
             'holder_doc_masked'     => $doc->holder_doc_masked,
             'travel_or_event_start' => $doc->travel_or_event_start,
             'travel_or_event_end'   => $doc->travel_or_event_end,
@@ -403,6 +406,10 @@ class Aura_DocVerify_Verify {
         $doc = Aura_DocVerify_Manager::get_document_by_folio( $folio );
         if ( ! $doc || (int) $doc->allow_public_pdf !== 1 ) {
             wp_die( esc_html__( 'Descarga pública no habilitada para este documento.', 'aura-suite' ), 403 );
+        }
+
+        if ( empty( $doc->sha256_original ) || $doc->status === 'pending_pdf' ) {
+            wp_die( esc_html__( 'Este folio corresponde a una reserva pendiente de PDF digital firmado.', 'aura-suite' ), 404 );
         }
 
         if ( ! Aura_DocVerify_Folio::verify_hmac_token( (string) $doc->folio, (string) $doc->verification_code, $sig, 'public_pdf' ) ) {

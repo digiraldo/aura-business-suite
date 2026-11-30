@@ -352,6 +352,7 @@ class Aura_Roles_Manager {
                 'aura_docverify_view_all'     => __('Ver listado completo de documentos verificables', 'aura-suite'),
                 'aura_docverify_create'       => __('Registrar documentos y subir PDFs firmados', 'aura-suite'),
                 'aura_docverify_edit'         => __('Editar vigencia y metadatos de documentos', 'aura-suite'),
+                'aura_docverify_sign'         => __('Firmar documentos oficiales (Firmante autorizado en Validación Documental)', 'aura-suite'),
                 'aura_docverify_download_pdf' => __('Descargar PDFs privados (original y sellado)', 'aura-suite'),
                 'aura_docverify_revoke'       => __('Revocar o reactivar autenticidad de documentos', 'aura-suite'),
                 'aura_docverify_delete'       => __('Eliminar registros documentales (solo admin)', 'aura-suite'),
@@ -620,6 +621,7 @@ class Aura_Roles_Manager {
                 'capabilities' => array(
                     'aura_docverify_view_all'     => array('label' => __('Ver listado completo de documentos verificables', 'aura-suite'), 'code' => 'view_all'),
                     'aura_docverify_create'       => array('label' => __('Subir PDFs firmados y emitir QR/Folio', 'aura-suite'), 'code' => 'create', 'star' => true),
+                    'aura_docverify_sign'         => array('label' => __('Firmar documentos oficiales (aparece como Firmante Autorizado)', 'aura-suite'), 'code' => 'sign', 'star' => true),
                     'aura_docverify_edit'         => array('label' => __('Editar metadatos, estadía y vigencia consular', 'aura-suite'), 'code' => 'edit'),
                     'aura_docverify_download_pdf' => array('label' => __('Descargar PDFs privados (original y sellado)', 'aura-suite'), 'code' => 'download_pdf'),
                     'aura_docverify_audit'        => array('label' => __('Ver auditoría de consultas QR y cotejos SHA-256', 'aura-suite'), 'code' => 'audit'),
@@ -873,6 +875,7 @@ class Aura_Roles_Manager {
                     'aura_cert_reports',
                     'aura_docverify_view_all',
                     'aura_docverify_create',
+                    'aura_docverify_sign',
                     'aura_docverify_edit',
                     'aura_docverify_download_pdf',
                     'aura_docverify_revoke',
@@ -1318,6 +1321,7 @@ class Aura_Roles_Manager {
                 'capabilities'  => array(
                     'aura_docverify_view_all',
                     'aura_docverify_create',
+                    'aura_docverify_sign',
                     'aura_docverify_edit',
                     'aura_docverify_download_pdf',
                     'aura_docverify_revoke',

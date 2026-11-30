@@ -100,6 +100,7 @@ $nonce        = wp_create_nonce( 'aura_docverify_nonce' );
                     <select name="status" class="form-select form-control">
                         <option value=""><?php esc_html_e( 'Todos los estados', 'aura-suite' ); ?></option>
                         <option value="active" <?php selected( $filter_status, 'active' ); ?>><?php esc_html_e( 'Vigentes', 'aura-suite' ); ?></option>
+                        <option value="pending_pdf" <?php selected( $filter_status, 'pending_pdf' ); ?>><?php esc_html_e( 'Reservados (Pendiente PDF)', 'aura-suite' ); ?></option>
                         <option value="expired" <?php selected( $filter_status, 'expired' ); ?>><?php esc_html_e( 'Expirados', 'aura-suite' ); ?></option>
                         <option value="revoked" <?php selected( $filter_status, 'revoked' ); ?>><?php esc_html_e( 'Revocados', 'aura-suite' ); ?></option>
                     </select>
@@ -187,10 +188,12 @@ $nonce        = wp_create_nonce( 'aura_docverify_nonce' );
                         </thead>
                         <tbody>
                             <?php foreach ( $listing['items'] as $doc ) :
-                                $eff      = Aura_DocVerify_Manager::get_effective_status( $doc );
-                                $qr_url   = add_query_arg( [ 'action' => 'aura_docverify_qr_preview', 'id' => $doc->id, 'nonce' => $nonce ], admin_url( 'admin-ajax.php' ) );
-                                $type_lbl = $doc_types[ $doc->doc_type ] ?? $doc->doc_type;
-                                $dl_stamp = add_query_arg( [ 'action' => 'aura_docverify_download_pdf', 'id' => $doc->id, 'variant' => 'stamped', 'nonce' => $nonce ], admin_url( 'admin-ajax.php' ) );
+                                $eff        = Aura_DocVerify_Manager::get_effective_status( $doc );
+                                $qr_url     = add_query_arg( [ 'action' => 'aura_docverify_qr_preview', 'id' => $doc->id, 'nonce' => $nonce ], admin_url( 'admin-ajax.php' ) );
+                                $type_lbl   = $doc_types[ $doc->doc_type ] ?? $doc->doc_type;
+                                $has_pdf    = ! empty( $doc->sha256_original );
+                                $dl_stamp   = add_query_arg( [ 'action' => 'aura_docverify_download_pdf', 'id' => $doc->id, 'variant' => 'stamped', 'nonce' => $nonce ], admin_url( 'admin-ajax.php' ) );
+                                $dl_sheet   = add_query_arg( [ 'action' => 'aura_docverify_download_cert_sheet', 'id' => $doc->id, 'nonce' => $nonce ], admin_url( 'admin-ajax.php' ) );
                                 ?>
                                 <tr class="aura-dv-row" data-id="<?php echo esc_attr( (string) $doc->id ); ?>">
                                     <td>
@@ -245,13 +248,15 @@ $nonce        = wp_create_nonce( 'aura_docverify_nonce' );
                                     <td>
                                         <?php if ( $eff === 'active' ) : ?>
                                             <span class="badge badge-traffic-success"><span class="traffic-dot traffic-dot-success"></span> <?php esc_html_e( 'Vigente', 'aura-suite' ); ?></span>
+                                        <?php elseif ( $eff === 'pending_pdf' ) : ?>
+                                            <span class="badge badge-traffic-warning"><span class="traffic-dot traffic-dot-warning"></span> <?php esc_html_e( 'Folio Reservado', 'aura-suite' ); ?></span>
                                         <?php elseif ( $eff === 'expired' ) : ?>
                                             <span class="badge badge-traffic-warning"><span class="traffic-dot traffic-dot-warning"></span> <?php esc_html_e( 'Expirado', 'aura-suite' ); ?></span>
                                         <?php else : ?>
                                             <span class="badge badge-traffic-danger"><span class="traffic-dot traffic-dot-danger"></span> <?php esc_html_e( 'Revocado', 'aura-suite' ); ?></span>
                                         <?php endif; ?>
                                         <div class="aura-dv-subtext" style="margin-top:4px;">
-                                            <?php echo $doc->storage_driver === 'google_drive' ? '☁️ Google Drive' : '🔒 Local'; ?>
+                                            <?php echo $has_pdf ? ( $doc->storage_driver === 'google_drive' ? '☁️ Google Drive' : '🔒 Local' ) : '🔖 ' . esc_html__( 'Pendiente PDF', 'aura-suite' ); ?>
                                             · 👁️ <?php echo (int) $doc->verified_count; ?>
                                         </div>
                                     </td>
@@ -262,7 +267,17 @@ $nonce        = wp_create_nonce( 'aura_docverify_nonce' );
                                                     title="<?php esc_attr_e( 'QR y Ficha 360°', 'aura-suite' ); ?>">
                                                 <span class="dashicons dashicons-smartphone"></span> QR
                                             </button>
-                                            <?php if ( $can_download ) : ?>
+                                            <a href="<?php echo esc_url( $dl_sheet ); ?>" class="btn btn-glass btn-sm btn-lift"
+                                               title="<?php esc_attr_e( 'Descargar Hoja de Certificación para Original Físico', 'aura-suite' ); ?>">
+                                                <span class="dashicons dashicons-media-text"></span> <?php esc_html_e( 'Hoja Física', 'aura-suite' ); ?>
+                                            </a>
+                                            <?php if ( ! $has_pdf && $can_edit ) : ?>
+                                                <a href="<?php echo esc_url( admin_url( 'admin.php?page=aura-docverify-register&id=' . $doc->id ) ); ?>"
+                                                   class="btn btn-amber btn-sm btn-lift"
+                                                   title="<?php esc_attr_e( 'Subir el PDF firmado definitivo para completar el folio reservado', 'aura-suite' ); ?>">
+                                                    <span class="dashicons dashicons-upload"></span> <?php esc_html_e( 'Subir PDF', 'aura-suite' ); ?>
+                                                </a>
+                                            <?php elseif ( $has_pdf && $can_download ) : ?>
                                                 <a href="<?php echo esc_url( $dl_stamp ); ?>" class="btn btn-secondary btn-sm btn-lift"
                                                    title="<?php esc_attr_e( 'Descargar PDF sellado / certificado', 'aura-suite' ); ?>">
                                                     <span class="dashicons dashicons-download"></span> PDF

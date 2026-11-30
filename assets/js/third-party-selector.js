@@ -30,6 +30,7 @@ window.AuraThirdPartySelector = (function($) {
     let currentFilterRole = 'all';
     let currentFilterType = 'all';
     let currentFilterWpRole = 'all';
+    let currentFilterArea = 'all';
     let currentSort = 'name_asc';
 
     /**
@@ -229,6 +230,14 @@ window.AuraThirdPartySelector = (function($) {
                             </select>
                         </div>
 
+                        <!-- Filtro de Área / Departamento (Modo Usuarios) -->
+                        <div id="aura-tp-area-dropdown-wrap" style="display:none;align-items:center;gap:6px;">
+                            <label for="aura-tp-filter-area" style="font-size:12px;font-weight:600;color:#64748b;margin:0;">${escHtml(__('Área:', 'aura-suite'))}</label>
+                            <select id="aura-tp-filter-area" style="height:42px;border-radius:10px;border:1px solid #cbd5e1;font-size:12.5px;padding:0 24px 0 10px;background:#fff;color:#334155;cursor:pointer;max-width:240px;">
+                                <option value="all">${escHtml(__('Todas las Áreas', 'aura-suite'))}</option>
+                            </select>
+                        </div>
+
                         <!-- Ordenar -->
                         <div style="display:flex;align-items:center;gap:6px;">
                             <label for="aura-tp-sort" style="font-size:12px;font-weight:600;color:#64748b;margin:0;">${escHtml(__('Ordenar:', 'aura-suite'))}</label>
@@ -349,8 +358,12 @@ window.AuraThirdPartySelector = (function($) {
             if (currentFilterType === 'user') {
                 $('#aura-user-role-filters').css('display', 'flex');
                 $('#aura-tp-role-dropdown-wrap').hide();
+                if (catalogCache && Array.isArray(catalogCache.areas_list) && catalogCache.areas_list.length) {
+                    $('#aura-tp-area-dropdown-wrap').css('display', 'flex');
+                }
             } else {
                 $('#aura-user-role-filters').hide();
+                $('#aura-tp-area-dropdown-wrap').hide();
                 $('#aura-tp-role-dropdown-wrap').show();
             }
 
@@ -360,6 +373,12 @@ window.AuraThirdPartySelector = (function($) {
         // Cambio de filtro dropdown de Rol Contable
         $modal.on('change', '#aura-tp-filter-role', function() {
             currentFilterRole = $(this).val() || 'all';
+            renderExplorerItems();
+        });
+
+        // Cambio de filtro por Área / Departamento
+        $modal.on('change', '#aura-tp-filter-area', function() {
+            currentFilterArea = $(this).val() || 'all';
             renderExplorerItems();
         });
 
@@ -402,17 +421,23 @@ window.AuraThirdPartySelector = (function($) {
         // Restablecer filtros
         $modal.on('click', '#aura-tp-reset-filters-btn', function(e) {
             e.preventDefault();
+            const isStrictUser = activeExplorerOptions && (activeExplorerOptions.defaultTab === 'employee' || activeExplorerOptions.targetInput === '#related_user_search');
             $('#aura-tp-explorer-search').val('');
             $('#aura-tp-search-clear').hide();
             $('#aura-tp-filter-role').val('all');
+            $('#aura-tp-filter-area').val('all');
             $('#aura-tp-sort').val('name_asc');
-            $modal.find('.aura-type-tab-btn').removeClass('is-active').filter('[data-type="all"]').addClass('is-active');
+            $modal.find('.aura-type-tab-btn').removeClass('is-active').filter('[data-type="' + (isStrictUser ? 'employee' : 'all') + '"]').addClass('is-active');
             $modal.find('.aura-role-pill').removeClass('is-active').filter('[data-wp-role="all"]').addClass('is-active');
-            $('#aura-user-role-filters').hide();
-            $('#aura-tp-role-dropdown-wrap').show();
-            currentFilterType = 'all';
+            if (!isStrictUser) {
+                $('#aura-user-role-filters').hide();
+                $('#aura-tp-area-dropdown-wrap').hide();
+                $('#aura-tp-role-dropdown-wrap').show();
+            }
+            currentFilterType = isStrictUser ? 'employee' : 'all';
             currentFilterRole = 'all';
             currentFilterWpRole = 'all';
+            currentFilterArea = 'all';
             currentSort = 'name_asc';
             renderExplorerItems();
         });
@@ -436,6 +461,11 @@ window.AuraThirdPartySelector = (function($) {
             const partyType = $(this).data('party-type') || (isWpUser ? 'user' : 'company');
             const partyTypeLabel = $(this).data('party-type-label') || '';
 
+            const catalogAll = (catalogCache && catalogCache.catalog && Array.isArray(catalogCache.catalog.all)) ? catalogCache.catalog.all : [];
+            const rawMatch = catalogAll.find(function(entry) {
+                return isWpUser ? (entry.is_wp_user && parseInt(entry.user_id, 10) === parseInt(userId, 10)) : (!entry.is_wp_user && parseInt(entry.id, 10) === parseInt(tpId, 10));
+            });
+
             const item = {
                 id: isWpUser ? ('user_' + userId) : ('tp_' + tpId),
                 third_party_id: isWpUser ? null : parseInt(tpId, 10),
@@ -456,6 +486,10 @@ window.AuraThirdPartySelector = (function($) {
                 avatar_url: logo,
                 logo_url: logo,
                 wp_user_id: isWpUser ? parseInt(userId, 10) : null,
+                signer_title: rawMatch && rawMatch.signer_title ? rawMatch.signer_title : '',
+                signer_email: rawMatch && rawMatch.signer_email ? rawMatch.signer_email : '',
+                areas: rawMatch && Array.isArray(rawMatch.areas) ? rawMatch.areas : [],
+                can_docverify_sign: !!(rawMatch && rawMatch.can_docverify_sign),
                 value: commercial || name,
                 label: (commercial || name) + (doc ? ' (' + taxType + ': ' + doc + ')' : '')
             };
@@ -558,24 +592,92 @@ window.AuraThirdPartySelector = (function($) {
                 if (res.success && res.data) {
                     catalogCache = res.data;
                     setupUserRolesFilterDOM(res.data.user_roles);
+                    setupUserAreasFilterDOM(res.data.areas_list || []);
                     if (typeof callback === 'function') callback(res.data);
                 }
             }
         });
     }
 
+    function matchesRequiredCap(item) {
+        const reqCap = activeExplorerOptions && activeExplorerOptions.requiredCap ? activeExplorerOptions.requiredCap : '';
+        if (!reqCap) return true;
+        if (!item.is_wp_user) return false;
+        if (reqCap === 'aura_docverify_sign') {
+            return !!item.can_docverify_sign;
+        }
+        return true;
+    }
+
     function setupUserRolesFilterDOM(userRoles) {
         const $wrap = $('#aura-user-role-filters');
         if (!$wrap.length || !Array.isArray(userRoles)) return;
 
-        let totalUsers = 0;
-        userRoles.forEach(function(r) { totalUsers += (r.count || 0); });
+        const reqCap = activeExplorerOptions && activeExplorerOptions.requiredCap ? activeExplorerOptions.requiredCap : '';
+        let pillsHtml = '';
 
-        let pillsHtml = `<button type="button" class="aura-role-pill is-active" data-wp-role="all">${escHtml(__('Todos los Roles', 'aura-suite'))} <span class="badge">${totalUsers}</span></button>`;
-        userRoles.forEach(function(r) {
-            pillsHtml += `<button type="button" class="aura-role-pill" data-wp-role="${r.slug}">${r.label} <span class="badge">${r.count}</span></button>`;
-        });
+        if (reqCap && catalogCache && catalogCache.catalog && Array.isArray(catalogCache.catalog.all)) {
+            const counts = {};
+            let totalUsers = 0;
+            catalogCache.catalog.all.forEach(function(item) {
+                if (!item.is_wp_user || !matchesRequiredCap(item)) return;
+                totalUsers++;
+                const slug = item.user_role_slug || 'subscriber';
+                counts[slug] = (counts[slug] || 0) + 1;
+            });
+            pillsHtml = `<button type="button" class="aura-role-pill is-active" data-wp-role="all">${escHtml(__('Todos los Roles', 'aura-suite'))} <span class="badge">${totalUsers}</span></button>`;
+            userRoles.forEach(function(r) {
+                const c = counts[r.slug] || 0;
+                if (c > 0) {
+                    pillsHtml += `<button type="button" class="aura-role-pill" data-wp-role="${escHtml(r.slug)}">${escHtml(r.label)} <span class="badge">${c}</span></button>`;
+                }
+            });
+        } else {
+            let totalUsers = 0;
+            userRoles.forEach(function(r) { totalUsers += (r.count || 0); });
+            pillsHtml = `<button type="button" class="aura-role-pill is-active" data-wp-role="all">${escHtml(__('Todos los Roles', 'aura-suite'))} <span class="badge">${totalUsers}</span></button>`;
+            userRoles.forEach(function(r) {
+                pillsHtml += `<button type="button" class="aura-role-pill" data-wp-role="${escHtml(r.slug)}">${escHtml(r.label)} <span class="badge">${r.count}</span></button>`;
+            });
+        }
         $wrap.html(pillsHtml);
+    }
+
+    function setupUserAreasFilterDOM(areasList) {
+        const $sel = $('#aura-tp-filter-area');
+        if (!$sel.length) return;
+
+        const list = Array.isArray(areasList) ? areasList : [];
+        const allItems = (catalogCache && catalogCache.catalog && Array.isArray(catalogCache.catalog.all)) ? catalogCache.catalog.all : [];
+        const countsByArea = {};
+        let noAreaCount = 0;
+
+        allItems.forEach(function(item) {
+            if (!item.is_wp_user || !matchesRequiredCap(item)) return;
+            const ids = Array.isArray(item.area_ids) ? item.area_ids : [];
+            if (!ids.length) {
+                noAreaCount++;
+            } else {
+                ids.forEach(function(aid) {
+                    countsByArea[aid] = (countsByArea[aid] || 0) + 1;
+                });
+            }
+        });
+
+        let optsHtml = `<option value="all">${escHtml(__('Todas las Áreas / Departamentos', 'aura-suite'))}</option>`;
+        list.forEach(function(area) {
+            const cnt = countsByArea[area.id] || 0;
+            optsHtml += `<option value="${escHtml(String(area.id))}">${escHtml(area.name)} (${cnt})</option>`;
+        });
+        if (noAreaCount > 0) {
+            optsHtml += `<option value="none">${escHtml(__('Sin área asignada', 'aura-suite'))} (${noAreaCount})</option>`;
+        }
+
+        $sel.html(optsHtml).val(currentFilterArea || 'all');
+
+        const isUserMode = activeExplorerOptions && (activeExplorerOptions.defaultTab === 'employee' || activeExplorerOptions.targetInput === '#related_user_search');
+        const showArea = (isUserMode || currentFilterType === 'user') && (list.length > 0 || (activeExplorerOptions && activeExplorerOptions.enableAreaFilter));
+        $('#aura-tp-area-dropdown-wrap').css('display', showArea ? 'flex' : 'none');
     }
 
     function renderExplorerItems() {
@@ -595,12 +697,28 @@ window.AuraThirdPartySelector = (function($) {
         // Obtener todos los elementos base
         let allItems = catalogCache.catalog['all'] || [];
 
-        // Filtrado
-        let items = allItems.filter(function(item) {
-            // Si está en modo usuario estricto
+        // Universo base según modo (para mostrar conteos exactos de usuarios autorizados)
+        let scopedBase = allItems.filter(function(item) {
             if (isUserMode) {
                 if (!item.is_wp_user) return false;
+                if (!matchesRequiredCap(item)) return false;
+            }
+            return true;
+        });
+
+        // Filtrado
+        let items = scopedBase.filter(function(item) {
+            // Si está en modo usuario estricto
+            if (isUserMode) {
                 if (currentFilterWpRole !== 'all' && item.user_role_slug !== currentFilterWpRole) return false;
+                if (currentFilterArea && currentFilterArea !== 'all') {
+                    const aids = Array.isArray(item.area_ids) ? item.area_ids.map(String) : [];
+                    if (currentFilterArea === 'none') {
+                        if (aids.length > 0) return false;
+                    } else if (!aids.includes(String(currentFilterArea))) {
+                        return false;
+                    }
+                }
                 return true;
             }
 
@@ -608,7 +726,16 @@ window.AuraThirdPartySelector = (function($) {
             if (currentFilterType !== 'all') {
                 if (currentFilterType === 'user') {
                     if (!item.is_wp_user) return false;
+                    if (!matchesRequiredCap(item)) return false;
                     if (currentFilterWpRole !== 'all' && item.user_role_slug !== currentFilterWpRole) return false;
+                    if (currentFilterArea && currentFilterArea !== 'all') {
+                        const aids = Array.isArray(item.area_ids) ? item.area_ids.map(String) : [];
+                        if (currentFilterArea === 'none') {
+                            if (aids.length > 0) return false;
+                        } else if (!aids.includes(String(currentFilterArea))) {
+                            return false;
+                        }
+                    }
                 } else {
                     if (item.is_wp_user) return false;
                     if (item.party_type !== currentFilterType) return false;
@@ -623,15 +750,18 @@ window.AuraThirdPartySelector = (function($) {
             return true;
         });
 
-        // Aplicar búsqueda textual
+        // Aplicar búsqueda textual (incluyendo cargo y áreas asignadas)
         let filtered = items.filter(function(item) {
             if (!searchTerm) return true;
+            const areaNames = Array.isArray(item.areas) ? item.areas.map(function(a) { return a.name || ''; }).join(' ').toLowerCase() : '';
             return (item.name && item.name.toLowerCase().includes(searchTerm)) ||
                    (item.commercial_name && item.commercial_name.toLowerCase().includes(searchTerm)) ||
                    (item.document_id && item.document_id.toLowerCase().includes(searchTerm)) ||
                    (item.email && item.email.toLowerCase().includes(searchTerm)) ||
                    (item.phone && item.phone.toLowerCase().includes(searchTerm)) ||
-                   (item.login && item.login.toLowerCase().includes(searchTerm));
+                   (item.login && item.login.toLowerCase().includes(searchTerm)) ||
+                   (item.signer_title && item.signer_title.toLowerCase().includes(searchTerm)) ||
+                   (areaNames && areaNames.includes(searchTerm));
         });
 
         // Aplicar ordenamiento
@@ -659,13 +789,15 @@ window.AuraThirdPartySelector = (function($) {
 
         // Actualizar contador
         const totalShown = filtered.length;
-        const totalBase = allItems.length;
+        const totalBase = scopedBase.length;
         $('#aura-tp-results-count').text(`${__('Mostrando', 'aura-suite')} ${totalShown} ${__('de', 'aura-suite')} ${totalBase} ${__('registros', 'aura-suite')}`);
 
         if (!filtered.length) {
             $('#aura-tp-explorer-empty').show();
             if (searchTerm) {
                 $('#aura-tp-empty-hint').text(`${__('No hay coincidencias para', 'aura-suite')} "${$('#aura-tp-explorer-search').val()}".`);
+            } else if (activeExplorerOptions && activeExplorerOptions.emptyHint) {
+                $('#aura-tp-empty-hint').text(activeExplorerOptions.emptyHint);
             } else {
                 $('#aura-tp-empty-hint').text(__('No hay registros con los filtros seleccionados.', 'aura-suite'));
             }
@@ -686,8 +818,17 @@ window.AuraThirdPartySelector = (function($) {
             const docText = item.document_id ? (item.tax_id_type + ': ' + item.document_id) : (item.email || __('Sin documento', 'aura-suite'));
             const badgeClass = item.badge_class || 'aura-pill--muted';
             const isUser = item.is_wp_user;
+            let areasBadges = '';
+            if (isUser && Array.isArray(item.areas) && item.areas.length) {
+                areasBadges = item.areas.slice(0, 3).map(function(a) {
+                    return `<span class="aura-pill" style="font-size:10px;font-weight:600;background:rgba(37,99,235,0.09);color:#1d4ed8;border:1px solid rgba(37,99,235,0.2);">🏢 ${escHtml(a.name)}</span>`;
+                }).join('');
+                if (item.areas.length > 3) {
+                    areasBadges += `<span class="aura-pill aura-pill--muted" style="font-size:10px;">+${item.areas.length - 3}</span>`;
+                }
+            }
             const extraMeta = isUser 
-                ? (item.user_role_label ? `<span class="aura-pill aura-pill--muted" style="font-size:10px;font-weight:600;">${item.user_role_label}</span>` : '')
+                ? ((item.user_role_label ? `<span class="aura-pill aura-pill--muted" style="font-size:10px;font-weight:600;">${escHtml(item.user_role_label)}</span>` : '') + areasBadges)
                 : (item.phone ? `<span style="font-size:11px;color:#64748b;">📞 ${item.phone}</span>` : '');
 
             const cardHtml = `
@@ -695,9 +836,10 @@ window.AuraThirdPartySelector = (function($) {
                 <div style="display:flex;align-items:flex-start;gap:12px;">
                     ${avatarHtml}
                     <div style="min-width:0;flex:1;">
-                        <strong style="display:block;font-size:13.5px;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-0.1px;" title="${item.display_name}">${item.display_name}</strong>
-                        <span style="font-size:11.5px;color:#64748b;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${docText}</span>
-                        ${item.email && isUser ? `<span style="font-size:11px;color:#94a3b8;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">✉️ ${item.email}</span>` : ''}
+                        <strong style="display:block;font-size:13.5px;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-0.1px;" title="${escHtml(item.display_name)}">${escHtml(item.display_name)}</strong>
+                        ${isUser && item.signer_title ? `<span style="font-size:11.5px;color:#0369a1;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">🪪 ${escHtml(item.signer_title)}</span>` : ''}
+                        <span style="font-size:11.5px;color:#64748b;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${escHtml(docText)}</span>
+                        ${item.email && isUser ? `<span style="font-size:11px;color:#94a3b8;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">✉️ ${escHtml(item.email)}</span>` : ''}
                     </div>
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;padding-top:10px;border-top:1px solid #f1f5f9;gap:6px;">
@@ -742,15 +884,18 @@ window.AuraThirdPartySelector = (function($) {
 
         // Configuración contextual del modal
         if (isUserMode) {
-            $('#aura-tp-modal-title').text(__('Directorio de Usuarios del Sistema', 'aura-suite'));
-            $('#aura-tp-modal-subtitle').text(__('Selecciona un usuario o colaborador registrado en el sistema Aura / WordPress.', 'aura-suite'));
+            $('#aura-tp-modal-title').text(activeExplorerOptions.modalTitle || __('Directorio de Usuarios del Sistema', 'aura-suite'));
+            $('#aura-tp-modal-subtitle').text(activeExplorerOptions.modalSubtitle || __('Selecciona un usuario o colaborador registrado en el sistema Aura / WordPress.', 'aura-suite'));
             $('#aura-tp-modal-icon-box').html('<span class="dashicons dashicons-admin-users" style="font-size:24px;width:24px;height:24px;"></span>').css({'background':'#f5f3ff','color':'#7c3aed','borderColor':'#ddd6fe'});
             $('#aura-tp-type-tabs').hide();
             $('#aura-tp-role-dropdown-wrap').hide();
             $('#aura-user-role-filters').css('display', 'flex');
+            $('#aura-tp-explorer-search').attr('placeholder', activeExplorerOptions.searchPlaceholder || __('Buscar por nombre, cargo, área, @login o correo...', 'aura-suite'));
+            const manageUrl = activeExplorerOptions.footerManageUrl || adminUrl('users.php');
+            const manageLabel = activeExplorerOptions.footerManageLabel || __('Administrar Usuarios de WordPress', 'aura-suite');
             $('#aura-tp-footer-actions').html(`
-                <a href="${adminUrl('users.php')}" target="_blank" style="font-size:12.5px;color:#7c3aed;text-decoration:none;font-weight:600;display:inline-flex;align-items:center;gap:4px;">
-                    <span class="dashicons dashicons-admin-users" style="font-size:15px;width:15px;height:15px;"></span> ${escHtml(__('Administrar Usuarios de WordPress', 'aura-suite'))}
+                <a href="${escHtml(manageUrl)}" target="_blank" style="font-size:12.5px;color:#7c3aed;text-decoration:none;font-weight:600;display:inline-flex;align-items:center;gap:4px;">
+                    <span class="dashicons dashicons-admin-users" style="font-size:15px;width:15px;height:15px;"></span> ${escHtml(manageLabel)}
                 </a>
             `);
         } else {
@@ -759,7 +904,9 @@ window.AuraThirdPartySelector = (function($) {
             $('#aura-tp-modal-icon-box').html('<span class="dashicons dashicons-groups" style="font-size:24px;width:24px;height:24px;"></span>').css({'background':'#eff6ff','color':'#2563eb','borderColor':'#bfdbfe'});
             $('#aura-tp-type-tabs').css('display', 'flex');
             $('#aura-tp-role-dropdown-wrap').show();
+            $('#aura-tp-area-dropdown-wrap').hide();
             $('#aura-user-role-filters').hide();
+            $('#aura-tp-explorer-search').attr('placeholder', __('Buscar por nombre, razón social, NIT / Documento, @login o correo...', 'aura-suite'));
             $('#aura-tp-footer-actions').html(`
                 <a href="${adminUrl('admin.php?page=aura-third-parties')}" target="_blank" style="font-size:12.5px;color:#2563eb;text-decoration:none;font-weight:600;display:inline-flex;align-items:center;gap:4px;">
                     <span class="dashicons dashicons-plus-alt" style="font-size:15px;width:15px;height:15px;"></span> ${escHtml(__('Registrar Nuevo Tercero en el Directorio', 'aura-suite'))}
@@ -772,10 +919,12 @@ window.AuraThirdPartySelector = (function($) {
         $modal.find('.aura-type-tab-btn[data-type="' + defaultTab + '"]').addClass('is-active');
         $modal.find('.aura-role-pill').removeClass('is-active').filter('[data-wp-role="all"]').addClass('is-active');
         $('#aura-tp-filter-role').val('all');
+        $('#aura-tp-filter-area').val('all');
 
         currentFilterType = defaultTab;
         currentFilterRole = 'all';
         currentFilterWpRole = 'all';
+        currentFilterArea = 'all';
 
         $('#aura-tp-explorer-search').val('');
         $('#aura-tp-search-clear').hide();

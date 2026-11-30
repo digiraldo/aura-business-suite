@@ -20,7 +20,7 @@ $dv_locale = class_exists( 'Aura_I18n' ) ? Aura_I18n::get_active_locale() : get_
 $dv_lang   = ( strpos( strtolower( (string) $dv_locale ), 'es' ) === 0 ) ? 'es' : 'en';
 
 $public_pdf_url = '';
-if ( $found && ! empty( $r['allow_public_pdf'] ) && empty( $r['is_locked'] ) ) {
+if ( $found && ! empty( $r['sha256_original'] ) && ! empty( $r['allow_public_pdf'] ) && empty( $r['is_locked'] ) ) {
     $public_pdf_url = add_query_arg( [
         'action' => 'aura_docverify_public_pdf',
         'folio'  => $r['folio'],
@@ -74,7 +74,9 @@ if ( $found && ! empty( $r['allow_public_pdf'] ) && empty( $r['is_locked'] ) ) {
         </div>
     <?php else : ?>
         <?php
-        $card_mod = $status === 'active' ? 'is-valid glow-border-static' : ( $status === 'expired' ? 'is-expired' : 'is-revoked' );
+        $card_mod = $status === 'active'
+            ? 'is-valid glow-border-static'
+            : ( ( $status === 'expired' || $status === 'pending_pdf' ) ? 'is-expired' : 'is-revoked' );
         ?>
         <div class="aura-dv-card <?php echo esc_attr( $card_mod ); ?>">
             <!-- Cabecera institucional -->
@@ -115,6 +117,15 @@ if ( $found && ! empty( $r['allow_public_pdf'] ) && empty( $r['is_locked'] ) ) {
                         <p data-es="Este documento concuerda con nuestros registros oficiales emitidos y firmados." data-en="This record matches the official signed document issued by our institution.">Este documento concuerda con nuestros registros oficiales emitidos y firmados.</p>
                     </div>
                 </div>
+            <?php elseif ( $status === 'pending_pdf' ) : ?>
+                <div class="aura-dv-status-hero is-warning">
+                    <div class="aura-dv-status-icon">🔖</div>
+                    <div>
+                        <span class="aura-dv-pill-badge is-warning" data-es="FOLIO RESERVADO — PENDIENTE DE PDF" data-en="RESERVED FOLIO — PENDING SIGNED PDF">FOLIO RESERVADO — PENDIENTE DE PDF</span>
+                        <h1 data-es="Folio Reservado Previo a Firma Física" data-en="Pre-Signature Official Folio Reserved">Folio Reservado Previo a Firma Física</h1>
+                        <p data-es="Este folio fue reservado institucionalmente para acompañar el original físico firmado; el respaldo PDF escaneado se encuentra pendiente de carga digital." data-en="This official folio was reserved to accompany the signed physical original; the scanned PDF backup is pending digital upload.">Este folio fue reservado institucionalmente para acompañar el original físico firmado; el respaldo PDF escaneado se encuentra pendiente de carga digital.</p>
+                    </div>
+                </div>
             <?php elseif ( $status === 'expired' ) : ?>
                 <div class="aura-dv-status-hero is-warning">
                     <div class="aura-dv-status-icon">⏳</div>
@@ -152,7 +163,13 @@ if ( $found && ! empty( $r['allow_public_pdf'] ) && empty( $r['is_locked'] ) ) {
                     <strong>
                         <?php echo esc_html( $r['holder_name'] ); ?>
                         <?php if ( ! empty( $r['holder_doc_masked'] ) ) : ?>
-                            <span class="aura-dv-muted"> (ID: <?php echo esc_html( $r['holder_doc_masked'] ); ?>)</span>
+                            <?php
+                            $id_t_es = (string) ( $r['holder_doc_type_es'] ?? 'ID' );
+                            $id_t_en = (string) ( $r['holder_doc_type_en'] ?? 'ID' );
+                            ?>
+                            <span class="aura-dv-muted">
+                                (<span data-es="<?php echo esc_attr( $id_t_es ); ?>" data-en="<?php echo esc_attr( $id_t_en ); ?>"><?php echo esc_html( $dv_lang === 'en' ? $id_t_en : $id_t_es ); ?></span>: <?php echo esc_html( $r['holder_doc_masked'] ); ?>)
+                            </span>
                         <?php endif; ?>
                     </strong>
                 </div>
@@ -238,6 +255,7 @@ if ( $found && ! empty( $r['allow_public_pdf'] ) && empty( $r['is_locked'] ) ) {
             </div>
 
             <!-- Verificador Criptográfico SHA-256 Zero-Upload -->
+            <?php if ( ! empty( $r['sha256_original'] ) ) : ?>
             <div class="aura-dv-sha-box">
                 <div class="aura-dv-sha-header">
                     <div class="aura-dv-sha-title-wrap">
@@ -282,6 +300,22 @@ if ( $found && ! empty( $r['allow_public_pdf'] ) && empty( $r['is_locked'] ) ) {
                 </p>
                 <div id="aura-dv-public-sha-result" style="display:none;"></div>
             </div>
+            <?php else : ?>
+            <div class="aura-dv-sha-box">
+                <div class="aura-dv-sha-header">
+                    <div class="aura-dv-sha-title-wrap">
+                        <h4 data-es="📜 Verificación de Original Físico / Folio Reservado" data-en="📜 Physical Original / Reserved Folio Verification">
+                            📜 Verificación de Original Físico / Folio Reservado
+                        </h4>
+                    </div>
+                </div>
+                <p class="aura-dv-sha-hint" style="margin-top:4px;"
+                   data-es="Este folio oficial fue reservado para certificar un documento físico firmado en original o se encuentra pendiente de digitalización en el archivo institucional. Valide los datos del titular, emisor y fecha arriba descritos contra la Hoja de Certificación adjunta."
+                   data-en="This official folio was reserved to certify a wet-signed physical original or is pending digital PDF archiving. Please cross-check the holder, issuer, and issue date above against the accompanying Certification Sheet.">
+                    Este folio oficial fue reservado para certificar un documento físico firmado en original o se encuentra pendiente de digitalización en el archivo institucional. Valide los datos del titular, emisor y fecha arriba descritos contra la Hoja de Certificación adjunta.
+                </p>
+            </div>
+            <?php endif; ?>
 
             <!-- Pie de contacto institucional consular -->
             <div class="aura-dv-public-footer">

@@ -22,17 +22,25 @@ if ( $doc_id > 0 ) {
 $doc     = $doc_id > 0 ? Aura_DocVerify_Manager::get_document( $doc_id ) : null;
 $is_edit = ( $doc !== null );
 
-$doc_types   = Aura_DocVerify_Settings::get_document_types();
-$signers     = Aura_DocVerify_Manager::get_available_signers();
-$settings    = Aura_DocVerify_Settings::get_all();
-$drive_ready = Aura_DocVerify_Manager::is_drive_available();
-
+$doc_types      = Aura_DocVerify_Settings::get_document_types();
+$id_doc_types   = Aura_DocVerify_Settings::get_holder_doc_types();
+$settings       = Aura_DocVerify_Settings::get_all();
+$drive_ready    = Aura_DocVerify_Manager::is_drive_available();
 $val = static function ( string $field, $default = '' ) use ( $doc ) {
     if ( $doc && isset( $doc->$field ) ) {
         return $doc->$field;
     }
     return $default;
 };
+
+$is_pending_pdf = ( $is_edit && (string) $doc->status === 'pending_pdf' );
+$stamp_enforced = ! empty( $settings['enforce_stamp_mode'] );
+$eff_stamp_mode = $stamp_enforced
+    ? (string) ( $settings['default_stamp_mode'] ?? 'annex_page' )
+    : (string) $val( 'stamp_mode', $settings['default_stamp_mode'] ?? 'annex_page' );
+$eff_stamp_pos  = $stamp_enforced
+    ? (string) ( $settings['default_stamp_pos'] ?? 'bottom_right' )
+    : (string) $val( 'stamp_position', $settings['default_stamp_pos'] ?? 'bottom_right' );
 
 $dv_tip = static function ( string $text ): string {
     return '<span class="aura-help-icon aura-tooltip-wrap" tabindex="0" data-tooltip="' . esc_attr( $text ) . '">?</span>';
@@ -59,20 +67,60 @@ $dv_tip = static function ( string $text ): string {
         ] );
         ?>
 
-        <form id="aura-docverify-register-form" enctype="multipart/form-data" class="aura-dv-form-layout">
+        <form id="aura-docverify-register-form" enctype="multipart/form-data" class="aura-dv-form-layout"
+              data-is-pending-pdf="<?php echo $is_pending_pdf ? '1' : '0'; ?>">
             <input type="hidden" name="id" value="<?php echo esc_attr( (string) ( $is_edit ? $doc->id : 0 ) ); ?>">
+            <input type="hidden" id="aura-dv-reserve-only" name="reserve_only" value="0">
 
             <div class="aura-dv-form-main">
-                <?php if ( ! $is_edit ) : ?>
-                <!-- 1. Subida del PDF firmado -->
+                <?php if ( ! $is_edit || $is_pending_pdf ) : ?>
+                <!-- 1. Subida del PDF firmado o Reserva previa de Folio -->
                 <div class="aura-glass-card aura-dv-section-card">
                     <div class="aura-dv-section-head">
-                        <h3>1. <?php esc_html_e( 'Archivo PDF Firmado', 'aura-suite' ); ?> <?php echo $dv_tip( __( 'Sube el documento PDF ya firmado (con firma escaneada o firma electrónica). AURA calculará su huella SHA-256 original para detectar cualquier alteración futura.', 'aura-suite' ) ); ?></h3>
+                        <h3>1. <?php echo $is_pending_pdf
+                            ? esc_html__( 'Subir PDF Firmado Definitivo (Completar Reserva)', 'aura-suite' )
+                            : esc_html__( 'Archivo PDF Firmado o Reserva de Folio', 'aura-suite' ); ?>
+                            <?php echo $dv_tip( __( 'Puedes subir el PDF ya firmado ahora, o reservar el Folio y QR antes de firmar el original físico para imprimir la Hoja de Certificación y subir el PDF escaneado después.', 'aura-suite' ) ); ?></h3>
                         <?php if ( $drive_ready ) : ?>
                             <span class="badge badge-cyan aura-tooltip-wrap" data-tooltip="<?php esc_attr_e( 'El PDF original y su versión sellada se guardarán de forma privada en Google Drive de AURA sin acceso público abierto.', 'aura-suite' ); ?>">☁️ <?php esc_html_e( 'Destino: Google Drive (Privado)', 'aura-suite' ); ?></span>
                         <?php else : ?>
                             <span class="badge badge-slate aura-tooltip-wrap" data-tooltip="<?php esc_attr_e( 'Google Drive no está configurado; el archivo se almacenará en la bóveda local protegida con .htaccess.', 'aura-suite' ); ?>">🔒 <?php esc_html_e( 'Destino: Bóveda Local (.htaccess)', 'aura-suite' ); ?></span>
                         <?php endif; ?>
+                    </div>
+
+                    <?php if ( ! $is_edit ) : ?>
+                        <div class="aura-dv-mode-switch" role="radiogroup" aria-label="<?php esc_attr_e( 'Modalidad de registro', 'aura-suite' ); ?>">
+                            <label class="aura-dv-mode-option is-active">
+                                <input type="radio" name="reg_mode" value="upload_now" checked>
+                                <div>
+                                    <strong>📄 <?php esc_html_e( 'Subir PDF firmado ahora', 'aura-suite' ); ?></strong>
+                                    <small><?php esc_html_e( 'Calcula SHA-256, estampa QR/Hoja Anexa y guarda en la nube de inmediato.', 'aura-suite' ); ?></small>
+                                </div>
+                            </label>
+                            <label class="aura-dv-mode-option">
+                                <input type="radio" name="reg_mode" value="reserve_folio">
+                                <div>
+                                    <strong>🔖 <?php esc_html_e( 'Reservar Folio y QR previo a la firma física', 'aura-suite' ); ?></strong>
+                                    <small><?php esc_html_e( 'Asigna Folio, QR y Hoja de Certificación para imprimir antes de firmar el papel y subir el PDF después.', 'aura-suite' ); ?></small>
+                                </div>
+                            </label>
+                        </div>
+                    <?php else : ?>
+                        <div class="alert-card alert-warning" style="margin-bottom:14px;">
+                            <span class="alert-icon">⏳</span>
+                            <div>
+                                <div class="alert-title"><?php esc_html_e( 'Folio reservado pendiente de archivo PDF firmado', 'aura-suite' ); ?></div>
+                                <p style="margin:3px 0 0;"><?php esc_html_e( 'Al adjuntar el PDF ya firmado y guardar, este documento conservará su mismo folio, código y QR y pasará a estado VIGENTE con huella SHA-256 registrada.', 'aura-suite' ); ?></p>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+
+                    <div id="aura-dv-reserve-banner" class="alert-card alert-info" style="display:none;margin-bottom:14px;">
+                        <span class="alert-icon">🔖</span>
+                        <div>
+                            <div class="alert-title"><?php esc_html_e( 'Modo Reserva Previa a Firma Física Activo', 'aura-suite' ); ?></div>
+                            <p style="margin:3px 0 0;"><?php esc_html_e( 'No necesitas subir el PDF todavía. Al guardar se generará el Folio oficial, QR y la Hoja de Certificación para Original Físico; cuando firmes y escanees el documento, entra a editarlo y sube el PDF definitivo.', 'aura-suite' ); ?></p>
+                        </div>
                     </div>
 
                     <div class="aura-bundle-dropzone aura-dv-dropzone" id="aura-dv-pdf-dropzone" tabindex="0">
@@ -97,33 +145,45 @@ $dv_tip = static function ( string $text ): string {
                         </div>
                     </div>
 
-                    <div class="aura-dv-grid-2" style="margin-top:16px;">
+                    <div class="aura-dv-grid-2" id="aura-dv-stamp-policy-row" style="margin-top:16px;">
                         <div>
                             <label class="aura-dv-label" for="aura-dv-stamp-mode">
                                 <?php esc_html_e( 'Modo de Sellado / QR en PDF', 'aura-suite' ); ?>
-                                <?php echo $dv_tip( __( 'Hoja Anexa Oficial añade una página final bilingüe sin tocar las páginas originales (ideal si ya trae firma digital certificada). Estampar QR pega el bloque de verificación en la última página. Solo QR conserva el PDF intacto y te permite descargar el PNG/SVG.', 'aura-suite' ) ); ?>
+                                <?php if ( $stamp_enforced ) : ?>
+                                    <span class="badge badge-indigo badge-sm">🔒 <?php esc_html_e( 'Estándar Empresarial', 'aura-suite' ); ?></span>
+                                <?php endif; ?>
+                                <?php echo $dv_tip( __( 'Hoja Anexa Oficial añade una página final bilingüe sin tocar las páginas originales (ideal si ya trae firma digital certificada). Estampar QR pega el bloque de verificación en la última página. Solo QR conserva el PDF intacto.', 'aura-suite' ) ); ?>
                             </label>
-                            <select id="aura-dv-stamp-mode" name="stamp_mode" class="form-select form-control">
-                                <option value="annex_page" <?php selected( $settings['default_stamp_mode'], 'annex_page' ); ?>>
+                            <?php if ( $stamp_enforced ) : ?>
+                                <input type="hidden" name="stamp_mode" value="<?php echo esc_attr( $eff_stamp_mode ); ?>">
+                            <?php endif; ?>
+                            <select id="aura-dv-stamp-mode" <?php echo $stamp_enforced ? 'disabled' : 'name="stamp_mode"'; ?> class="form-select form-control">
+                                <option value="annex_page" <?php selected( $eff_stamp_mode, 'annex_page' ); ?>>
                                     <?php esc_html_e( 'Hoja Anexa Oficial ES/EN (Recomendado si el PDF tiene firma digital)', 'aura-suite' ); ?>
                                 </option>
-                                <option value="overlay_corner" <?php selected( $settings['default_stamp_mode'], 'overlay_corner' ); ?>>
+                                <option value="overlay_corner" <?php selected( $eff_stamp_mode, 'overlay_corner' ); ?>>
                                     <?php esc_html_e( 'Estampar Sello QR compacto sobre la última página', 'aura-suite' ); ?>
                                 </option>
-                                <option value="none" <?php selected( $settings['default_stamp_mode'], 'none' ); ?>>
+                                <option value="none" <?php selected( $eff_stamp_mode, 'none' ); ?>>
                                     <?php esc_html_e( 'No modificar el PDF (solo registrar SHA-256 y descargar QR PNG/SVG)', 'aura-suite' ); ?>
                                 </option>
                             </select>
+                            <?php if ( $stamp_enforced ) : ?>
+                                <small class="aura-dv-subtext" style="display:block;margin-top:4px;">🔒 <?php esc_html_e( 'Definido de forma obligatoria en Configuración para unificar todos los documentos de la empresa.', 'aura-suite' ); ?></small>
+                            <?php endif; ?>
                         </div>
-                        <div id="aura-dv-stamp-pos-wrap" style="<?php echo $settings['default_stamp_mode'] === 'overlay_corner' ? '' : 'display:none;'; ?>">
+                        <div id="aura-dv-stamp-pos-wrap" style="<?php echo $eff_stamp_mode === 'overlay_corner' ? '' : 'display:none;'; ?>">
                             <label class="aura-dv-label" for="aura-dv-stamp-pos">
                                 <?php esc_html_e( 'Posición del Sello QR', 'aura-suite' ); ?>
                                 <?php echo $dv_tip( __( 'Ubicación donde se estampará el cuadro con QR, Folio, Código de verificación y SHA-256 en la última página del PDF.', 'aura-suite' ) ); ?>
                             </label>
-                            <select id="aura-dv-stamp-pos" name="stamp_position" class="form-select form-control">
-                                <option value="bottom_right" <?php selected( $settings['default_stamp_pos'], 'bottom_right' ); ?>><?php esc_html_e( 'Esquina inferior derecha', 'aura-suite' ); ?></option>
-                                <option value="bottom_left" <?php selected( $settings['default_stamp_pos'], 'bottom_left' ); ?>><?php esc_html_e( 'Esquina inferior izquierda', 'aura-suite' ); ?></option>
-                                <option value="bottom_bar" <?php selected( $settings['default_stamp_pos'], 'bottom_bar' ); ?>><?php esc_html_e( 'Franja horizontal inferior completa', 'aura-suite' ); ?></option>
+                            <?php if ( $stamp_enforced ) : ?>
+                                <input type="hidden" name="stamp_position" value="<?php echo esc_attr( $eff_stamp_pos ); ?>">
+                            <?php endif; ?>
+                            <select id="aura-dv-stamp-pos" <?php echo $stamp_enforced ? 'disabled' : 'name="stamp_position"'; ?> class="form-select form-control">
+                                <option value="bottom_right" <?php selected( $eff_stamp_pos, 'bottom_right' ); ?>><?php esc_html_e( 'Esquina inferior derecha', 'aura-suite' ); ?></option>
+                                <option value="bottom_left" <?php selected( $eff_stamp_pos, 'bottom_left' ); ?>><?php esc_html_e( 'Esquina inferior izquierda', 'aura-suite' ); ?></option>
+                                <option value="bottom_bar" <?php selected( $eff_stamp_pos, 'bottom_bar' ); ?>><?php esc_html_e( 'Franja horizontal inferior completa', 'aura-suite' ); ?></option>
                             </select>
                         </div>
                     </div>
@@ -244,24 +304,25 @@ $dv_tip = static function ( string $text ): string {
                         <div>
                             <label class="aura-dv-label" for="aura-dv-holder-doc-type">
                                 <?php esc_html_e( 'Tipo de Identificación', 'aura-suite' ); ?>
-                                <?php echo $dv_tip( __( 'Documento que acredita la identidad del titular (Pasaporte es el estándar recomendado para visas y migración).', 'aura-suite' ) ); ?>
+                                <?php echo $dv_tip( __( 'Documento oficial internacional que acredita la identidad del titular en cualquier país (Pasaporte, Documento Nacional, Residencia, Fiscal, etc.).', 'aura-suite' ) ); ?>
                             </label>
                             <select id="aura-dv-holder-doc-type" name="holder_doc_type" class="form-select form-control">
-                                <option value="passport" <?php selected( $val( 'holder_doc_type', 'passport' ), 'passport' ); ?>><?php esc_html_e( 'Pasaporte', 'aura-suite' ); ?></option>
-                                <option value="national_id" <?php selected( $val( 'holder_doc_type', 'passport' ), 'national_id' ); ?>><?php esc_html_e( 'Cédula / DNI / ID Nacional', 'aura-suite' ); ?></option>
-                                <option value="tax_id" <?php selected( $val( 'holder_doc_type', 'passport' ), 'tax_id' ); ?>><?php esc_html_e( 'NIT / RUC / Tax ID', 'aura-suite' ); ?></option>
-                                <option value="none" <?php selected( $val( 'holder_doc_type', 'passport' ), 'none' ); ?>><?php esc_html_e( 'No aplica', 'aura-suite' ); ?></option>
+                                <?php foreach ( $id_doc_types as $id_key => $id_label ) : ?>
+                                    <option value="<?php echo esc_attr( $id_key ); ?>" <?php selected( $val( 'holder_doc_type', 'passport' ), $id_key ); ?>>
+                                        <?php echo esc_html( $id_label ); ?>
+                                    </option>
+                                <?php endforeach; ?>
                             </select>
                         </div>
                         <div>
                             <label class="aura-dv-label" for="aura-dv-holder-doc-num">
                                 <?php esc_html_e( 'Número (se enmascara en público)', 'aura-suite' ); ?>
-                                <?php echo $dv_tip( __( 'Por privacidad (Habeas Data), nunca se publica completo en la web: solo se muestran los últimos 4 caracteres (ej: *****4821) y su hash SHA-256 para permitir desbloqueo consular.', 'aura-suite' ) ); ?>
+                                <?php echo $dv_tip( __( 'Por privacidad y protección de datos, nunca se publica completo en la web: solo se muestran los últimos 4 caracteres (ej: *****4821) y su hash SHA-256 para desbloqueo autorizado.', 'aura-suite' ) ); ?>
                             </label>
                             <div class="input-group">
-                                <span class="input-group-text">🛂</span>
+                                <span class="input-group-text">🪪</span>
                                 <input type="text" id="aura-dv-holder-doc-num" name="holder_doc_number" class="form-control"
-                                       placeholder="<?php echo $is_edit && $doc->holder_doc_masked ? esc_attr( sprintf( __( 'Actual: %s (dejar vacío para conservar)', 'aura-suite' ), $doc->holder_doc_masked ) ) : esc_attr__( 'Ej: AB9874821', 'aura-suite' ); ?>">
+                                       placeholder="<?php echo $is_edit && $doc->holder_doc_masked ? esc_attr( sprintf( __( 'Actual: %s (dejar vacío para conservar)', 'aura-suite' ), $doc->holder_doc_masked ) ) : esc_attr__( 'Ej: AB9874821 / ID-1029384', 'aura-suite' ); ?>">
                             </div>
                         </div>
                     </div>
@@ -311,22 +372,59 @@ $dv_tip = static function ( string $text ): string {
                 <div class="aura-glass-card aura-dv-section-card">
                     <h3><?php esc_html_e( 'Firmante y Vigencia', 'aura-suite' ); ?> <?php echo $dv_tip( __( 'Identifica quién autoriza y firma el documento y hasta qué fecha conserva validez oficial.', 'aura-suite' ) ); ?></h3>
 
-                    <?php if ( ! empty( $signers ) ) : ?>
-                        <label class="aura-dv-label" for="aura-dv-signer-preset">
-                            <?php esc_html_e( 'Autocompletar Firmante Registrado', 'aura-suite' ); ?>
-                            <?php echo $dv_tip( __( 'Carga automáticamente nombre y cargo desde el catálogo de firmantes autorizados de AURA.', 'aura-suite' ) ); ?>
-                        </label>
-                        <select id="aura-dv-signer-preset" name="signer_id" class="form-select form-control" style="margin-bottom:12px;">
-                            <option value=""><?php esc_html_e( '— Seleccionar o escribir manual —', 'aura-suite' ); ?></option>
-                            <?php foreach ( $signers as $sig ) : ?>
-                                <option value="<?php echo esc_attr( (string) $sig->id ); ?>"
-                                        data-name="<?php echo esc_attr( $sig->name ); ?>"
-                                        data-title="<?php echo esc_attr( $sig->title ); ?>"
-                                        <?php selected( (int) $val( 'signer_id', 0 ), (int) $sig->id ); ?>>
-                                    <?php echo esc_html( $sig->name . ( $sig->title ? ' — ' . $sig->title : '' ) ); ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
+                    <?php
+                    $saved_signer_id    = absint( $val( 'signer_id', 0 ) );
+                    $signer_user        = $saved_signer_id > 0 ? get_user_by( 'id', $saved_signer_id ) : null;
+                    $signer_areas_names = [];
+                    if ( $signer_user && class_exists( 'Aura_Areas_Setup' ) ) {
+                        $u_areas = Aura_Areas_Setup::get_user_areas( $saved_signer_id );
+                        foreach ( $u_areas as $ua ) {
+                            if ( ! empty( $ua->name ) ) {
+                                $signer_areas_names[] = $ua->name;
+                            }
+                        }
+                    }
+                    $signer_avatar = $signer_user ? get_avatar_url( $saved_signer_id, [ 'size' => 48 ] ) : '';
+                    $has_chip      = ( $signer_user !== null ) || ( $saved_signer_id > 0 && trim( (string) $val( 'signer_name' ) ) !== '' );
+                    ?>
+                    <label class="aura-dv-label">
+                        <?php esc_html_e( 'Seleccionar Firmante Autorizado (Modal por Permiso y Área)', 'aura-suite' ); ?>
+                        <?php echo $dv_tip( __( 'Abre el directorio modal filtrado exclusivamente a usuarios con permiso "Firmar documentos oficiales" en Permisos y Roles (CBAC), con búsqueda por Área (ej. Área Administrativa).', 'aura-suite' ) ); ?>
+                    </label>
+                    <input type="hidden" id="aura-dv-signer-id" name="signer_id" value="<?php echo esc_attr( (string) $saved_signer_id ); ?>">
+
+                    <div id="aura-dv-signer-preview" class="aura-dv-signer-chip" style="<?php echo $has_chip ? '' : 'display:none;'; ?>">
+                        <?php if ( $signer_avatar ) : ?>
+                            <img src="<?php echo esc_url( $signer_avatar ); ?>" alt="" class="aura-dv-signer-avatar">
+                        <?php else : ?>
+                            <div class="aura-dv-signer-avatar aura-dv-signer-avatar--placeholder"><span class="dashicons dashicons-admin-users"></span></div>
+                        <?php endif; ?>
+                        <div class="aura-dv-signer-chip-info">
+                            <strong><?php echo esc_html( $signer_user ? $signer_user->display_name : (string) $val( 'signer_name' ) ); ?></strong>
+                            <span><?php echo esc_html( (string) $val( 'signer_title' ) ?: ( $signer_user ? '@' . $signer_user->user_login : '' ) ); ?></span>
+                            <?php if ( ! empty( $signer_areas_names ) ) : ?>
+                                <small>🏢 <?php echo esc_html( implode( ' · ', $signer_areas_names ) ); ?></small>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+                        <button type="button" id="aura-dv-btn-signer-explorer" class="btn btn-glass btn-sm" style="flex:1;justify-content:center;">
+                            <span class="dashicons dashicons-admin-users"></span>
+                            <?php esc_html_e( 'Explorar Firmantes Autorizados', 'aura-suite' ); ?>
+                        </button>
+                        <button type="button" id="aura-dv-btn-signer-clear" class="btn btn-secondary btn-sm"
+                                title="<?php esc_attr_e( 'Quitar firmante seleccionado', 'aura-suite' ); ?>"
+                                style="<?php echo $saved_signer_id > 0 ? '' : 'display:none;'; ?>">&times;</button>
+                    </div>
+
+                    <?php if ( current_user_can( 'aura_admin_permissions_assign' ) || current_user_can( 'manage_options' ) ) : ?>
+                        <p class="aura-dv-status-note" style="margin:-6px 0 12px;font-size:11.5px;">
+                            <?php esc_html_e( '¿Necesitas habilitar un firmante o asignarlo al Área Administrativa?', 'aura-suite' ); ?>
+                            <a href="<?php echo esc_url( admin_url( 'admin.php?page=aura-permissions' ) ); ?>" target="_blank" rel="noopener noreferrer">
+                                <?php esc_html_e( 'Configurar en Permisos y Áreas (CBAC) ↗', 'aura-suite' ); ?>
+                            </a>
+                        </p>
                     <?php endif; ?>
 
                     <label class="aura-dv-label" for="aura-dv-signer-name">
@@ -338,7 +436,7 @@ $dv_tip = static function ( string $text ): string {
                            placeholder="<?php esc_attr_e( 'Ej: Dr. Carlos Méndez', 'aura-suite' ); ?>">
 
                     <label class="aura-dv-label" for="aura-dv-signer-title">
-                        <?php esc_html_e( 'Cargo Institucional', 'aura-suite' ); ?>
+                        <?php esc_html_e( 'Cargo Institucional (Opcional)', 'aura-suite' ); ?>
                         <?php echo $dv_tip( __( 'Título o cargo oficial del firmante (se muestra en la Hoja Anexa y en la verificación pública).', 'aura-suite' ) ); ?>
                     </label>
                     <input type="text" id="aura-dv-signer-title" name="signer_title" class="form-control" style="margin-bottom:10px;"
@@ -346,7 +444,7 @@ $dv_tip = static function ( string $text ): string {
                            placeholder="<?php esc_attr_e( 'Ej: Director General / Representante Legal', 'aura-suite' ); ?>">
 
                     <label class="aura-dv-label" for="aura-dv-signer-email">
-                        <?php esc_html_e( 'Correo de Confirmación Consular', 'aura-suite' ); ?>
+                        <?php esc_html_e( 'Correo de Confirmación Consular (Opcional)', 'aura-suite' ); ?>
                         <?php echo $dv_tip( __( 'Correo institucional visible en el pie del verificador por si la embajada o migración desea confirmar directamente.', 'aura-suite' ) ); ?>
                     </label>
                     <input type="email" id="aura-dv-signer-email" name="signer_email" class="form-control" style="margin-bottom:14px;"
@@ -417,9 +515,21 @@ $dv_tip = static function ( string $text ): string {
 
                     <div id="aura-dv-submit-progress" class="loading-bar loading-bar-thick" style="display:none;margin-top:14px;"></div>
 
-                    <button type="submit" id="aura-dv-submit-btn" class="btn btn-primary btn-shimmer btn-lift" style="width:100%;margin-top:14px;justify-content:center;">
+                    <button type="submit" id="aura-dv-submit-btn" class="btn btn-primary btn-shimmer btn-lift" style="width:100%;margin-top:14px;justify-content:center;"
+                            data-label-upload="<?php echo esc_attr__( 'Registrar, Generar QR y Subir a Nube', 'aura-suite' ); ?>"
+                            data-label-reserve="<?php echo esc_attr__( 'Reservar Folio, QR y Hoja Física', 'aura-suite' ); ?>">
                         <span class="dashicons dashicons-yes-alt"></span>
-                        <?php echo $is_edit ? esc_html__( 'Guardar Cambios', 'aura-suite' ) : esc_html__( 'Registrar, Generar QR y Subir a Nube', 'aura-suite' ); ?>
+                        <span class="aura-dv-submit-label">
+                            <?php
+                            if ( $is_pending_pdf ) {
+                                esc_html_e( 'Completar Registro, Sellar y Subir PDF', 'aura-suite' );
+                            } elseif ( $is_edit ) {
+                                esc_html_e( 'Guardar Cambios', 'aura-suite' );
+                            } else {
+                                esc_html_e( 'Registrar, Generar QR y Subir a Nube', 'aura-suite' );
+                            }
+                            ?>
+                        </span>
                     </button>
                 </div>
             </div>

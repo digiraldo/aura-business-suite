@@ -267,7 +267,7 @@ $dv_tip      = static function ( string $text ): string {
 
                 <div class="aura-dv-grid-3" style="margin-top:16px;">
                     <div>
-                        <label class="aura-dv-label"><?php esc_html_e( 'Modo de Sellado por Defecto', 'aura-suite' ); ?> <?php echo $dv_tip( __( 'Preselección al abrir Registrar PDF. Hoja Anexa Oficial ES/EN es la opción más segura si el PDF ya tiene firma electrónica.', 'aura-suite' ) ); ?></label>
+                        <label class="aura-dv-label"><?php esc_html_e( 'Modo de Sellado / QR en PDF de la Empresa', 'aura-suite' ); ?> <?php echo $dv_tip( __( 'Preselección u opción estándar al registrar documentos. Hoja Anexa Oficial ES/EN es la más segura si el PDF ya tiene firma electrónica.', 'aura-suite' ) ); ?></label>
                         <select name="default_stamp_mode" class="form-select form-control">
                             <option value="annex_page" <?php selected( $settings['default_stamp_mode'], 'annex_page' ); ?>><?php esc_html_e( 'Hoja Anexa Oficial ES/EN', 'aura-suite' ); ?></option>
                             <option value="overlay_corner" <?php selected( $settings['default_stamp_mode'], 'overlay_corner' ); ?>><?php esc_html_e( 'Sello QR en Esquina/Pie', 'aura-suite' ); ?></option>
@@ -288,6 +288,16 @@ $dv_tip      = static function ( string $text ): string {
                     </div>
                 </div>
 
+                <div style="margin-top:12px;">
+                    <label class="aura-dv-check-row">
+                        <input type="checkbox" name="enforce_stamp_mode" value="1" <?php checked( ! empty( $settings['enforce_stamp_mode'] ) ); ?>>
+                        <span>
+                            <strong>🔒 <?php esc_html_e( 'Estandarizar y bloquear este Modo de Sellado (y posición) para todos los funcionarios', 'aura-suite' ); ?></strong>
+                            <?php echo $dv_tip( __( 'Si activas esta política empresarial, todos los funcionarios usarán obligatoriamente el modo de sellado y posición configurados arriba al registrar o sellar PDFs, sin posibilidad de cambiarlo manualmente.', 'aura-suite' ) ); ?>
+                        </span>
+                    </label>
+                </div>
+
                 <div class="aura-dv-grid-2" style="margin-top:14px;">
                     <div>
                         <label class="aura-dv-label"><?php esc_html_e( 'Densidad y Lectura del Código QR (ECC)', 'aura-suite' ); ?> <?php echo $dv_tip( __( 'Estándar M (15%) genera códigos QR menos densos, con cuadros blancos y negros más grandes y fáciles de escanear en papel o móvil. Alta H (30%) tolera más daño físico pero genera cuadros más pequeños.', 'aura-suite' ) ); ?></label>
@@ -299,6 +309,41 @@ $dv_tip      = static function ( string $text ): string {
                                 <?php esc_html_e( 'Alta H (30%) — Máxima redundancia (más cuadros)', 'aura-suite' ); ?>
                             </option>
                         </select>
+                    </div>
+                    <div>
+                        <?php
+                        $closing_modes = Aura_DocVerify_Settings::get_physical_sheet_closing_modes();
+                        $cur_closing   = (string) ( $settings['physical_sheet_closing'] ?? 'qr_only' );
+                        ?>
+                        <label class="aura-dv-label" for="dv-physical-sheet-closing">
+                            <?php esc_html_e( 'Formato de Cierre en Hoja Física (Original Físico)', 'aura-suite' ); ?>
+                            <?php echo $dv_tip( __( 'Define qué recuadros aparecen al pie al descargar la Hoja de Certificación para Original Físico, evitando casillas vacías de sello físico cuando los firmantes no cuentan con sello húmedo/seco.', 'aura-suite' ) ); ?>
+                        </label>
+                        <select id="dv-physical-sheet-closing" name="physical_sheet_closing" class="form-select form-control">
+                            <?php foreach ( $closing_modes as $cm_key => $cm_label ) : ?>
+                                <option value="<?php echo esc_attr( $cm_key ); ?>" <?php selected( $cur_closing, $cm_key ); ?>>
+                                    <?php echo esc_html( $cm_label ); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="aura-dv-digital-seal-wrap" style="margin-top:14px;<?php echo $cur_closing === 'signature_digital_seal' ? '' : 'display:none;'; ?>">
+                    <label class="aura-dv-label" for="dv-org-seal">
+                        <?php esc_html_e( 'Imagen de Sello Digital Institucional (PNG transparente recomendado)', 'aura-suite' ); ?>
+                        <?php echo $dv_tip( __( 'Se imprimirá automáticamente junto al recuadro de firma en la Hoja de Certificación para Original Físico cuando selecciones "Firma Autógrafa + Sello Digital Institucional".', 'aura-suite' ) ); ?>
+                    </label>
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                        <input type="url" id="dv-org-seal" name="org_seal_url" class="form-control" style="flex:1;min-width:260px;"
+                               value="<?php echo esc_attr( (string) ( $settings['org_seal_url'] ?? '' ) ); ?>"
+                               placeholder="https://.../sello-institucional.png">
+                        <button type="button" id="aura-dv-pick-seal" class="btn btn-secondary">
+                            <span class="dashicons dashicons-format-image"></span> <?php esc_html_e( 'Elegir Sello (PNG)', 'aura-suite' ); ?>
+                        </button>
+                        <button type="button" id="aura-dv-clear-seal" class="btn btn-glass" style="<?php echo ! empty( $settings['org_seal_url'] ) ? '' : 'display:none;'; ?>">
+                            <?php esc_html_e( 'Quitar', 'aura-suite' ); ?>
+                        </button>
                     </div>
                 </div>
 

@@ -299,6 +299,139 @@
     margin-right: auto;
 }
 
+/* Switch de modo de registro (Subir PDF vs Reservar Folio) */
+.aura-dv-mode-switch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.aura-dv-mode-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border-color, rgba(148, 163, 184, 0.35));
+    background: var(--bg-alt, #f8fafc);
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.aura-dv-mode-option input[type="radio"] {
+    margin-top: 3px;
+    flex-shrink: 0;
+}
+
+.aura-dv-mode-option strong {
+    display: block;
+    font-size: 13px;
+    color: var(--tx-primary, #0f172a);
+    margin-bottom: 2px;
+}
+
+.aura-dv-mode-option small {
+    display: block;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: var(--tx-muted, #64748b);
+}
+
+.aura-dv-mode-option.is-active {
+    border-color: #0284c7;
+    background: rgba(14, 165, 233, 0.08);
+    box-shadow: 0 0 0 1px rgba(2, 132, 199, 0.15);
+}
+
+[data-theme="dark"] .aura-dv-mode-option,
+.wp-dark-mode-active .aura-dv-mode-option,
+html[data-wp-dark-mode-scheme="dark"] .aura-dv-mode-option,
+.aura-dark-mode .aura-dv-mode-option,
+body.admin-color-midnight .aura-dv-mode-option {
+    background: var(--aura-surface-alt, #1f1d38);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+[data-theme="dark"] .aura-dv-mode-option strong,
+.wp-dark-mode-active .aura-dv-mode-option strong,
+.aura-dark-mode .aura-dv-mode-option strong {
+    color: #f8fafc;
+}
+
+[data-theme="dark"] .aura-dv-mode-option.is-active,
+.wp-dark-mode-active .aura-dv-mode-option.is-active,
+.aura-dark-mode .aura-dv-mode-option.is-active {
+    border-color: #38bdf8;
+    background: rgba(14, 165, 233, 0.14);
+}
+
+/* Ficha de firmante autorizado seleccionado (Modal por Permiso y Área) */
+.aura-dv-signer-chip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    border-radius: 10px;
+    border: 1px solid rgba(2, 132, 199, 0.25);
+    background: rgba(14, 165, 233, 0.06);
+}
+
+.aura-dv-signer-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+.aura-dv-signer-avatar--placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(148, 163, 184, 0.2);
+    color: var(--tx-muted, #64748b);
+}
+
+.aura-dv-signer-chip-info {
+    min-width: 0;
+    flex: 1;
+}
+
+.aura-dv-signer-chip-info strong {
+    display: block;
+    font-size: 13px;
+    color: var(--tx-primary, #0f172a);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.aura-dv-signer-chip-info span,
+.aura-dv-signer-chip-info small {
+    display: block;
+    font-size: 11.5px;
+    color: var(--tx-muted, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+[data-theme="dark"] .aura-dv-signer-chip,
+.wp-dark-mode-active .aura-dv-signer-chip,
+.aura-dark-mode .aura-dv-signer-chip {
+    background: rgba(14, 165, 233, 0.12);
+    border-color: rgba(56, 189, 248, 0.35);
+}
+
+[data-theme="dark"] .aura-dv-signer-chip-info strong,
+.wp-dark-mode-active .aura-dv-signer-chip-info strong,
+.aura-dark-mode .aura-dv-signer-chip-info strong {
+    color: #f8fafc;
+}
+
 /* Multi-Driver Dark Mode */
 [data-theme="dark"] .aura-dv-child-card,
 [data-theme="dark"] .aura-dv-spec-box,
@@ -366,6 +499,7 @@ html[data-wp-dark-mode-scheme="dark"] .aura-dv-check-row,
     .aura-dv-grid-2,
     .aura-dv-grid-3,
     .aura-dv-child-grid,
+    .aura-dv-mode-switch,
     .aura-dv-modal-hero,
     .aura-dv-modal-specs {
         grid-template-columns: 1fr;

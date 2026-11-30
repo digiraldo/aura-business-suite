@@ -991,13 +991,78 @@ class Aura_Third_Parties {
             }
         }
 
-        // 2. Incluir Usuarios WordPress con sus roles traducidos
+        // 2. Incluir Usuarios WordPress con sus roles, áreas asignadas y permisos de firma
         $all_wp_roles = wp_roles()->get_names();
         $wp_users = get_users(array(
-            'number' => 250,
+            'number' => 1000,
             'orderby' => 'display_name',
             'order' => 'ASC',
         ));
+
+        // Precargar áreas activas y asignaciones usuario -> área en bloque (sin N+1)
+        $areas_list          = array();
+        $areas_by_id         = array();
+        $user_areas_map      = array();
+        $areas_table         = $wpdb->prefix . 'aura_areas';
+        $area_users_table    = $wpdb->prefix . 'aura_area_users';
+
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $areas_table)) === $areas_table) {
+            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $area_rows = $wpdb->get_results("SELECT id, name, slug, type, color, responsible_user_id FROM {$areas_table} WHERE status = 'active' ORDER BY sort_order ASC, name ASC", ARRAY_A) ?: array();
+            foreach ($area_rows as $ar) {
+                $aid = (int) $ar['id'];
+                $area_obj = array(
+                    'id'    => $aid,
+                    'name'  => (string) $ar['name'],
+                    'slug'  => (string) $ar['slug'],
+                    'type'  => (string) $ar['type'],
+                    'color' => (string) ($ar['color'] ?: '#2271b1'),
+                );
+                $areas_by_id[$aid] = $area_obj;
+                $areas_list[$aid]  = $area_obj;
+
+                if (!empty($ar['responsible_user_id'])) {
+                    $ruid = (int) $ar['responsible_user_id'];
+                    if (!isset($user_areas_map[$ruid])) {
+                        $user_areas_map[$ruid] = array();
+                    }
+                    $user_areas_map[$ruid][$aid] = array_merge($area_obj, array('role' => 'admin'));
+                }
+            }
+
+            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $area_users_table)) === $area_users_table) {
+                // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                $au_rows = $wpdb->get_results("SELECT area_id, user_id, role FROM {$area_users_table}", ARRAY_A) ?: array();
+                foreach ($au_rows as $au) {
+                    $aid = (int) $au['area_id'];
+                    $uid = (int) $au['user_id'];
+                    if (!isset($areas_by_id[$aid])) {
+                        continue;
+                    }
+                    if (!isset($user_areas_map[$uid])) {
+                        $user_areas_map[$uid] = array();
+                    }
+                    $user_areas_map[$uid][$aid] = array_merge($areas_by_id[$aid], array('role' => (string) ($au['role'] ?: 'collaborator')));
+                }
+            }
+        }
+
+        // Precargar cargos desde firmantes de certificados vinculados a usuario WP como respaldo
+        $cert_signer_titles = array();
+        $cert_signers_table = $wpdb->prefix . 'aura_certificate_signers';
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $cert_signers_table)) === $cert_signers_table) {
+            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $cs_rows = $wpdb->get_results("SELECT wp_user_id, title FROM {$cert_signers_table} WHERE is_active = 1 AND wp_user_id IS NOT NULL AND wp_user_id > 0 ORDER BY sort_order ASC", ARRAY_A) ?: array();
+            foreach ($cs_rows as $csr) {
+                $uid = (int) $csr['wp_user_id'];
+                if ($uid > 0 && !isset($cert_signer_titles[$uid]) && trim((string) $csr['title']) !== '') {
+                    $cert_signer_titles[$uid] = trim((string) $csr['title']);
+                }
+            }
+        }
         
         $user_roles_list = array();
 
@@ -1017,9 +1082,17 @@ class Aura_Third_Parties {
                 $user_roles_list[$primary_role_slug]['count']++;
                 $type_counts['user']++;
 
+                $uid = (int) $u->ID;
+                $u_areas = isset($user_areas_map[$uid]) ? array_values($user_areas_map[$uid]) : array();
+                $signer_title = trim((string) get_user_meta($uid, 'aura_docverify_signer_title', true));
+                if ($signer_title === '' && isset($cert_signer_titles[$uid])) {
+                    $signer_title = $cert_signer_titles[$uid];
+                }
+                $signer_email = sanitize_email((string) get_user_meta($uid, 'aura_docverify_signer_email', true));
+
                 $user_item = array(
-                    'id'                    => (int) $u->ID,
-                    'user_id'               => (int) $u->ID,
+                    'id'                    => $uid,
+                    'user_id'               => $uid,
                     'is_wp_user'            => true,
                     'type'                  => 'wp_user',
                     'name'                  => $u->display_name,
@@ -1033,12 +1106,17 @@ class Aura_Third_Parties {
                     'accounting_role_label' => __('Usuario Sistema', 'aura-suite'),
                     'user_role_slug'        => $primary_role_slug,
                     'user_role_label'       => $primary_role_label,
+                    'can_docverify_sign'    => user_can($u, 'aura_docverify_sign'),
+                    'signer_title'          => $signer_title,
+                    'signer_email'          => $signer_email,
+                    'areas'                 => $u_areas,
+                    'area_ids'              => array_map(static function ($a) { return (int) $a['id']; }, $u_areas),
                     'badge_class'           => 'aura-pill--info',
                     'document_id'           => '@' . $u->user_login,
                     'tax_id_type'           => 'User',
                     'email'                 => $u->user_email ?: '',
                     'phone'                 => '',
-                    'logo_url'              => get_avatar_url($u->ID, array('size' => 64)),
+                    'logo_url'              => get_avatar_url($uid, array('size' => 64)),
                 );
 
                 $catalog['all'][] = $user_item;
@@ -1052,6 +1130,7 @@ class Aura_Third_Parties {
             'roles'            => $roles,
             'party_types'      => $party_type_labels,
             'user_roles'       => array_values($user_roles_list),
+            'areas_list'       => array_values($areas_list),
             'catalog'          => $catalog,
             'counts_by_type'   => $type_counts,
             'counts_by_role'   => array(

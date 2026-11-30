@@ -14,10 +14,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Aura_DocVerify_Manager {
 
     /**
-     * Calcula el estado efectivo considerando revocación y fecha de expiración.
+     * Calcula el estado efectivo considerando reserva previa de folio, revocación y fecha de expiración.
      *
      * @param object|array $doc
-     * @return string 'active' | 'expired' | 'revoked'
+     * @return string 'active' | 'expired' | 'revoked' | 'pending_pdf'
      */
     public static function get_effective_status( $doc ): string {
         $status     = is_array( $doc ) ? (string) ( $doc['status'] ?? 'active' ) : (string) ( $doc->status ?? 'active' );
@@ -25,6 +25,9 @@ class Aura_DocVerify_Manager {
 
         if ( $status === 'revoked' ) {
             return 'revoked';
+        }
+        if ( $status === 'pending_pdf' ) {
+            return 'pending_pdf';
         }
         if ( $expires_at !== '' && $expires_at !== '0000-00-00' ) {
             $today = current_time( 'Y-m-d' );
@@ -65,15 +68,37 @@ class Aura_DocVerify_Manager {
     }
 
     /**
-     * Registra un nuevo documento verificable a partir de un archivo PDF subido.
+     * Resuelve el modo y posición de sellado respetando la política empresarial obligatoria si está activa.
      *
-     * @param array      $data     Campos del formulario sanitizados.
-     * @param array|null $pdf_file Entrada de $_FILES['signed_pdf'].
-     * @return array|WP_Error
+     * @return array{stamp_mode:string, stamp_position:string}
      */
-    public static function register_document( array $data, ?array $pdf_file = null ) {
-        global $wpdb;
+    public static function resolve_effective_stamp_policy( array $data = [] ): array {
+        $enforced    = (bool) Aura_DocVerify_Settings::get( 'enforce_stamp_mode', false );
+        $default_mod = (string) Aura_DocVerify_Settings::get( 'default_stamp_mode', 'annex_page' );
+        $default_pos = (string) Aura_DocVerify_Settings::get( 'default_stamp_pos', 'bottom_right' );
 
+        $stamp_mode = $enforced ? $default_mod : sanitize_key( $data['stamp_mode'] ?? $default_mod );
+        if ( ! in_array( $stamp_mode, [ 'annex_page', 'overlay_corner', 'none' ], true ) ) {
+            $stamp_mode = 'annex_page';
+        }
+
+        $stamp_pos = $enforced ? $default_pos : sanitize_key( $data['stamp_position'] ?? $default_pos );
+        if ( ! in_array( $stamp_pos, [ 'bottom_right', 'bottom_left', 'bottom_bar' ], true ) ) {
+            $stamp_pos = 'bottom_right';
+        }
+
+        return [
+            'stamp_mode'     => $stamp_mode,
+            'stamp_position' => $stamp_pos,
+        ];
+    }
+
+    /**
+     * Mueve un PDF subido al directorio privado protegido Año/Mes y calcula su SHA-256.
+     *
+     * @return array{orig_local:string, dest_dir:string, orig_filename:string, orig_size:int, sha256_original:string}|WP_Error
+     */
+    private static function ingest_uploaded_pdf( array $pdf_file, string $folio, string $issued_at ) {
         if ( empty( $pdf_file ) || empty( $pdf_file['tmp_name'] ) || ! empty( $pdf_file['error'] ) ) {
             return new WP_Error( 'missing_pdf', __( 'Debes adjuntar el archivo PDF firmado del documento.', 'aura-suite' ) );
         }
@@ -84,6 +109,107 @@ class Aura_DocVerify_Manager {
             return $valid_pdf;
         }
 
+        $base     = Aura_DocVerify_Setup::ensure_protected_storage_dir();
+        $ym_rel   = substr( $issued_at, 0, 4 ) . '/' . substr( $issued_at, 5, 2 );
+        $dest_dir = $base . '/pdf/' . $ym_rel;
+        wp_mkdir_p( $dest_dir );
+        self::protect_subdir( $dest_dir );
+
+        $orig_filename = sanitize_file_name( (string) ( $pdf_file['name'] ?? ( $folio . '.pdf' ) ) );
+        $orig_local    = $dest_dir . '/' . sanitize_file_name( $folio ) . '-original.pdf';
+
+        if ( ! @move_uploaded_file( $tmp_upload, $orig_local ) ) {
+            if ( ! @copy( $tmp_upload, $orig_local ) ) {
+                return new WP_Error( 'pdf_move_failed', __( 'No se pudo almacenar temporalmente el PDF en el servidor.', 'aura-suite' ) );
+            }
+        }
+
+        return [
+            'orig_local'      => $orig_local,
+            'dest_dir'        => $dest_dir,
+            'orig_filename'   => $orig_filename,
+            'orig_size'       => (int) filesize( $orig_local ),
+            'sha256_original' => Aura_DocVerify_PDF::compute_sha256( $orig_local ),
+        ];
+    }
+
+    /**
+     * Sube PDF original y sellado a Google Drive si está configurado y limpia copia local según configuración.
+     *
+     * @return array{storage_driver:string, orig_local:string, drive_orig_file_id:string, drive_orig_url:string, stamped_local:string, drive_stamped_file_id:string, drive_stamped_url:string}
+     */
+    private static function store_document_pdfs( string $folio, string $issued_at, string $orig_local, string $stamped_local ): array {
+        $res = [
+            'storage_driver'        => 'local',
+            'orig_local'            => $orig_local,
+            'drive_orig_file_id'    => '',
+            'drive_orig_url'        => '',
+            'stamped_local'         => $stamped_local,
+            'drive_stamped_file_id' => '',
+            'drive_stamped_url'     => '',
+        ];
+
+        $keep_local = (bool) Aura_DocVerify_Settings::get( 'keep_local_backup', false );
+        if ( $orig_local === '' || ! self::is_drive_available() ) {
+            return $res;
+        }
+
+        $drive        = new Aura_Drive_Manager();
+        $drive_folder = (string) Aura_DocVerify_Settings::get( 'drive_folder_name', 'Validación Documental' );
+
+        $up_orig = $drive->upload_file(
+            $orig_local,
+            sanitize_file_name( $folio ) . '-original.pdf',
+            'application/pdf',
+            $drive_folder,
+            $issued_at,
+            false
+        );
+
+        if ( is_array( $up_orig ) && ! empty( $up_orig['file_id'] ) ) {
+            $res['storage_driver']     = 'google_drive';
+            $res['drive_orig_file_id'] = (string) $up_orig['file_id'];
+            $res['drive_orig_url']     = (string) ( $up_orig['view_url'] ?? '' );
+
+            if ( $stamped_local !== '' && file_exists( $stamped_local ) ) {
+                $up_stamp = $drive->upload_file(
+                    $stamped_local,
+                    sanitize_file_name( $folio ) . '-certificado.pdf',
+                    'application/pdf',
+                    $drive_folder,
+                    $issued_at,
+                    false
+                );
+                if ( is_array( $up_stamp ) && ! empty( $up_stamp['file_id'] ) ) {
+                    $res['drive_stamped_file_id'] = (string) $up_stamp['file_id'];
+                    $res['drive_stamped_url']     = (string) ( $up_stamp['view_url'] ?? '' );
+                }
+            }
+
+            if ( ! $keep_local && ( $stamped_local === '' || $res['drive_stamped_file_id'] !== '' ) ) {
+                @unlink( $orig_local );
+                $res['orig_local'] = '';
+                if ( $stamped_local !== '' ) {
+                    @unlink( $stamped_local );
+                    $res['stamped_local'] = '';
+                }
+            }
+        }
+
+        return $res;
+    }
+
+    /**
+     * Registra un nuevo documento verificable (subiendo el PDF firmado ahora, o reservando folio previo a la firma).
+     *
+     * @param array      $data     Campos del formulario sanitizados.
+     * @param array|null $pdf_file Entrada de $_FILES['signed_pdf'] (null si reserve_only = true).
+     * @return array|WP_Error
+     */
+    public static function register_document( array $data, ?array $pdf_file = null ) {
+        global $wpdb;
+
+        $reserve_only  = ! empty( $data['reserve_only'] );
         $doc_type      = sanitize_key( $data['doc_type'] ?? 'official_letter' );
         $title_subject = sanitize_text_field( $data['title_subject'] ?? '' );
         $holder_name   = sanitize_text_field( $data['holder_name'] ?? '' );
@@ -97,41 +223,34 @@ class Aura_DocVerify_Manager {
             return new WP_Error( 'missing_holder', __( 'El nombre del titular o persona invitada es obligatorio.', 'aura-suite' ) );
         }
 
-        $issued_year       = (int) substr( $issued_at, 0, 4 ) ?: (int) current_time( 'Y' );
-        $folio             = Aura_DocVerify_Folio::generate( $doc_type, $issued_year );
+        $issued_year = (int) substr( $issued_at, 0, 4 ) ?: (int) current_time( 'Y' );
+        $policy      = self::resolve_effective_stamp_policy( $data );
+        $stamp_mode  = $policy['stamp_mode'];
+        $stamp_pos   = $policy['stamp_position'];
+
+        $folio = Aura_DocVerify_Folio::generate( $doc_type, $issued_year );
+
+        $orig_local      = '';
+        $dest_dir        = '';
+        $orig_filename   = '';
+        $orig_size       = 0;
+        $sha256_original = '';
+
+        if ( ! $reserve_only ) {
+            $ingested = self::ingest_uploaded_pdf( $pdf_file ?? [], $folio, $issued_at );
+            if ( is_wp_error( $ingested ) ) {
+                return $ingested;
+            }
+            $orig_local      = $ingested['orig_local'];
+            $dest_dir        = $ingested['dest_dir'];
+            $orig_filename   = $ingested['orig_filename'];
+            $orig_size       = $ingested['orig_size'];
+            $sha256_original = $ingested['sha256_original'];
+        }
+
         $verification_code = Aura_DocVerify_Folio::generate_verification_code();
         $verify_url        = Aura_DocVerify_Folio::build_verify_url( $folio, $verification_code );
-
-        // Guardar copia temporal de trabajo en el directorio privado protegido
-        $base     = Aura_DocVerify_Setup::ensure_protected_storage_dir();
-        $ym_rel   = substr( $issued_at, 0, 4 ) . '/' . substr( $issued_at, 5, 2 );
-        $dest_dir = $base . '/pdf/' . $ym_rel;
-        wp_mkdir_p( $dest_dir );
-        self::protect_subdir( $dest_dir );
-
-        $orig_filename  = sanitize_file_name( (string) ( $pdf_file['name'] ?? ( $folio . '.pdf' ) ) );
-        $orig_local     = $dest_dir . '/' . sanitize_file_name( $folio ) . '-original.pdf';
-
-        if ( ! @move_uploaded_file( $tmp_upload, $orig_local ) ) {
-            if ( ! @copy( $tmp_upload, $orig_local ) ) {
-                return new WP_Error( 'pdf_move_failed', __( 'No se pudo almacenar temporalmente el PDF en el servidor.', 'aura-suite' ) );
-            }
-        }
-
-        $sha256_original = Aura_DocVerify_PDF::compute_sha256( $orig_local );
-        $orig_size       = (int) filesize( $orig_local );
-
-        // Generar QR local (PNG + SVG)
-        $qr_files = Aura_DocVerify_PDF::generate_qr_files( $folio, $verify_url );
-
-        $stamp_mode = sanitize_key( $data['stamp_mode'] ?? Aura_DocVerify_Settings::get( 'default_stamp_mode', 'annex_page' ) );
-        if ( ! in_array( $stamp_mode, [ 'annex_page', 'overlay_corner', 'none' ], true ) ) {
-            $stamp_mode = 'annex_page';
-        }
-        $stamp_pos = sanitize_key( $data['stamp_position'] ?? Aura_DocVerify_Settings::get( 'default_stamp_pos', 'bottom_right' ) );
-        if ( ! in_array( $stamp_pos, [ 'bottom_right', 'bottom_left', 'bottom_bar' ], true ) ) {
-            $stamp_pos = 'bottom_right';
-        }
+        $qr_files          = Aura_DocVerify_PDF::generate_qr_files( $folio, $verify_url );
 
         $holder_doc_raw    = trim( sanitize_text_field( $data['holder_doc_number'] ?? '' ) );
         $holder_doc_masked = $holder_doc_raw !== '' ? Aura_DocVerify_Folio::mask_document_number( $holder_doc_raw ) : '';
@@ -176,12 +295,11 @@ class Aura_DocVerify_Manager {
             'stamp_position'        => $stamp_pos,
         ];
 
-        // Generar PDF sellado o con Hoja Anexa si corresponde
         $stamped_local  = '';
         $sha256_stamped = '';
         $stamp_warning  = '';
 
-        if ( $stamp_mode !== 'none' ) {
+        if ( ! $reserve_only && $stamp_mode !== 'none' ) {
             $candidate_stamped = $dest_dir . '/' . sanitize_file_name( $folio ) . '-certificado.pdf';
             $stamp_res         = Aura_DocVerify_PDF::create_stamped_pdf( $orig_local, $candidate_stamped, $doc_payload, $stamp_mode, $stamp_pos );
             if ( is_wp_error( $stamp_res ) ) {
@@ -193,63 +311,21 @@ class Aura_DocVerify_Manager {
             }
         }
 
-        // Subir a Google Drive (si está habilitado y listo)
-        $storage_driver         = 'local';
-        $drive_orig_file_id     = '';
-        $drive_orig_url         = '';
-        $drive_stamped_file_id  = '';
-        $drive_stamped_url      = '';
-        $keep_local             = (bool) Aura_DocVerify_Settings::get( 'keep_local_backup', false );
+        $stored = $reserve_only
+            ? [
+                'storage_driver'        => 'local',
+                'orig_local'            => '',
+                'drive_orig_file_id'    => '',
+                'drive_orig_url'        => '',
+                'stamped_local'         => '',
+                'drive_stamped_file_id' => '',
+                'drive_stamped_url'     => '',
+            ]
+            : self::store_document_pdfs( $folio, $issued_at, $orig_local, $stamped_local );
 
-        if ( self::is_drive_available() ) {
-            $drive         = new Aura_Drive_Manager();
-            $drive_folder  = (string) Aura_DocVerify_Settings::get( 'drive_folder_name', 'Validación Documental' );
-            // Privado: nunca otorgar 'anyone' en Google Drive; se sirve vía proxy PHP tras validación
-            $make_public   = false;
-
-            $up_orig = $drive->upload_file(
-                $orig_local,
-                sanitize_file_name( $folio ) . '-original.pdf',
-                'application/pdf',
-                $drive_folder,
-                $issued_at,
-                $make_public
-            );
-
-            if ( is_array( $up_orig ) && ! empty( $up_orig['file_id'] ) ) {
-                $storage_driver     = 'google_drive';
-                $drive_orig_file_id = (string) $up_orig['file_id'];
-                $drive_orig_url     = (string) ( $up_orig['view_url'] ?? '' );
-
-                if ( $stamped_local !== '' && file_exists( $stamped_local ) ) {
-                    $up_stamp = $drive->upload_file(
-                        $stamped_local,
-                        sanitize_file_name( $folio ) . '-certificado.pdf',
-                        'application/pdf',
-                        $drive_folder,
-                        $issued_at,
-                        $make_public
-                    );
-                    if ( is_array( $up_stamp ) && ! empty( $up_stamp['file_id'] ) ) {
-                        $drive_stamped_file_id = (string) $up_stamp['file_id'];
-                        $drive_stamped_url     = (string) ( $up_stamp['view_url'] ?? '' );
-                    }
-                }
-
-                // Si no se desea copia local redundante y Drive guardó todo con éxito, limpiar PDFs locales
-                if ( ! $keep_local && ( $stamped_local === '' || $drive_stamped_file_id !== '' ) ) {
-                    @unlink( $orig_local );
-                    $orig_local = '';
-                    if ( $stamped_local !== '' ) {
-                        @unlink( $stamped_local );
-                        $stamped_local = '';
-                    }
-                }
-            }
-        }
-
-        $table = $wpdb->prefix . 'aura_verified_documents';
-        $inserted = $wpdb->insert(
+        $status_row = $reserve_only ? 'pending_pdf' : 'active';
+        $table      = $wpdb->prefix . 'aura_verified_documents';
+        $inserted   = $wpdb->insert(
             $table,
             [
                 'folio'                  => $folio,
@@ -273,16 +349,16 @@ class Aura_DocVerify_Manager {
                 'signer_email'           => $doc_payload['signer_email'],
                 'issued_at'              => $issued_at,
                 'expires_at'             => $expires_at,
-                'storage_driver'         => $storage_driver,
-                'original_pdf_path'      => $orig_local,
-                'drive_original_file_id' => $drive_orig_file_id,
-                'drive_original_url'     => $drive_orig_url,
+                'storage_driver'         => $stored['storage_driver'],
+                'original_pdf_path'      => $stored['orig_local'],
+                'drive_original_file_id' => $stored['drive_orig_file_id'],
+                'drive_original_url'     => $stored['drive_orig_url'],
                 'original_pdf_name'      => $orig_filename,
                 'original_pdf_size'      => $orig_size,
                 'sha256_original'        => $sha256_original,
-                'stamped_pdf_path'       => $stamped_local,
-                'drive_stamped_file_id'  => $drive_stamped_file_id,
-                'drive_stamped_url'      => $drive_stamped_url,
+                'stamped_pdf_path'       => $stored['stamped_local'],
+                'drive_stamped_file_id'  => $stored['drive_stamped_file_id'],
+                'drive_stamped_url'      => $stored['drive_stamped_url'],
                 'sha256_stamped'         => $sha256_stamped,
                 'stamp_mode'             => $doc_payload['stamp_mode'],
                 'stamp_position'         => $stamp_pos,
@@ -292,7 +368,7 @@ class Aura_DocVerify_Manager {
                 'privacy_mode'           => $privacy_mode,
                 'access_pin_hash'        => $access_pin_hash,
                 'allow_public_pdf'       => $allow_public_pdf,
-                'status'                 => 'active',
+                'status'                 => $status_row,
                 'internal_notes'         => sanitize_textarea_field( $data['internal_notes'] ?? '' ),
                 'created_by'             => get_current_user_id(),
             ]
@@ -303,10 +379,10 @@ class Aura_DocVerify_Manager {
         }
 
         $doc_id = (int) $wpdb->insert_id;
-        self::log_event( $doc_id, $folio, 'created', 'ok', [
-            'storage_driver' => $storage_driver,
+        self::log_event( $doc_id, $folio, $reserve_only ? 'reserved' : 'created', 'ok', [
+            'storage_driver' => $stored['storage_driver'],
             'stamp_mode'     => $doc_payload['stamp_mode'],
-            'drive_file_id'  => $drive_orig_file_id,
+            'drive_file_id'  => $stored['drive_orig_file_id'],
         ] );
 
         return [
@@ -314,10 +390,136 @@ class Aura_DocVerify_Manager {
             'folio'             => $folio,
             'verification_code' => $verification_code,
             'verify_url'        => $verify_url,
-            'storage_driver'    => $storage_driver,
+            'status'            => $status_row,
+            'storage_driver'    => $stored['storage_driver'],
             'sha256_original'   => $sha256_original,
             'sha256_stamped'    => $sha256_stamped,
             'warning'           => $stamp_warning,
+        ];
+    }
+
+    /**
+     * Completa un folio previamente reservado adjuntando su PDF firmado definitivo,
+     * conservando intactos folio, código de verificación y URL QR.
+     *
+     * @return array|WP_Error
+     */
+    public static function attach_signed_pdf_to_reserved( int $id, array $data, ?array $pdf_file ) {
+        global $wpdb;
+        $doc = self::get_document( $id );
+        if ( ! $doc ) {
+            return new WP_Error( 'not_found', __( 'Documento no encontrado.', 'aura-suite' ) );
+        }
+        if ( (string) $doc->status !== 'pending_pdf' ) {
+            return new WP_Error( 'not_reserved', __( 'Este documento ya cuenta con un archivo PDF firmado registrado.', 'aura-suite' ) );
+        }
+
+        $meta_res = self::update_document( $id, $data );
+        if ( is_wp_error( $meta_res ) ) {
+            return $meta_res;
+        }
+        $doc = self::get_document( $id );
+
+        $issued_at = ! empty( $doc->issued_at ) ? (string) $doc->issued_at : current_time( 'Y-m-d' );
+        $folio     = (string) $doc->folio;
+
+        $ingested = self::ingest_uploaded_pdf( $pdf_file ?? [], $folio, $issued_at );
+        if ( is_wp_error( $ingested ) ) {
+            return $ingested;
+        }
+
+        $policy     = self::resolve_effective_stamp_policy( $data );
+        $stamp_mode = $policy['stamp_mode'];
+        $stamp_pos  = $policy['stamp_position'];
+
+        $qr_png = (string) $doc->qr_png_path;
+        $qr_svg = (string) $doc->qr_svg_path;
+        if ( $qr_png === '' || ! file_exists( $qr_png ) ) {
+            $gen    = Aura_DocVerify_PDF::generate_qr_files( $folio, (string) $doc->verify_url );
+            $qr_png = $gen['png_path'];
+            $qr_svg = $gen['svg_path'];
+        }
+
+        $doc_payload = [
+            'folio'                 => $folio,
+            'verification_code'     => (string) $doc->verification_code,
+            'doc_type'              => (string) $doc->doc_type,
+            'title_subject'         => (string) $doc->title_subject,
+            'doc_language'          => (string) $doc->doc_language,
+            'recipient_entity'      => (string) $doc->recipient_entity,
+            'recipient_country'     => (string) $doc->recipient_country,
+            'purpose'               => (string) $doc->purpose,
+            'holder_name'           => (string) $doc->holder_name,
+            'holder_doc_type'       => (string) $doc->holder_doc_type,
+            'holder_doc_masked'     => (string) $doc->holder_doc_masked,
+            'travel_or_event_start' => (string) $doc->travel_or_event_start,
+            'travel_or_event_end'   => (string) $doc->travel_or_event_end,
+            'stay_address'          => (string) ( $doc->stay_address ?? '' ),
+            'signer_name'           => (string) $doc->signer_name,
+            'signer_title'          => (string) $doc->signer_title,
+            'issued_at'             => $issued_at,
+            'expires_at'            => (string) $doc->expires_at,
+            'sha256_original'       => $ingested['sha256_original'],
+            'qr_png_path'           => $qr_png,
+            'qr_svg_path'           => $qr_svg,
+            'verify_url'            => (string) $doc->verify_url,
+            'stamp_mode'            => $stamp_mode,
+            'stamp_position'        => $stamp_pos,
+        ];
+
+        $stamped_local  = '';
+        $sha256_stamped = '';
+        $stamp_warning  = '';
+
+        if ( $stamp_mode !== 'none' ) {
+            $candidate_stamped = $ingested['dest_dir'] . '/' . sanitize_file_name( $folio ) . '-certificado.pdf';
+            $stamp_res         = Aura_DocVerify_PDF::create_stamped_pdf( $ingested['orig_local'], $candidate_stamped, $doc_payload, $stamp_mode, $stamp_pos );
+            if ( is_wp_error( $stamp_res ) ) {
+                $stamp_warning = $stamp_res->get_error_message();
+                $stamp_mode    = 'none';
+            } else {
+                $stamped_local  = $candidate_stamped;
+                $sha256_stamped = Aura_DocVerify_PDF::compute_sha256( $stamped_local );
+            }
+        }
+
+        $stored = self::store_document_pdfs( $folio, $issued_at, $ingested['orig_local'], $stamped_local );
+
+        $wpdb->update(
+            $wpdb->prefix . 'aura_verified_documents',
+            [
+                'storage_driver'         => $stored['storage_driver'],
+                'original_pdf_path'      => $stored['orig_local'],
+                'drive_original_file_id' => $stored['drive_orig_file_id'],
+                'drive_original_url'     => $stored['drive_orig_url'],
+                'original_pdf_name'      => $ingested['orig_filename'],
+                'original_pdf_size'      => $ingested['orig_size'],
+                'sha256_original'        => $ingested['sha256_original'],
+                'stamped_pdf_path'       => $stored['stamped_local'],
+                'drive_stamped_file_id'  => $stored['drive_stamped_file_id'],
+                'drive_stamped_url'      => $stored['drive_stamped_url'],
+                'sha256_stamped'         => $sha256_stamped,
+                'stamp_mode'             => $stamp_mode,
+                'stamp_position'         => $stamp_pos,
+                'qr_png_path'            => $qr_png,
+                'qr_svg_path'            => $qr_svg,
+                'status'                 => 'active',
+            ],
+            [ 'id' => $id ]
+        );
+
+        self::log_event( $id, $folio, 'pdf_attached', 'ok', [
+            'storage_driver' => $stored['storage_driver'],
+            'stamp_mode'     => $stamp_mode,
+        ] );
+
+        return [
+            'id'              => $id,
+            'folio'           => $folio,
+            'status'          => 'active',
+            'sha256_original' => $ingested['sha256_original'],
+            'sha256_stamped'  => $sha256_stamped,
+            'warning'         => $stamp_warning,
         ];
     }
 
@@ -699,6 +901,8 @@ class Aura_DocVerify_Manager {
         $today = current_time( 'Y-m-d' );
         if ( $status === 'revoked' ) {
             $where[] = "status = 'revoked'";
+        } elseif ( $status === 'pending_pdf' ) {
+            $where[] = "status = 'pending_pdf'";
         } elseif ( $status === 'expired' ) {
             $where[]  = "status = 'active' AND expires_at IS NOT NULL AND expires_at != '0000-00-00' AND expires_at < %s";
             $params[] = $today;
