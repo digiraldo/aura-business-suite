@@ -25,6 +25,13 @@
     margin-bottom: 0;
 }
 
+.aura-dv-public-wrap,
+.aura-dv-public-wrap *,
+.aura-dv-public-wrap *::before,
+.aura-dv-public-wrap *::after {
+    box-sizing: border-box;
+}
+
 .aura-dv-public-wrap {
     --dv-bg-card: var(--aura-surface-card, #ffffff);
     --dv-bg-alt: var(--aura-surface-alt, #f8fafc);
@@ -39,6 +46,7 @@
     --dv-folio-bg: rgba(2, 132, 199, 0.08);
     --dv-folio-border: rgba(2, 132, 199, 0.25);
     --dv-folio-label: #0369a1;
+    width: 100%;
     max-width: 920px;
     margin: 24px auto 48px;
     padding: 0 16px;
@@ -888,12 +896,235 @@
     border-color: var(--dv-border, #2e3d56) !important;
 }
 
+@media (max-width: 768px) {
+    /* Ancho completo real en móviles (anula contenedores estrechos de Divi / temas WP) */
+    #main-content.aura-dv-main-content {
+        padding: 10px 0 24px;
+    }
+    #main-content.aura-dv-main-content > .container,
+    #main-content.aura-dv-main-content #content-area,
+    #main-content.aura-dv-main-content #left-area,
+    body.aura-docverify-page #main-content > .container,
+    body.aura-docverify-page #content-area,
+    body.aura-docverify-page #left-area,
+    body.aura-docverify-page .et_pb_row,
+    body.aura-docverify-page .et_pb_column,
+    body.aura-docverify-page main#primary,
+    body.aura-docverify-page main.site-main,
+    body.aura-docverify-page .entry-content,
+    body.aura-system-page:has(.aura-dv-public-wrap) #main-content > .container,
+    body.aura-system-page:has(.aura-dv-public-wrap) #content-area,
+    body.aura-system-page:has(.aura-dv-public-wrap) #left-area,
+    body.aura-system-page:has(.aura-dv-public-wrap) .et_pb_row,
+    body.aura-system-page:has(.aura-dv-public-wrap) .et_pb_column,
+    body.aura-system-page:has(.aura-dv-public-wrap) main#primary,
+    body.aura-system-page:has(.aura-dv-public-wrap) main.site-main,
+    body.aura-system-page:has(.aura-dv-public-wrap) .entry-content {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+    }
+    body.aura-docverify-page .et_pb_section,
+    body.aura-docverify-page .et_pb_row,
+    body.aura-system-page:has(.aura-dv-public-wrap) .et_pb_section,
+    body.aura-system-page:has(.aura-dv-public-wrap) .et_pb_row {
+        padding-top: 8px !important;
+        padding-bottom: 12px !important;
+    }
+    .aura-dv-public-wrap {
+        max-width: 100%;
+        margin: 0;
+        padding: 6px 8px 24px;
+    }
+    .aura-dv-card {
+        padding: 16px 14px;
+        border-radius: 14px;
+    }
+}
+
 @media (max-width: 680px) {
-    .aura-dv-specs-grid {
-        grid-template-columns: 1fr;
+    .aura-dv-public-topbar {
+        gap: 8px;
+        margin-bottom: 10px;
+    }
+    .aura-dv-topbar-right .aura-theme-toggle-bar {
+        margin: 0 !important;
+    }
+    .aura-dv-print-btn {
+        padding: 6px 11px;
+        font-size: 12px;
+    }
+    .aura-dv-org-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        padding-bottom: 12px;
+        margin-bottom: 14px;
+    }
+    .aura-dv-org-brand {
+        gap: 10px;
+        min-width: 0;
+    }
+    .aura-dv-org-brand > div {
+        min-width: 0;
+        flex: 1;
+    }
+    .aura-dv-org-logo {
+        max-height: 42px;
+        max-width: 96px;
+        flex-shrink: 0;
+    }
+    .aura-dv-org-name {
+        font-size: 15px;
+        line-height: 1.25;
+        overflow-wrap: break-word;
+    }
+    .aura-dv-org-meta {
+        font-size: 11.5px;
+        line-height: 1.35;
+        overflow-wrap: break-word;
     }
     .aura-dv-folio-chip {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 9px 12px;
         text-align: left;
+    }
+    .aura-dv-folio-chip strong {
+        font-size: 14.5px;
+        word-break: break-word;
+    }
+    .aura-dv-status-hero {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 14px 12px;
+        border-radius: 12px;
+        margin-bottom: 14px;
+    }
+    .aura-dv-status-icon {
+        font-size: 26px;
+    }
+    .aura-dv-status-hero > div:last-child {
+        width: 100%;
+        min-width: 0;
+    }
+    .aura-dv-pill-badge {
+        font-size: 10px;
+        padding: 4px 9px;
+        max-width: 100%;
+        line-height: 1.25;
+    }
+    .aura-dv-status-hero h1 {
+        font-size: 17px;
+        line-height: 1.25;
+        margin: 6px 0 4px;
+    }
+    .aura-dv-status-hero p {
+        font-size: 13px;
+        line-height: 1.4;
+    }
+    .aura-dv-specs-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+        margin-bottom: 14px;
+    }
+    .aura-dv-spec {
+        padding: 10px 12px;
+        border-radius: 10px;
+        min-width: 0;
+    }
+    .aura-dv-spec strong {
+        display: block;
+        font-size: 13.5px;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+    }
+    .aura-dv-unlock-box,
+    .aura-dv-sha-box {
+        padding: 13px 12px;
+        border-radius: 12px;
+        margin-top: 12px;
+    }
+    .aura-dv-unlock-box h4,
+    .aura-dv-sha-box h4 {
+        font-size: 14px;
+        line-height: 1.3;
+    }
+    .aura-dv-unlock-form,
+    .aura-dv-search-form {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 9px;
+    }
+    .aura-dv-search-form > div {
+        min-width: 0;
+        width: 100%;
+    }
+    .aura-dv-unlock-form input,
+    .aura-dv-search-form input {
+        width: 100%;
+        min-width: 0;
+        min-height: 44px;
+        font-size: 16px;
+    }
+    .aura-dv-btn-primary {
+        width: 100%;
+        justify-content: center;
+        text-align: center;
+        min-height: 44px;
+        padding: 10px 16px;
+        font-size: 14px;
+    }
+    .aura-dv-sha-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+    }
+    .aura-dv-sha-digest code {
+        font-size: 10.5px;
+        padding: 7px 9px;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+    }
+    .aura-dv-sha-drop {
+        padding: 15px 10px;
+        font-size: 12.5px;
+        line-height: 1.35;
+    }
+    .aura-dv-tip-popover {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        bottom: 16px;
+        width: auto;
+        max-width: none;
+        z-index: 99999;
+    }
+    .aura-dv-public-footer {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        margin-top: 14px;
+        padding-top: 12px;
+        font-size: 12px;
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (max-width: 480px) {
+    .aura-dv-public-wrap {
+        padding: 4px 4px 20px;
+    }
+    .aura-dv-card {
+        padding: 14px 11px;
+        border-radius: 12px;
     }
 }
 

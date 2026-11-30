@@ -23,6 +23,7 @@ class Aura_DocVerify_Verify {
      */
     public static function init(): void {
         add_filter( 'redirect_canonical', [ __CLASS__, 'prevent_canonical_redirect' ], 10, 2 );
+        add_filter( 'body_class',         [ __CLASS__, 'filter_body_class' ] );
         add_action( 'template_redirect',  [ __CLASS__, 'intercept_verify_page' ], 1 );
         add_action( 'wp_enqueue_scripts', [ __CLASS__, 'enqueue_frontend_assets' ] );
         add_shortcode( 'aura_verificar_documento', [ __CLASS__, 'shortcode_verificar' ] );
@@ -157,16 +158,38 @@ class Aura_DocVerify_Verify {
     }
 
     /**
+     * Comprueba si la petición actual corresponde al portal público de Validación Documental.
+     */
+    private static function is_verify_request(): bool {
+        if ( self::resolve_route_folio() !== '' ) {
+            return true;
+        }
+        global $post;
+        $verify_page_id = class_exists( 'Aura_DocVerify_Settings' ) ? (int) Aura_DocVerify_Settings::get( 'verify_page_id', 0 ) : 0;
+        if ( $verify_page_id > 0 && function_exists( 'is_page' ) && is_page( $verify_page_id ) ) {
+            return true;
+        }
+        return ( $post && is_a( $post, 'WP_Post' ) && has_shortcode( $post->post_content, 'aura_verificar_documento' ) );
+    }
+
+    /**
+     * Añade clase CSS al <body> para aplicar ancho completo móvil en el portal de verificación.
+     *
+     * @param string[] $classes
+     * @return string[]
+     */
+    public static function filter_body_class( array $classes ): array {
+        if ( self::is_verify_request() ) {
+            $classes[] = 'aura-docverify-page';
+        }
+        return $classes;
+    }
+
+    /**
      * Encola CSS y JS en páginas que tengan el shortcode o ruta de verificación.
      */
     public static function enqueue_frontend_assets(): void {
-        global $post;
-        $is_route       = ( self::resolve_route_folio() !== '' );
-        $verify_page_id = class_exists( 'Aura_DocVerify_Settings' ) ? (int) Aura_DocVerify_Settings::get( 'verify_page_id', 0 ) : 0;
-        $is_verify_page = $verify_page_id > 0 && is_page( $verify_page_id );
-        $has_sc         = ( $post && is_a( $post, 'WP_Post' ) && has_shortcode( $post->post_content, 'aura_verificar_documento' ) );
-
-        if ( $is_route || $is_verify_page || $has_sc ) {
+        if ( self::is_verify_request() ) {
             self::enqueue_assets_force();
         }
     }
