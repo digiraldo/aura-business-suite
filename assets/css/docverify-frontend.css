@@ -897,7 +897,8 @@
 }
 
 @media (max-width: 768px) {
-    /* Ancho completo real en móviles (anula contenedores estrechos de Divi / temas WP) */
+    /* Ancho completo real en móviles SOLO dentro del área de contenido (#main-content / .et-l--post / .et-l--body),
+       preservando intactos el Header / Navbar (.et-l--header, #main-header) y el Footer (.et-l--footer, #main-footer) */
     #main-content.aura-dv-main-content {
         padding: 10px 0 24px;
     }
@@ -905,21 +906,17 @@
     #main-content.aura-dv-main-content #content-area,
     #main-content.aura-dv-main-content #left-area,
     body.aura-docverify-page #main-content > .container,
-    body.aura-docverify-page #content-area,
-    body.aura-docverify-page #left-area,
-    body.aura-docverify-page .et_pb_row,
-    body.aura-docverify-page .et_pb_column,
-    body.aura-docverify-page main#primary,
-    body.aura-docverify-page main.site-main,
-    body.aura-docverify-page .entry-content,
+    body.aura-docverify-page #main-content #content-area,
+    body.aura-docverify-page #main-content #left-area,
+    body.aura-docverify-page :is(#main-content, #et-boc .et-l--post, #et-boc .et-l--body) .et_pb_row,
+    body.aura-docverify-page :is(#main-content, #et-boc .et-l--post, #et-boc .et-l--body) .et_pb_column,
+    body.aura-docverify-page :is(#main-content, #et-boc .et-l--post, #et-boc .et-l--body) :is(main#primary, main.site-main, .entry-content),
     body.aura-system-page:has(.aura-dv-public-wrap) #main-content > .container,
-    body.aura-system-page:has(.aura-dv-public-wrap) #content-area,
-    body.aura-system-page:has(.aura-dv-public-wrap) #left-area,
-    body.aura-system-page:has(.aura-dv-public-wrap) .et_pb_row,
-    body.aura-system-page:has(.aura-dv-public-wrap) .et_pb_column,
-    body.aura-system-page:has(.aura-dv-public-wrap) main#primary,
-    body.aura-system-page:has(.aura-dv-public-wrap) main.site-main,
-    body.aura-system-page:has(.aura-dv-public-wrap) .entry-content {
+    body.aura-system-page:has(.aura-dv-public-wrap) #main-content #content-area,
+    body.aura-system-page:has(.aura-dv-public-wrap) #main-content #left-area,
+    body.aura-system-page:has(.aura-dv-public-wrap) :is(#main-content, #et-boc .et-l--post, #et-boc .et-l--body) .et_pb_row:has(.aura-dv-public-wrap),
+    body.aura-system-page:has(.aura-dv-public-wrap) :is(#main-content, #et-boc .et-l--post, #et-boc .et-l--body) .et_pb_column:has(.aura-dv-public-wrap),
+    body.aura-system-page:has(.aura-dv-public-wrap) :is(#main-content, #et-boc .et-l--post, #et-boc .et-l--body) :is(main#primary, main.site-main, .entry-content) {
         width: 100% !important;
         max-width: 100% !important;
         padding-left: 0 !important;
@@ -927,10 +924,10 @@
         margin-left: 0 !important;
         margin-right: 0 !important;
     }
-    body.aura-docverify-page .et_pb_section,
-    body.aura-docverify-page .et_pb_row,
-    body.aura-system-page:has(.aura-dv-public-wrap) .et_pb_section,
-    body.aura-system-page:has(.aura-dv-public-wrap) .et_pb_row {
+    body.aura-docverify-page :is(#main-content, #et-boc .et-l--post, #et-boc .et-l--body) .et_pb_section,
+    body.aura-docverify-page :is(#main-content, #et-boc .et-l--post, #et-boc .et-l--body) .et_pb_row,
+    body.aura-system-page:has(.aura-dv-public-wrap) :is(#main-content, #et-boc .et-l--post, #et-boc .et-l--body) .et_pb_section:has(.aura-dv-public-wrap),
+    body.aura-system-page:has(.aura-dv-public-wrap) :is(#main-content, #et-boc .et-l--post, #et-boc .et-l--body) .et_pb_row:has(.aura-dv-public-wrap) {
         padding-top: 8px !important;
         padding-bottom: 12px !important;
     }
@@ -973,6 +970,8 @@
         flex: 1;
     }
     .aura-dv-org-logo {
+        width: auto;
+        height: auto;
         max-height: 42px;
         max-width: 96px;
         flex-shrink: 0;
