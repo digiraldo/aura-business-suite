@@ -249,7 +249,7 @@ $nonce        = wp_create_nonce( 'aura_docverify_nonce' );
                                         <?php if ( $eff === 'active' ) : ?>
                                             <span class="badge badge-traffic-success"><span class="traffic-dot traffic-dot-success"></span> <?php esc_html_e( 'Vigente', 'aura-suite' ); ?></span>
                                         <?php elseif ( $eff === 'pending_pdf' ) : ?>
-                                            <span class="badge badge-traffic-warning"><span class="traffic-dot traffic-dot-warning"></span> <?php esc_html_e( 'Folio Reservado', 'aura-suite' ); ?></span>
+                                            <span class="badge badge-traffic-info"><span class="traffic-dot traffic-dot-info"></span> <?php esc_html_e( 'Folio Reservado', 'aura-suite' ); ?></span>
                                         <?php elseif ( $eff === 'expired' ) : ?>
                                             <span class="badge badge-traffic-warning"><span class="traffic-dot traffic-dot-warning"></span> <?php esc_html_e( 'Expirado', 'aura-suite' ); ?></span>
                                         <?php else : ?>

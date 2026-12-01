@@ -4619,12 +4619,12 @@ html[data-wp-dark-mode-scheme="dark"] .input-fancy::placeholder {
 }
 
 .btn-glass {
-    background: rgba(255, 255, 255, 0.18) !important;
+    background: rgba(255, 255, 255, 0.92) !important;
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.35) !important;
-    color: #ffffff !important;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+    border: 1.5px solid #cbd5e1 !important;
+    color: #1e293b !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
     border-radius: var(--r-md, 12px) !important;
     padding: 10px 18px !important;
     font-weight: 600 !important;
@@ -4638,31 +4638,115 @@ html[data-wp-dark-mode-scheme="dark"] .input-fancy::placeholder {
 }
 
 .btn-glass:hover {
-    background: rgba(255, 255, 255, 0.28) !important;
-    border-color: rgba(255, 255, 255, 0.6) !important;
-    color: #ffffff !important;
+    background: #ffffff !important;
+    border-color: #3b82f6 !important;
+    color: #2563eb !important;
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 6px 18px rgba(37, 99, 235, 0.16);
     text-decoration: none !important;
 }
 
-[data-theme="dark"] .btn-glass,
-.aura-dark-mode .btn-glass,
-.wp-dark-mode-active .btn-glass,
-body.dark-mode .btn-glass,
-html[data-wp-dark-mode-scheme="dark"] .btn-glass {
+:is(.hero-card, .aura-page-header, .aura-hero-header, .aura-modal-header, .aura-header-right) .btn-glass {
+    background: rgba(255, 255, 255, 0.18) !important;
+    border: 1px solid rgba(255, 255, 255, 0.35) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+:is(.hero-card, .aura-page-header, .aura-hero-header, .aura-modal-header, .aura-header-right) .btn-glass > span,
+:is(.hero-card, .aura-page-header, .aura-hero-header, .aura-modal-header, .aura-header-right) .btn-glass span,
+:is(.hero-card, .aura-page-header, .aura-hero-header, .aura-modal-header, .aura-header-right) .btn-glass > .dashicons,
+:is(.hero-card, .aura-page-header, .aura-hero-header, .aura-modal-header, .aura-header-right) .btn-glass .dashicons,
+:is(.hero-card, .aura-page-header, .aura-hero-header, .aura-modal-header, .aura-header-right) .btn-glass svg {
+    color: #ffffff !important;
+    fill: #ffffff !important;
+}
+
+:is(.hero-card, .aura-page-header, .aura-hero-header, .aura-modal-header, .aura-header-right) .btn-glass:hover {
+    background: rgba(255, 255, 255, 0.28) !important;
+    border-color: rgba(255, 255, 255, 0.6) !important;
+    color: #ffffff !important;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .btn-glass {
     background: rgba(255, 255, 255, 0.1) !important;
     border-color: rgba(255, 255, 255, 0.2) !important;
     color: #ffffff !important;
 }
 
-[data-theme="dark"] .btn-glass:hover,
-.aura-dark-mode .btn-glass:hover,
-.wp-dark-mode-active .btn-glass:hover,
-body.dark-mode .btn-glass:hover,
-html[data-wp-dark-mode-scheme="dark"] .btn-glass:hover {
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .btn-glass > span,
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .btn-glass span,
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .btn-glass > .dashicons,
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .btn-glass .dashicons {
+    color: #ffffff !important;
+    fill: #ffffff !important;
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .btn-glass:hover {
     background: rgba(255, 255, 255, 0.18) !important;
     border-color: rgba(255, 255, 255, 0.4) !important;
+    color: #ffffff !important;
 }
 
 /* ══════════════════════════════════════════════════════════════════════════

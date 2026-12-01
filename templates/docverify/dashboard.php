@@ -178,7 +178,8 @@ $doc_types   = Aura_DocVerify_Settings::get_document_types();
                             </thead>
                             <tbody>
                                 <?php foreach ( $recent_docs['items'] as $doc ) :
-                                    $eff = Aura_DocVerify_Manager::get_effective_status( $doc );
+                                    $eff     = Aura_DocVerify_Manager::get_effective_status( $doc );
+                                    $has_pdf = ! empty( $doc->sha256_original );
                                     ?>
                                     <tr>
                                         <td><span class="badge badge-blue"><?php echo esc_html( $doc->folio ); ?></span></td>
@@ -194,6 +195,8 @@ $doc_types   = Aura_DocVerify_Settings::get_document_types();
                                         <td>
                                             <?php if ( $eff === 'active' ) : ?>
                                                 <span class="badge badge-traffic-success"><span class="traffic-dot traffic-dot-success"></span> <?php esc_html_e( 'Vigente', 'aura-suite' ); ?></span>
+                                            <?php elseif ( $eff === 'pending_pdf' ) : ?>
+                                                <span class="badge badge-traffic-info"><span class="traffic-dot traffic-dot-info"></span> <?php esc_html_e( 'Folio Reservado', 'aura-suite' ); ?></span>
                                             <?php elseif ( $eff === 'expired' ) : ?>
                                                 <span class="badge badge-traffic-warning"><span class="traffic-dot traffic-dot-warning"></span> <?php esc_html_e( 'Expirado', 'aura-suite' ); ?></span>
                                             <?php else : ?>
@@ -201,7 +204,9 @@ $doc_types   = Aura_DocVerify_Settings::get_document_types();
                                             <?php endif; ?>
                                         </td>
                                         <td>
-                                            <?php if ( $doc->storage_driver === 'google_drive' ) : ?>
+                                            <?php if ( ! $has_pdf ) : ?>
+                                                <span class="badge badge-amber badge-sm">🔖 <?php esc_html_e( 'Pendiente PDF', 'aura-suite' ); ?></span>
+                                            <?php elseif ( $doc->storage_driver === 'google_drive' ) : ?>
                                                 <span class="badge badge-cyan badge-sm">☁️ Drive</span>
                                             <?php else : ?>
                                                 <span class="badge badge-slate badge-sm">🔒 Local</span>

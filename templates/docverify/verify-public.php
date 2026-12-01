@@ -151,8 +151,8 @@ if ( $found && ! empty( $r['sha256_original'] ) && ! empty( $r['allow_public_pdf
             <!-- Ficha de datos oficiales -->
             <div class="aura-dv-specs-grid">
                 <div class="aura-dv-spec">
-                    <small data-es="Tipo de Documento" data-en="Document Type">Tipo de Documento</small>
-                    <strong data-es="<?php echo esc_attr( $r['doc_type_es'] ); ?>" data-en="<?php echo esc_attr( $r['doc_type_en'] ); ?>"><?php echo esc_html( $r['doc_type_es'] ); ?></strong>
+                    <small data-es="Tipo de Documento" data-en="Document Type"><?php echo $dv_lang === 'en' ? 'Document Type' : 'Tipo de Documento'; ?></small>
+                    <strong data-es="<?php echo esc_attr( $r['doc_type_es'] ); ?>" data-en="<?php echo esc_attr( $r['doc_type_en'] ); ?>"><?php echo esc_html( $dv_lang === 'en' ? $r['doc_type_en'] : $r['doc_type_es'] ); ?></strong>
                 </div>
                 <div class="aura-dv-spec">
                     <small data-es="Asunto / Título" data-en="Subject / Title">Asunto / Título</small>
@@ -205,10 +205,10 @@ if ( $found && ! empty( $r['sha256_original'] ) && ! empty( $r['allow_public_pdf
                     <strong><?php echo esc_html( $r['issued_at'] ); ?></strong>
                 </div>
                 <div class="aura-dv-spec">
-                    <small data-es="Válido Hasta" data-en="Valid Until">Válido Hasta</small>
+                    <small data-es="Válido Hasta" data-en="Valid Until"><?php echo $dv_lang === 'en' ? 'Valid Until' : 'Válido Hasta'; ?></small>
                     <strong data-es="<?php echo esc_attr( $r['expires_at'] ?: 'Sin vencimiento' ); ?>"
                             data-en="<?php echo esc_attr( $r['expires_at'] ?: 'No expiration date' ); ?>">
-                        <?php echo esc_html( $r['expires_at'] ?: 'Sin vencimiento' ); ?>
+                        <?php echo esc_html( $r['expires_at'] ?: ( $dv_lang === 'en' ? 'No expiration date' : 'Sin vencimiento' ) ); ?>
                     </strong>
                 </div>
                 <?php if ( ! empty( $r['travel_or_event_start'] ) || ! empty( $r['travel_or_event_end'] ) ) : ?>
@@ -242,7 +242,7 @@ if ( $found && ! empty( $r['sha256_original'] ) && ! empty( $r['allow_public_pdf
                     <form id="aura-dv-unlock-form" class="aura-dv-unlock-form">
                         <input type="password" id="aura-dv-unlock-secret" required
                                placeholder="PIN / Passport / ID Number">
-                        <button type="submit" class="aura-dv-btn-primary" data-es="Validar y Desbloquear" data-en="Verify &amp; Unlock">Validar y Desbloquear</button>
+                        <button type="submit" class="aura-dv-btn-primary" data-es="Validar y Desbloquear" data-en="Verify &amp; Unlock"><?php echo $dv_lang === 'en' ? 'Verify &amp; Unlock' : 'Validar y Desbloquear'; ?></button>
                     </form>
                     <div id="aura-dv-unlock-msg" style="margin-top:8px;"></div>
                 </div>
@@ -320,16 +320,16 @@ if ( $found && ! empty( $r['sha256_original'] ) && ! empty( $r['allow_public_pdf
             <!-- Pie de contacto institucional consular -->
             <div class="aura-dv-public-footer">
                 <div>
-                    <strong data-es="Canal de Confirmación Consular / Institucional:" data-en="Official Institutional Confirmation Channel:">Canal de Confirmación Consular / Institucional:</strong>
+                    <strong data-es="Canal de Confirmación Consular / Institucional:" data-en="Official Institutional Confirmation Channel:"><?php echo $dv_lang === 'en' ? 'Official Institutional Confirmation Channel:' : 'Canal de Confirmación Consular / Institucional:'; ?></strong>
                     <?php
                     echo esc_html( implode( ' · ', array_filter( [
-                        $org['email'] ?? '',
+                        ! empty( $r['signer_email'] ) ? $r['signer_email'] : ( $org['email'] ?? '' ),
                         $org['phone'] ?? '',
                     ] ) ) ?: '—' );
                     ?>
                 </div>
                 <div class="aura-dv-timestamp">
-                    <span data-es="Verificado:" data-en="Verified:">Verificado:</span> <?php echo esc_html( $r['checked_at_utc'] ); ?>
+                    <span data-es="Verificado:" data-en="Verified:"><?php echo $dv_lang === 'en' ? 'Verified:' : 'Verificado:'; ?></span> <?php echo esc_html( $r['checked_at_utc'] ); ?>
                 </div>
             </div>
         </div>

@@ -396,7 +396,7 @@ class Aura_DocVerify_Verify {
         $pdf_sig      = Aura_DocVerify_Folio::build_hmac_token( (string) $doc->folio, (string) $doc->verification_code, 'public_pdf' );
 
         $dl_url = '';
-        if ( (int) $doc->allow_public_pdf === 1 ) {
+        if ( (int) $doc->allow_public_pdf === 1 && ! empty( $doc->sha256_original ) && $doc->status !== 'pending_pdf' ) {
             $dl_url = add_query_arg( [
                 'action' => 'aura_docverify_public_pdf',
                 'folio'  => $doc->folio,

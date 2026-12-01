@@ -1,7 +1,57 @@
 /**
  * Estilos exclusivos del módulo Validación Documental (Admin)
- * Sin duplicar botones, KPIs, badges ni modales del core aura-design-system.css.
+ * Tokens propios --dv-* con soporte completo para modo claro y todos los drivers de modo oscuro de AURA / WP.
  */
+
+.aura-docverify-wrap {
+    --dv-surface: var(--aura-surface, #ffffff);
+    --dv-surface-soft: var(--bg-alt, #f8fafc);
+    --dv-table-head-bg: #f8fafc;
+    --dv-row-hover: rgba(14, 165, 233, 0.05);
+    --dv-border: rgba(148, 163, 184, 0.28);
+    --dv-border-soft: rgba(148, 163, 184, 0.18);
+    --dv-text: var(--tx-primary, #0f172a);
+    --dv-text-secondary: var(--tx-secondary, #334155);
+    --dv-text-muted: var(--tx-muted, #64748b);
+    --dv-code-bg: #f1f5f9;
+    --dv-code-text: #0f172a;
+    --dv-code-border: rgba(148, 163, 184, 0.35);
+    --dv-input-bg: #ffffff;
+    --dv-input-text: #0f172a;
+    --dv-page-active-bg: #0284c7;
+    --dv-page-active-text: #ffffff;
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .aura-docverify-wrap,
+.aura-docverify-wrap:is([data-theme="dark"], [data-aura-theme="dark"], .aura-dark-theme, .aura-dark-mode) {
+    --dv-surface: var(--aura-surface, #161529);
+    --dv-surface-soft: var(--aura-surface-alt, #1f1d38);
+    --dv-table-head-bg: rgba(30, 41, 59, 0.72);
+    --dv-row-hover: rgba(56, 189, 248, 0.09);
+    --dv-border: rgba(148, 163, 184, 0.22);
+    --dv-border-soft: rgba(148, 163, 184, 0.14);
+    --dv-text: #f8fafc;
+    --dv-text-secondary: #cbd5e1;
+    --dv-text-muted: #94a3b8;
+    --dv-code-bg: rgba(15, 23, 42, 0.88);
+    --dv-code-text: #7dd3fc;
+    --dv-code-border: rgba(56, 189, 248, 0.28);
+    --dv-input-bg: #0f172a;
+    --dv-input-text: #f1f5f9;
+    --dv-page-active-bg: #0ea5e9;
+    --dv-page-active-text: #082f49;
+}
 
 .aura-docverify-wrap .aura-dv-status-strip {
     display: flex;
@@ -23,7 +73,7 @@
 
 .aura-dv-status-note {
     font-size: 13px;
-    color: var(--tx-secondary, #475569);
+    color: var(--dv-text-secondary, #475569);
 }
 
 .aura-dv-dashboard-grid {
@@ -47,17 +97,158 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    color: var(--tx-primary, #0f172a);
+    color: var(--dv-text, #0f172a);
 }
 
 .aura-dv-subtext {
     font-size: 12px;
-    color: var(--tx-muted, #64748b);
+    color: var(--dv-text-muted, #64748b);
     margin-top: 3px;
 }
 
 .aura-dv-code-line {
     margin-top: 4px;
+}
+
+.aura-docverify-wrap code {
+    background: var(--dv-code-bg, #f1f5f9);
+    color: var(--dv-code-text, #0f172a);
+    border: 1px solid var(--dv-code-border, rgba(148, 163, 184, 0.35));
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+/* Tablas del módulo (dashboard, listado y bitácora) */
+.aura-docverify-wrap .aura-dt-wrapper,
+.aura-docverify-wrap .aura-table-responsive-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 10px;
+}
+
+.aura-docverify-wrap table.aura-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 13px;
+    color: var(--dv-text, #0f172a);
+    background: transparent;
+}
+
+.aura-docverify-wrap table.aura-table thead th {
+    background: var(--dv-table-head-bg, #f8fafc);
+    color: var(--dv-text-muted, #475569);
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--dv-border);
+    white-space: nowrap;
+}
+
+.aura-docverify-wrap table.aura-table tbody td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--dv-border-soft);
+    vertical-align: middle;
+    color: var(--dv-text, #0f172a);
+    transition: background-color 0.15s ease;
+}
+
+.aura-docverify-wrap table.aura-table tbody td strong {
+    color: var(--dv-text, #0f172a);
+}
+
+.aura-docverify-wrap table.aura-table tbody td small {
+    color: var(--dv-text-muted, #64748b);
+}
+
+.aura-docverify-wrap table.aura-table tbody tr:last-child > td {
+    border-bottom: none;
+}
+
+.aura-docverify-wrap table.aura-table tbody tr:not(.aura-dv-child-row):hover > td {
+    background-color: var(--dv-row-hover) !important;
+}
+
+.aura-docverify-wrap table.aura-table tr.aura-dv-child-row > td {
+    padding: 4px 14px 14px;
+    background: transparent !important;
+}
+
+/* Badge de estado Folio Reservado (.badge-traffic-info) */
+.aura-docverify-wrap .traffic-dot-info {
+    background: #0ea5e9;
+}
+
+.aura-docverify-wrap .traffic-dot-info::after {
+    background: #0ea5e9;
+}
+
+.aura-docverify-wrap .badge-traffic-info {
+    background: #e0f2fe !important;
+    color: #0369a1 !important;
+    border: 1px solid #7dd3fc !important;
+    font-weight: 600 !important;
+}
+
+/* Paginación moderna */
+.aura-docverify-wrap .aura-tablenav-modern {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 4px 2px;
+    margin-top: 8px;
+    border-top: 1px solid var(--dv-border-soft);
+    font-size: 12.5px;
+    color: var(--dv-text-muted, #64748b);
+}
+
+.aura-docverify-wrap .aura-dv-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.aura-docverify-wrap .aura-dv-pagination .page-numbers {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--dv-border);
+    background: var(--dv-surface-soft);
+    color: var(--dv-text);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: all 0.15s ease;
+}
+
+.aura-docverify-wrap .aura-dv-pagination a.page-numbers:hover {
+    border-color: #0ea5e9;
+    color: #0ea5e9;
+    transform: translateY(-1px);
+}
+
+.aura-docverify-wrap .aura-dv-pagination .page-numbers.current {
+    background: var(--dv-page-active-bg);
+    color: var(--dv-page-active-text);
+    border-color: var(--dv-page-active-bg);
+}
+
+.aura-docverify-wrap .aura-dv-pagination .page-numbers.dots {
+    background: transparent;
+    border-color: transparent;
+    min-width: auto;
+    padding: 0 4px;
+    color: var(--dv-text-muted);
 }
 
 /* Filtros Full-Width */
@@ -84,8 +275,8 @@
 .aura-dv-child-card {
     padding: 14px 16px;
     border-radius: 12px;
-    background: var(--bg-alt, #f8fafc);
-    border: 1px solid var(--border-color, rgba(148, 163, 184, 0.28));
+    background: var(--dv-surface-soft, #f8fafc);
+    border: 1px solid var(--dv-border, rgba(148, 163, 184, 0.28));
 }
 
 .aura-dv-child-grid {
@@ -99,8 +290,12 @@
     font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
-    color: var(--tx-muted, #64748b);
+    color: var(--dv-text-muted, #64748b);
     margin-bottom: 4px;
+}
+
+.aura-dv-child-grid strong {
+    color: var(--dv-text, #0f172a);
 }
 
 .aura-dv-child-grid code {
@@ -246,11 +441,11 @@
 }
 
 .aura-dv-modal-qr-box {
-    border: 1px solid var(--border-color, rgba(148, 163, 184, 0.3));
+    border: 1px solid var(--dv-border, rgba(148, 163, 184, 0.3));
     border-radius: 14px;
     padding: 14px;
     text-align: center;
-    background: #ffffff;
+    background: var(--dv-surface-soft, #ffffff);
 }
 
 .aura-dv-modal-qr-box img {
@@ -259,6 +454,10 @@
     object-fit: contain;
     display: block;
     margin: 0 auto 10px;
+    background: #ffffff;
+    padding: 6px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
 }
 
 .aura-dv-modal-specs {
@@ -270,20 +469,20 @@
 .aura-dv-spec-box {
     padding: 10px 12px;
     border-radius: 10px;
-    background: var(--bg-alt, #f8fafc);
-    border: 1px solid var(--border-color, rgba(148, 163, 184, 0.25));
+    background: var(--dv-surface-soft, #f8fafc);
+    border: 1px solid var(--dv-border, rgba(148, 163, 184, 0.25));
 }
 
 .aura-dv-spec-box small {
     display: block;
     font-size: 11px;
-    color: var(--tx-muted, #64748b);
+    color: var(--dv-text-muted, #64748b);
     margin-bottom: 2px;
 }
 
 .aura-dv-spec-box strong {
     font-size: 13px;
-    color: var(--tx-primary, #0f172a);
+    color: var(--dv-text, #0f172a);
     word-break: break-word;
 }
 
@@ -344,28 +543,6 @@
     box-shadow: 0 0 0 1px rgba(2, 132, 199, 0.15);
 }
 
-[data-theme="dark"] .aura-dv-mode-option,
-.wp-dark-mode-active .aura-dv-mode-option,
-html[data-wp-dark-mode-scheme="dark"] .aura-dv-mode-option,
-.aura-dark-mode .aura-dv-mode-option,
-body.admin-color-midnight .aura-dv-mode-option {
-    background: var(--aura-surface-alt, #1f1d38);
-    border-color: rgba(255, 255, 255, 0.12);
-}
-
-[data-theme="dark"] .aura-dv-mode-option strong,
-.wp-dark-mode-active .aura-dv-mode-option strong,
-.aura-dark-mode .aura-dv-mode-option strong {
-    color: #f8fafc;
-}
-
-[data-theme="dark"] .aura-dv-mode-option.is-active,
-.wp-dark-mode-active .aura-dv-mode-option.is-active,
-.aura-dark-mode .aura-dv-mode-option.is-active {
-    border-color: #38bdf8;
-    background: rgba(14, 165, 233, 0.14);
-}
-
 /* Ficha de firmante autorizado seleccionado (Modal por Permiso y Área) */
 .aura-dv-signer-chip {
     display: flex;
@@ -392,7 +569,7 @@ body.admin-color-midnight .aura-dv-mode-option {
     align-items: center;
     justify-content: center;
     background: rgba(148, 163, 184, 0.2);
-    color: var(--tx-muted, #64748b);
+    color: var(--dv-text-muted, #64748b);
 }
 
 .aura-dv-signer-chip-info {
@@ -403,7 +580,7 @@ body.admin-color-midnight .aura-dv-mode-option {
 .aura-dv-signer-chip-info strong {
     display: block;
     font-size: 13px;
-    color: var(--tx-primary, #0f172a);
+    color: var(--dv-text, #0f172a);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -413,84 +590,382 @@ body.admin-color-midnight .aura-dv-mode-option {
 .aura-dv-signer-chip-info small {
     display: block;
     font-size: 11.5px;
-    color: var(--tx-muted, #64748b);
+    color: var(--dv-text-muted, #64748b);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-[data-theme="dark"] .aura-dv-signer-chip,
-.wp-dark-mode-active .aura-dv-signer-chip,
-.aura-dark-mode .aura-dv-signer-chip {
+/* Multi-Driver Dark Mode unificado */
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .aura-docverify-wrap :is(.aura-dv-mode-option) {
+    background: var(--dv-surface-soft);
+    border-color: var(--dv-border);
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .aura-docverify-wrap .aura-dv-mode-option.is-active {
+    border-color: #38bdf8;
+    background: rgba(14, 165, 233, 0.14);
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .aura-docverify-wrap .aura-dv-signer-chip {
     background: rgba(14, 165, 233, 0.12);
     border-color: rgba(56, 189, 248, 0.35);
 }
 
-[data-theme="dark"] .aura-dv-signer-chip-info strong,
-.wp-dark-mode-active .aura-dv-signer-chip-info strong,
-.aura-dark-mode .aura-dv-signer-chip-info strong {
-    color: #f8fafc;
-}
-
-/* Multi-Driver Dark Mode */
-[data-theme="dark"] .aura-dv-child-card,
-[data-theme="dark"] .aura-dv-spec-box,
-.wp-dark-mode-active .aura-dv-child-card,
-.wp-dark-mode-active .aura-dv-spec-box,
-html[data-wp-dark-mode-scheme="dark"] .aura-dv-child-card,
-html[data-wp-dark-mode-scheme="dark"] .aura-dv-spec-box,
-.aura-dark-mode .aura-dv-child-card,
-.aura-dark-mode .aura-dv-spec-box,
-body.admin-color-midnight .aura-dv-child-card,
-body.admin-color-midnight .aura-dv-spec-box {
-    background: var(--aura-surface-alt, #1f1d38);
-    border-color: rgba(255, 255, 255, 0.12);
-}
-
-[data-theme="dark"] .aura-dv-dropzone,
-.wp-dark-mode-active .aura-dv-dropzone,
-html[data-wp-dark-mode-scheme="dark"] .aura-dv-dropzone,
-.aura-dark-mode .aura-dv-dropzone,
-body.admin-color-midnight .aura-dv-dropzone {
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .aura-docverify-wrap .aura-dv-dropzone {
     background: rgba(14, 165, 233, 0.08);
     border-color: rgba(56, 189, 248, 0.45);
 }
 
-[data-theme="dark"] .aura-dv-label,
-[data-theme="dark"] .aura-dv-status-note,
-[data-theme="dark"] .aura-dv-dz-sha,
-[data-theme="dark"] .aura-dv-check-row,
-.wp-dark-mode-active .aura-dv-label,
-.wp-dark-mode-active .aura-dv-status-note,
-.wp-dark-mode-active .aura-dv-dz-sha,
-.wp-dark-mode-active .aura-dv-check-row,
-html[data-wp-dark-mode-scheme="dark"] .aura-dv-label,
-html[data-wp-dark-mode-scheme="dark"] .aura-dv-status-note,
-html[data-wp-dark-mode-scheme="dark"] .aura-dv-dz-sha,
-html[data-wp-dark-mode-scheme="dark"] .aura-dv-check-row,
-.aura-dark-mode .aura-dv-label,
-.aura-dark-mode .aura-dv-status-note,
-.aura-dark-mode .aura-dv-dz-sha,
-.aura-dark-mode .aura-dv-check-row {
-    color: var(--tx-secondary, #cbd5e1);
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .aura-docverify-wrap :is(.aura-dv-label, .aura-dv-status-note, .aura-dv-dz-sha, .aura-dv-check-row, .aura-dv-dropzone-empty span) {
+    color: var(--dv-text-secondary);
 }
 
-[data-theme="dark"] .aura-dv-spec-box strong,
-[data-theme="dark"] .aura-dv-dropzone-empty strong,
-[data-theme="dark"] .aura-dv-card-head h3,
-[data-theme="dark"] .aura-dv-section-head h3,
-[data-theme="dark"] .aura-dv-section-card > h3,
-.wp-dark-mode-active .aura-dv-spec-box strong,
-.wp-dark-mode-active .aura-dv-dropzone-empty strong,
-.aura-dark-mode .aura-dv-spec-box strong,
-.aura-dark-mode .aura-dv-dropzone-empty strong {
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .aura-docverify-wrap :is(
+    .aura-dv-mode-option strong,
+    .aura-dv-signer-chip-info strong,
+    .aura-dv-spec-box strong,
+    .aura-dv-dropzone-empty strong,
+    .aura-dv-card-head h3,
+    .aura-dv-section-head h3,
+    .aura-dv-section-card > h3,
+    .empty-card h4,
+    #aura-docverify-detail-modal h3,
+    #aura-docverify-revoke-modal h3
+) {
     color: #f8fafc;
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .aura-docverify-wrap .badge-traffic-info {
+    background: rgba(14, 165, 233, 0.2) !important;
+    color: #7dd3fc !important;
+    border-color: rgba(56, 189, 248, 0.4) !important;
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .aura-docverify-wrap :is(.form-control, input[type="text"], input[type="search"], input[type="date"], input[type="email"], input[type="url"], input[type="number"], input[type="password"], select, textarea) {
+    background-color: var(--dv-input-bg);
+    color: var(--dv-input-text);
+    border-color: var(--dv-border);
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .aura-docverify-wrap :is(.form-control, input[type="text"], input[type="search"], input[type="date"], input[type="email"], input[type="url"], input[type="number"], input[type="password"], select, textarea)::placeholder {
+    color: var(--dv-text-muted);
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .aura-docverify-wrap .empty-card p {
+    color: var(--dv-text-muted);
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .aura-docverify-wrap .alert-success {
+    background: rgba(16, 185, 129, 0.12);
+    color: #4ade80;
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .aura-docverify-wrap .alert-warning {
+    background: rgba(245, 158, 11, 0.12);
+    color: #fcd34d;
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .aura-docverify-wrap .alert-danger {
+    background: rgba(239, 68, 68, 0.12);
+    color: #f87171;
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .aura-docverify-wrap .alert-info {
+    background: rgba(59, 130, 246, 0.12);
+    color: #93c5fd;
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) .aura-docverify-wrap .aura-glass-card:not(.aura-page-header) {
+    background: var(--dv-surface);
+    border-color: var(--dv-border);
+    color: var(--dv-text);
+}
+
+/* Contraste garantizado para botones y modales de DocVerify (Modo Claro y Modo Oscuro) */
+.aura-docverify-wrap .btn-glass,
+#aura-docverify-detail-modal .btn-glass,
+#aura-docverify-revoke-modal .btn-glass {
+    background: #ffffff !important;
+    color: #1e293b !important;
+    border: 1.5px solid #cbd5e1 !important;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06) !important;
+}
+
+.aura-docverify-wrap .btn-glass :is(span, .dashicons, svg),
+#aura-docverify-detail-modal .btn-glass :is(span, .dashicons, svg),
+#aura-docverify-revoke-modal .btn-glass :is(span, .dashicons, svg) {
+    color: #1e293b !important;
+    fill: #1e293b !important;
+}
+
+.aura-docverify-wrap .btn-glass:hover,
+#aura-docverify-detail-modal .btn-glass:hover,
+#aura-docverify-revoke-modal .btn-glass:hover {
+    background: #f8fafc !important;
+    border-color: #2563eb !important;
+    color: #1d4ed8 !important;
+}
+
+.aura-docverify-wrap .btn-glass:hover :is(span, .dashicons, svg),
+#aura-docverify-detail-modal .btn-glass:hover :is(span, .dashicons, svg),
+#aura-docverify-revoke-modal .btn-glass:hover :is(span, .dashicons, svg) {
+    color: #1d4ed8 !important;
+    fill: #1d4ed8 !important;
+}
+
+.aura-docverify-wrap :is(.aura-page-header, .hero-card, .aura-modal-header) :is(.btn-glass, .btn-secondary) {
+    background: rgba(255, 255, 255, 0.18) !important;
+    border: 1px solid rgba(255, 255, 255, 0.35) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12) !important;
+}
+
+.aura-docverify-wrap :is(.aura-page-header, .hero-card, .aura-modal-header) :is(.btn-glass, .btn-secondary) :is(span, .dashicons, svg) {
+    color: #ffffff !important;
+    fill: #ffffff !important;
+}
+
+.aura-docverify-wrap :is(.aura-page-header, .hero-card, .aura-modal-header) :is(.btn-glass, .btn-secondary):hover {
+    background: rgba(255, 255, 255, 0.28) !important;
+    border-color: rgba(255, 255, 255, 0.65) !important;
+    color: #ffffff !important;
+}
+
+#aura-docverify-detail-modal .aura-modal-header,
+#aura-docverify-revoke-modal .aura-modal-header {
+    background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%) !important;
+    color: #ffffff !important;
+}
+
+#aura-docverify-detail-modal .aura-modal-header h3,
+#aura-docverify-revoke-modal .aura-modal-header h3,
+#aura-docverify-detail-modal .aura-modal-close,
+#aura-docverify-revoke-modal .aura-modal-close {
+    color: #ffffff !important;
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) :is(.aura-docverify-wrap, #aura-docverify-detail-modal, #aura-docverify-revoke-modal) .btn-glass {
+    background: rgba(30, 41, 59, 0.78) !important;
+    color: #f8fafc !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3) !important;
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) :is(.aura-docverify-wrap, #aura-docverify-detail-modal, #aura-docverify-revoke-modal) .btn-glass :is(span, .dashicons, svg) {
+    color: #f8fafc !important;
+    fill: #f8fafc !important;
+}
+
+:is(
+    [data-theme="dark"],
+    [data-aura-theme="dark"],
+    .aura-dark-theme,
+    .aura-dark-mode,
+    .wp-dark-mode-active,
+    html[data-wp-dark-mode-scheme="dark"],
+    body[data-wp-dark-mode-scheme="dark"],
+    body.dark-mode,
+    body.admin-color-midnight,
+    body.admin-color-coffee
+) :is(.aura-docverify-wrap, #aura-docverify-detail-modal, #aura-docverify-revoke-modal) .btn-glass:hover {
+    background: rgba(51, 65, 85, 0.9) !important;
+    border-color: rgba(139, 92, 246, 0.55) !important;
+    color: #ffffff !important;
 }
 
 @media (max-width: 1100px) {
     .aura-dv-dashboard-grid,
     .aura-dv-form-layout,
-    .aura-dv-filters-grid {
+    .aura-dv-filters-grid,
+    .aura-dv-filters-grid--audit {
         grid-template-columns: 1fr;
     }
 }
@@ -503,5 +978,10 @@ html[data-wp-dark-mode-scheme="dark"] .aura-dv-check-row,
     .aura-dv-modal-hero,
     .aura-dv-modal-specs {
         grid-template-columns: 1fr;
+    }
+
+    .aura-docverify-wrap .aura-tablenav-modern {
+        flex-direction: column;
+        align-items: flex-start;
     }
 }
