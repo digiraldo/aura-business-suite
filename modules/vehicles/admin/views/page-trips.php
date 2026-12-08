@@ -25,11 +25,31 @@ $can_delete_all = current_user_can( 'aura_vehicles_exits_delete_all' )
     || current_user_can( 'manage_options' );
 $can_delete_own = current_user_can( 'aura_vehicles_exits_delete_own' );
 
-// Áreas para filtro
+// Áreas y Vehículos accesibles para filtros
 global $wpdb;
 $areas = $wpdb->get_results(
     "SELECT id, name, color FROM {$wpdb->prefix}aura_areas WHERE status = 'active' ORDER BY name ASC"
 ) ?: array();
+
+$req_vehicle_id = absint( $_GET['vehicle_id'] ?? 0 );
+$veh_where_sql  = 'v.active = 1';
+$veh_params     = array();
+if ( ! current_user_can( 'aura_vehicles_view_all' ) && ! current_user_can( 'manage_options' ) ) {
+    $veh_where_sql .= " AND v.id IN (
+        SELECT va.vehicle_id
+        FROM {$wpdb->prefix}aura_vehicle_area va
+        INNER JOIN {$wpdb->prefix}aura_area_users au ON au.area_id = va.area_id
+        WHERE au.user_id = %d
+    )";
+    $veh_params[] = get_current_user_id();
+}
+$veh_filter_sql = "SELECT v.id, v.plate, v.brand, v.model, v.year, v.status, v.mileage
+                   FROM {$wpdb->prefix}aura_vehicles v
+                   WHERE {$veh_where_sql}
+                   ORDER BY v.brand ASC, v.model ASC, v.plate ASC";
+$filter_vehicles = empty( $veh_params )
+    ? ( $wpdb->get_results( $veh_filter_sql ) ?: array() )
+    : ( $wpdb->get_results( $wpdb->prepare( $veh_filter_sql, ...$veh_params ) ) ?: array() );
 
 if ( class_exists( 'Aura_Contact_Selector' ) ) {
     Aura_Contact_Selector::enqueue_assets();
@@ -86,6 +106,18 @@ $header_actions[] = array(
     <!-- ── Barra de filtros Glassmorphic (BS 5.3 Input Groups) ── -->
     <div class="aura-glass-card aura-filters-card aura-veh-filters-bar">
         <div class="aura-trips-filters-grid">
+            <div class="input-group" data-tooltip="<?php esc_attr_e( 'Ver salidas, rentas y mantenimientos de un solo vehículo', 'aura-suite' ); ?>">
+                <span class="input-group-text">🚗</span>
+                <select id="aura-trips-filter-vehicle" class="form-select">
+                    <option value="0"><?php esc_html_e( 'Todos los vehículos', 'aura-suite' ); ?></option>
+                    <?php foreach ( $filter_vehicles as $fv ) :
+                        $fv_label = trim( $fv->plate . ' — ' . $fv->brand . ' ' . $fv->model . ( $fv->year ? ' (' . $fv->year . ')' : '' ) );
+                    ?>
+                    <option value="<?php echo esc_attr( $fv->id ); ?>" <?php selected( $req_vehicle_id, (int) $fv->id ); ?>><?php echo esc_html( $fv_label ); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
             <div class="input-group" data-tooltip="<?php esc_attr_e( 'Filtrar por tipo de salida', 'aura-suite' ); ?>">
                 <span class="input-group-text">🏷️</span>
                 <select id="aura-trips-filter-type" class="form-select">
@@ -146,6 +178,9 @@ $header_actions[] = array(
             </button>
         </div>
     </div>
+
+    <!-- ── Resumen enfocado cuando hay un solo vehículo seleccionado ── -->
+    <div id="aura-trips-vehicle-focus-banner" class="aura-glass-card" style="display:none;margin-bottom:16px;padding:16px 20px;"></div>
 
     <!-- ── Tabla en tarjeta Glassmorphic ───────────────────── -->
     <div class="aura-glass-card aura-trips-table-wrapper">
