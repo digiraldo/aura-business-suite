@@ -306,6 +306,12 @@ class Aura_Page_Manager {
         if ( class_exists( 'Aura_DocVerify_Verify' ) && Aura_DocVerify_Verify::resolve_route_folio() !== '' ) {
             return true;
         }
+        if ( class_exists( 'Aura_Academy_Frontend' ) ) {
+            $ac_target = Aura_Academy_Frontend::resolve_route_target();
+            if ( ! empty( $ac_target['slug'] ) ) {
+                return true;
+            }
+        }
         if ( ! is_page() && ! is_singular() ) {
             return false;
         }

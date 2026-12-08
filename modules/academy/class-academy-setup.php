@@ -72,6 +72,16 @@ class Aura_Academy_Setup {
 			'index.php?aura_academy_classroom_slug=$matches[1]',
 			'top'
 		);
+		add_rewrite_rule(
+			'^index\.php/academia/curso/([^/]+)/?$',
+			'index.php?aura_academy_course_slug=$matches[1]',
+			'top'
+		);
+		add_rewrite_rule(
+			'^index\.php/academia/aula/([^/]+)/?$',
+			'index.php?aura_academy_classroom_slug=$matches[1]',
+			'top'
+		);
 
 		add_rewrite_tag( '%aura_academy_course_slug%', '([^/]+)' );
 		add_rewrite_tag( '%aura_academy_classroom_slug%', '([^/]+)' );
@@ -84,7 +94,7 @@ class Aura_Academy_Setup {
 		$rules         = get_option( 'rewrite_rules' );
 		$course_regex  = '^academia/curso/([^/]+)/?$';
 		$class_regex   = '^academia/aula/([^/]+)/?$';
-		$missing_rules = is_array( $rules ) && ( ! isset( $rules[ $course_regex ] ) || ! isset( $rules[ $class_regex ] ) );
+		$missing_rules = ! is_array( $rules ) || empty( $rules ) || ! isset( $rules[ $course_regex ] ) || ! isset( $rules[ $class_regex ] );
 
 		if ( get_option( self::REWRITE_OPTION, '' ) !== self::DB_VERSION || $missing_rules ) {
 			self::register_rewrite_rules();

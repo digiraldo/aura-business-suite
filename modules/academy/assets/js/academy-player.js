@@ -427,29 +427,265 @@
             document.head.appendChild(s);
         },
 
+        formatVideoTime: function (sec) {
+            sec = Math.max(0, Math.floor(Number(sec) || 0));
+            var h = Math.floor(sec / 3600);
+            var m = Math.floor((sec % 3600) / 60);
+            var s = sec % 60;
+            var pad = function (n) { return n < 10 ? '0' + n : String(n); };
+            return h > 0 ? (h + ':' + pad(m) + ':' + pad(s)) : (pad(m) + ':' + pad(s));
+        },
+
         mountYouTube: function (videoId, rawUrl) {
             var self = this;
+            var $stage = $('#aura-ac-media-stage');
             if (!videoId) {
-                $('#aura-ac-media-stage').html('<div class="aura-ac-video-stage"><iframe src="' + esc(rawUrl) + '" allowfullscreen loading="lazy"></iframe></div>');
+                $stage.html('<div class="aura-ac-video-stage"><iframe src="' + esc(rawUrl) + '" allowfullscreen loading="lazy"></iframe></div>');
                 return;
             }
-            var $stage = $('#aura-ac-media-stage');
+
             var holderId = 'aura-ac-yt-' + Date.now();
-            $stage.html('<div class="aura-ac-video-stage"><div id="' + holderId + '"></div></div>');
+            var lesson = this.current && this.current.lesson;
+            var lessonTitle = (lesson && lesson.title) ? lesson.title : 'Reproducir clase';
+            var resumeSec = (lesson && lesson.progress && lesson.progress.last_position_sec)
+                ? parseInt(lesson.progress.last_position_sec, 10) : 0;
+
+            var shellHtml = '' +
+                '<div class="aura-ac-video-stage aura-ac-yt-custom-wrap is-idle" id="aura-ac-yt-shell">' +
+                    '<div class="aura-ac-yt-viewport">' +
+                        '<div id="' + holderId + '"></div>' +
+                    '</div>' +
+                    '<div class="aura-ac-yt-pause-veil" id="aura-ac-yt-veil">' +
+                        '<button type="button" class="aura-ac-yt-center-play" id="aura-ac-yt-center-btn" aria-label="Reproducir video">' +
+                            '<span class="dashicons dashicons-controls-play"></span>' +
+                        '</button>' +
+                        '<div class="aura-ac-yt-veil-title">' + esc(lessonTitle) + '</div>' +
+                    '</div>' +
+                    '<div class="aura-ac-yt-shield" id="aura-ac-yt-shield" title="Clic para reproducir o pausar"></div>' +
+                    '<div class="aura-ac-yt-controls" id="aura-ac-yt-controls">' +
+                        '<button type="button" class="aura-ac-yt-btn" id="aura-ac-yt-play" aria-label="Reproducir o pausar">' +
+                            '<span class="dashicons dashicons-controls-play"></span>' +
+                        '</button>' +
+                        '<span class="aura-ac-yt-time" id="aura-ac-yt-time">00:00 / 00:00</span>' +
+                        '<input type="range" class="aura-ac-yt-seek" id="aura-ac-yt-seek" min="0" max="1000" value="0" aria-label="Progreso del video" />' +
+                        '<div class="aura-ac-yt-vol-wrap">' +
+                            '<button type="button" class="aura-ac-yt-btn" id="aura-ac-yt-mute" aria-label="Silenciar">' +
+                                '<span class="dashicons dashicons-controls-volumeon"></span>' +
+                            '</button>' +
+                            '<input type="range" class="aura-ac-yt-vol" id="aura-ac-yt-vol" min="0" max="100" value="100" aria-label="Volumen" />' +
+                        '</div>' +
+                        '<select class="aura-ac-yt-speed" id="aura-ac-yt-speed" aria-label="Velocidad">' +
+                            '<option value="0.75">0.75x</option>' +
+                            '<option value="1" selected>1x</option>' +
+                            '<option value="1.25">1.25x</option>' +
+                            '<option value="1.5">1.5x</option>' +
+                            '<option value="2">2x</option>' +
+                        '</select>' +
+                        '<button type="button" class="aura-ac-yt-btn" id="aura-ac-yt-fs" aria-label="Pantalla completa">' +
+                            '<span class="dashicons dashicons-fullscreen-alt"></span>' +
+                        '</button>' +
+                    '</div>' +
+                '</div>';
+
+            $stage.html(shellHtml);
+
+            var $shell = $('#aura-ac-yt-shell');
+            var $playBtn = $('#aura-ac-yt-play');
+            var $centerBtn = $('#aura-ac-yt-center-btn');
+            var $shield = $('#aura-ac-yt-shield');
+            var $seek = $('#aura-ac-yt-seek');
+            var $time = $('#aura-ac-yt-time');
+            var $mute = $('#aura-ac-yt-mute');
+            var $vol = $('#aura-ac-yt-vol');
+            var $speed = $('#aura-ac-yt-speed');
+            var $fs = $('#aura-ac-yt-fs');
 
             var tracker = this.makeTracker();
             var player = null;
             var poll = null;
+            var uiPoll = null;
+            var idleTimer = null;
+            var isReady = false;
+            var isDraggingSeek = false;
+            var destroyed = false;
+
+            var setPlayIcons = function (playing) {
+                var cls = playing ? 'dashicons dashicons-controls-pause' : 'dashicons dashicons-controls-play';
+                $playBtn.find('.dashicons').attr('class', cls);
+                $centerBtn.find('.dashicons').attr('class', cls);
+            };
+
+            var bumpActivity = function () {
+                $shell.addClass('is-controls-visible');
+                if (idleTimer) { clearTimeout(idleTimer); }
+                if ($shell.hasClass('is-playing')) {
+                    idleTimer = setTimeout(function () {
+                        $shell.removeClass('is-controls-visible');
+                    }, 2600);
+                }
+            };
+
+            var syncUi = function () {
+                if (destroyed || !player || !isReady || isDraggingSeek) { return; }
+                try {
+                    var cur = Number(player.getCurrentTime()) || 0;
+                    var dur = Number(player.getDuration()) || 0;
+                    $time.text(self.formatVideoTime(cur) + ' / ' + self.formatVideoTime(dur));
+                    if (dur > 0) {
+                        var pct = Math.min(1000, Math.max(0, Math.round((cur / dur) * 1000)));
+                        $seek.val(pct);
+                        $seek[0].style.setProperty('--ac-yt-pct', (pct / 10) + '%');
+                    }
+                } catch (e) { /* noop */ }
+            };
+
+            var togglePlay = function () {
+                if (!player || !isReady) { return; }
+                try {
+                    var st = player.getPlayerState();
+                    if (st === 1) {
+                        player.pauseVideo();
+                    } else {
+                        player.playVideo();
+                    }
+                } catch (e) { /* noop */ }
+                bumpActivity();
+            };
+
+            var toggleFullscreen = function () {
+                var el = $shell[0];
+                if (!el) { return; }
+                var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+                if (fsEl) {
+                    if (document.exitFullscreen) { document.exitFullscreen(); }
+                    else if (document.webkitExitFullscreen) { document.webkitExitFullscreen(); }
+                } else {
+                    if (el.requestFullscreen) { el.requestFullscreen(); }
+                    else if (el.webkitRequestFullscreen) { el.webkitRequestFullscreen(); }
+                }
+            };
+
+            // Bloquea clic derecho sobre el reproductor para ocultar opciones nativas de YouTube.
+            $shell.on('contextmenu', function (e) { e.preventDefault(); });
+            $shell.on('mousemove touchstart', bumpActivity);
+            $playBtn.on('click', togglePlay);
+            $centerBtn.on('click', togglePlay);
+            $shield.on('click', togglePlay);
+            $shield.on('dblclick', toggleFullscreen);
+            $fs.on('click', toggleFullscreen);
+
+            $seek.on('input', function () {
+                isDraggingSeek = true;
+                if (!player || !isReady) { return; }
+                try {
+                    var dur = Number(player.getDuration()) || 0;
+                    var ratio = (Number($(this).val()) || 0) / 1000;
+                    var targetSec = dur * ratio;
+                    $seek[0].style.setProperty('--ac-yt-pct', (ratio * 100) + '%');
+                    $time.text(self.formatVideoTime(targetSec) + ' / ' + self.formatVideoTime(dur));
+                } catch (e) { /* noop */ }
+            });
+            $seek.on('change', function () {
+                if (player && isReady) {
+                    try {
+                        var dur = Number(player.getDuration()) || 0;
+                        var targetSec = dur * ((Number($(this).val()) || 0) / 1000);
+                        player.seekTo(targetSec, true);
+                        tracker.setPosition(targetSec);
+                    } catch (e) { /* noop */ }
+                }
+                isDraggingSeek = false;
+                bumpActivity();
+            });
+
+            $mute.on('click', function () {
+                if (!player || !isReady) { return; }
+                try {
+                    if (player.isMuted()) {
+                        player.unMute();
+                        $mute.find('.dashicons').attr('class', 'dashicons dashicons-controls-volumeon');
+                        $vol.val(player.getVolume() || 100);
+                    } else {
+                        player.mute();
+                        $mute.find('.dashicons').attr('class', 'dashicons dashicons-controls-volumeoff');
+                    }
+                } catch (e) { /* noop */ }
+                bumpActivity();
+            });
+
+            $vol.on('input', function () {
+                if (!player || !isReady) { return; }
+                var v = parseInt($(this).val(), 10) || 0;
+                try {
+                    if (v === 0) {
+                        player.mute();
+                        $mute.find('.dashicons').attr('class', 'dashicons dashicons-controls-volumeoff');
+                    } else {
+                        if (player.isMuted()) { player.unMute(); }
+                        player.setVolume(v);
+                        $mute.find('.dashicons').attr('class', 'dashicons dashicons-controls-volumeon');
+                    }
+                } catch (e) { /* noop */ }
+            });
+
+            $speed.on('change', function () {
+                if (!player || !isReady) { return; }
+                try { player.setPlaybackRate(parseFloat($(this).val()) || 1); } catch (e) { /* noop */ }
+                bumpActivity();
+            });
+
+            var onFsChange = function () {
+                var fsActive = !!(document.fullscreenElement || document.webkitFullscreenElement);
+                $shell.toggleClass('is-fullscreen', fsActive);
+                $fs.find('.dashicons').attr('class', fsActive ? 'dashicons dashicons-fullscreen-exit-alt' : 'dashicons dashicons-fullscreen-alt');
+            };
+            document.addEventListener('fullscreenchange', onFsChange);
+            document.addEventListener('webkitfullscreenchange', onFsChange);
 
             var create = function () {
-                if (!document.getElementById(holderId)) { return; }
+                if (destroyed || !document.getElementById(holderId)) { return; }
                 player = new window.YT.Player(holderId, {
+                    host: 'https://www.youtube-nocookie.com',
                     videoId: videoId,
-                    playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
+                    playerVars: {
+                        controls: 0,
+                        modestbranding: 1,
+                        rel: 0,
+                        iv_load_policy: 3,
+                        fs: 0,
+                        disablekb: 1,
+                        playsinline: 1,
+                        cc_load_policy: 0,
+                        origin: window.location.origin
+                    },
                     events: {
+                        onReady: function () {
+                            if (destroyed) { return; }
+                            isReady = true;
+                            try {
+                                var fEl = player.getIframe ? player.getIframe() : document.getElementById(holderId);
+                                if (fEl) {
+                                    fEl.setAttribute('tabindex', '-1');
+                                    fEl.style.position = 'absolute';
+                                    fEl.style.inset = '0';
+                                    fEl.style.width = '100%';
+                                    fEl.style.height = '100%';
+                                }
+                                var dur = Number(player.getDuration()) || 0;
+                                if (resumeSec > 5 && dur > 10 && resumeSec < dur - 5) {
+                                    player.seekTo(resumeSec, true);
+                                }
+                                syncUi();
+                            } catch (e) { /* noop */ }
+                            uiPoll = setInterval(syncUi, 500);
+                        },
                         onStateChange: function (ev) {
+                            if (destroyed) { return; }
                             var st = ev.data;
                             if (st === 1) {
+                                $shell.removeClass('is-idle is-paused').addClass('is-playing');
+                                setPlayIcons(true);
+                                bumpActivity();
                                 tracker.start();
                                 if (!poll) {
                                     poll = setInterval(function () {
@@ -457,9 +693,17 @@
                                     }, 2000);
                                 }
                             } else if (st === 2 || st === 3) {
+                                if (st === 2) {
+                                    $shell.removeClass('is-playing is-idle').addClass('is-paused is-controls-visible');
+                                    setPlayIcons(false);
+                                }
                                 tracker.pause();
+                                syncUi();
                             } else if (st === 0) {
+                                $shell.removeClass('is-playing').addClass('is-paused is-controls-visible');
+                                setPlayIcons(false);
                                 tracker.pause();
+                                syncUi();
                                 self.autoCompleteOnEnd();
                             }
                         }
@@ -487,8 +731,13 @@
 
             this.mediaCtl = {
                 destroy: function () {
+                    destroyed = true;
                     tracker.destroy();
                     if (poll) { clearInterval(poll); }
+                    if (uiPoll) { clearInterval(uiPoll); }
+                    if (idleTimer) { clearTimeout(idleTimer); }
+                    document.removeEventListener('fullscreenchange', onFsChange);
+                    document.removeEventListener('webkitfullscreenchange', onFsChange);
                     try { if (player && player.destroy) { player.destroy(); } } catch (e) { /* noop */ }
                 }
             };

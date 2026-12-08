@@ -32,6 +32,8 @@ class Aura_Academy_Frontend {
 		add_shortcode( 'aura_academy_classroom', array( __CLASS__, 'shortcode_classroom' ) );
 		add_shortcode( 'aura_academy_portal',    array( __CLASS__, 'shortcode_portal' ) );
 
+		add_filter( 'request',            array( __CLASS__, 'inject_route_query_vars' ), 5 );
+		add_filter( 'redirect_canonical', array( __CLASS__, 'prevent_canonical_redirect' ), 10, 2 );
 		add_action( 'template_redirect',  array( __CLASS__, 'handle_route_status' ), 5 );
 		add_filter( 'template_include',   array( __CLASS__, 'handle_template_include' ), 20 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_frontend_assets' ), 1000 );
@@ -42,21 +44,92 @@ class Aura_Academy_Frontend {
 	// ─────────────────────────────────────────────────────────────
 
 	/**
+	 * Resuelve modo y slug desde query_vars o directamente desde REQUEST_URI
+	 * (evita 404 intermitentes si otro plugin limpia rewrite_rules o en enlaces /index.php/).
+	 *
+	 * @return array{mode:string,slug:string}
+	 */
+	public static function resolve_route_target(): array {
+		$classroom_qv = function_exists( 'get_query_var' ) ? sanitize_title( (string) get_query_var( 'aura_academy_classroom_slug' ) ) : '';
+		if ( '' !== $classroom_qv ) {
+			return array( 'mode' => 'classroom', 'slug' => $classroom_qv );
+		}
+
+		$course_qv = function_exists( 'get_query_var' ) ? sanitize_title( (string) get_query_var( 'aura_academy_course_slug' ) ) : '';
+		if ( '' !== $course_qv ) {
+			return array( 'mode' => 'course', 'slug' => $course_qv );
+		}
+
+		if ( empty( $_SERVER['REQUEST_URI'] ) ) {
+			return array( 'mode' => '', 'slug' => '' );
+		}
+
+		$req_path  = (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH );
+		$home_path = trim( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ), '/' );
+		$rel_path  = trim( $req_path, '/' );
+		if ( '' !== $home_path && 0 === stripos( $rel_path, $home_path . '/' ) ) {
+			$rel_path = substr( $rel_path, strlen( $home_path ) + 1 );
+		}
+
+		if ( preg_match( '#^(?:index\.php/)?academia/(curso|aula)/([^/]+)/?$#i', $rel_path, $m ) ) {
+			$mode = ( 'aula' === strtolower( $m[1] ) ) ? 'classroom' : 'course';
+			$slug = sanitize_title( rawurldecode( $m[2] ) );
+			if ( '' !== $slug ) {
+				return array( 'mode' => $mode, 'slug' => $slug );
+			}
+		}
+
+		return array( 'mode' => '', 'slug' => '' );
+	}
+
+	/**
+	 * Inyecta query vars antes de WP_Query cuando REQUEST_URI coincide con una ruta limpia.
+	 */
+	public static function inject_route_query_vars( array $query_vars ): array {
+		if ( ! empty( $query_vars['aura_academy_course_slug'] ) || ! empty( $query_vars['aura_academy_classroom_slug'] ) ) {
+			return $query_vars;
+		}
+		$target = self::resolve_route_target();
+		if ( '' === $target['slug'] ) {
+			return $query_vars;
+		}
+		$qv_key = ( 'classroom' === $target['mode'] ) ? 'aura_academy_classroom_slug' : 'aura_academy_course_slug';
+		return array( $qv_key => $target['slug'] );
+	}
+
+	/**
+	 * Evita que redirect_canonical() redirija las rutas virtuales de cursos o aulas.
+	 *
+	 * @param string|false $redirect_url
+	 * @param string       $requested_url
+	 * @return string|false
+	 */
+	public static function prevent_canonical_redirect( $redirect_url, $requested_url ) {
+		$target = self::resolve_route_target();
+		if ( '' !== $target['slug'] ) {
+			return false;
+		}
+		return $redirect_url;
+	}
+
+	/**
 	 * Asegura código HTTP correcto en rutas virtuales /academia/curso/{slug}/ y /academia/aula/{slug}/.
 	 */
 	public static function handle_route_status(): void {
 		global $wp_query;
 
-		$course_slug    = sanitize_title( (string) get_query_var( 'aura_academy_course_slug' ) );
-		$classroom_slug = sanitize_title( (string) get_query_var( 'aura_academy_classroom_slug' ) );
-
-		if ( '' === $course_slug && '' === $classroom_slug ) {
+		$target = self::resolve_route_target();
+		if ( '' === $target['slug'] ) {
 			return;
 		}
 
-		$slug   = '' !== $classroom_slug ? $classroom_slug : $course_slug;
+		$qv_key = ( 'classroom' === $target['mode'] ) ? 'aura_academy_classroom_slug' : 'aura_academy_course_slug';
+		if ( '' === (string) get_query_var( $qv_key ) ) {
+			set_query_var( $qv_key, $target['slug'] );
+		}
+
 		$course = class_exists( 'Aura_Academy_Courses' )
-			? Aura_Academy_Courses::get_by_slug( $slug, false )
+			? Aura_Academy_Courses::get_by_slug( $target['slug'], false )
 			: null;
 
 		if ( $course && 'published' !== $course->status && ! Aura_Academy_Roles::user_can_view_course_admin( (int) $course->id ) ) {
@@ -64,7 +137,9 @@ class Aura_Academy_Frontend {
 		}
 
 		if ( $wp_query ) {
-			$wp_query->is_404 = ( null === $course );
+			$wp_query->is_404  = ( null === $course );
+			$wp_query->is_home = false;
+			$wp_query->is_page = true;
 		}
 
 		status_header( $course ? 200 : 404 );
@@ -74,20 +149,19 @@ class Aura_Academy_Frontend {
 	 * Intercepta template_include para las rutas limpias del módulo.
 	 */
 	public static function handle_template_include( string $template ): string {
-		$classroom_slug = sanitize_title( (string) get_query_var( 'aura_academy_classroom_slug' ) );
-		if ( '' !== $classroom_slug ) {
+		$target = self::resolve_route_target();
+		if ( 'classroom' === $target['mode'] && '' !== $target['slug'] ) {
 			self::$route_mode = 'classroom';
-			self::$route_slug = $classroom_slug;
+			self::$route_slug = $target['slug'];
 			$file             = AURA_PLUGIN_DIR . 'templates/academy/classroom-player.php';
 			if ( file_exists( $file ) ) {
 				return $file;
 			}
 		}
 
-		$course_slug = sanitize_title( (string) get_query_var( 'aura_academy_course_slug' ) );
-		if ( '' !== $course_slug ) {
+		if ( 'course' === $target['mode'] && '' !== $target['slug'] ) {
 			self::$route_mode = 'course';
-			self::$route_slug = $course_slug;
+			self::$route_slug = $target['slug'];
 			$file             = AURA_PLUGIN_DIR . 'templates/academy/single-course.php';
 			if ( file_exists( $file ) ) {
 				return $file;
@@ -112,11 +186,11 @@ class Aura_Academy_Frontend {
 	public static function enqueue_frontend_assets(): void {
 		global $post;
 
-		$course_qv    = (string) get_query_var( 'aura_academy_course_slug' );
-		$classroom_qv = (string) get_query_var( 'aura_academy_classroom_slug' );
+		$target = self::resolve_route_target();
+		$has_route = ( '' !== $target['slug'] );
 
 		$has_sc       = false;
-		$needs_player = ( '' !== $course_qv || '' !== $classroom_qv );
+		$needs_player = $has_route;
 
 		if ( $post && is_a( $post, 'WP_Post' ) ) {
 			$has_catalog = has_shortcode( $post->post_content, 'aura_academy_catalog' );
@@ -133,7 +207,7 @@ class Aura_Academy_Frontend {
 			}
 		}
 
-		if ( ! $has_sc && '' === $course_qv && '' === $classroom_qv ) {
+		if ( ! $has_sc && ! $has_route ) {
 			return;
 		}
 
