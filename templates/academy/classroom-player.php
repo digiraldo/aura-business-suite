@@ -69,7 +69,7 @@ if ( ! $course ) : ?>
 		</div>
 	</div>
 <?php elseif ( ! $can_enter ) : ?>
-	<div class="aura-academy-app aura-portal-wrap">
+	<div class="aura-academy-app aura-portal-wrap" id="aura-academy-classroom-gate">
 		<div class="aura-ac-card" style="max-width:480px;margin:48px auto;padding:28px;">
 			<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
 				<h2 style="margin:0;font-size:1.25rem;">🔒 <?php esc_html_e( 'Acceso al Aula Virtual', 'aura-suite' ); ?></h2>
@@ -272,7 +272,7 @@ if ( ! $course ) : ?>
 									🔍 <?php esc_html_e( 'Verificar QR', 'aura-suite' ); ?>
 								</a>
 							<?php endif; ?>
-						<?php elseif ( $enrollment && ! $is_completed ) : ?>
+						<?php elseif ( ( $enrollment || ( 'open' === $course->access_mode && $uid > 0 ) ) && ! $is_completed ) : ?>
 							<button type="button" id="aura-ac-complete-course-btn" class="aura-ac-btn aura-ac-btn-emerald aura-ac-btn-sm">
 								🎓 <?php esc_html_e( 'Finalizar curso y generar certificado', 'aura-suite' ); ?>
 							</button>
@@ -356,7 +356,7 @@ if ( ! $course ) : ?>
 			</main>
 		</div>
 
-		<script type="application/json" id="aura-ac-classroom-bootstrap"><?php echo wp_json_encode( $bootstrap, JSON_UNESCAPED_UNICODE ); ?></script>
+		<script type="application/json" id="aura-ac-classroom-bootstrap"><?php echo wp_json_encode( $bootstrap, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG ); ?></script>
 	</div>
 <?php
 endif;

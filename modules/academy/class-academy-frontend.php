@@ -59,6 +59,10 @@ class Aura_Academy_Frontend {
 			? Aura_Academy_Courses::get_by_slug( $slug, false )
 			: null;
 
+		if ( $course && 'published' !== $course->status && ! Aura_Academy_Roles::user_can_view_course_admin( (int) $course->id ) ) {
+			$course = null;
+		}
+
 		if ( $wp_query ) {
 			$wp_query->is_404 = ( null === $course );
 		}
@@ -197,6 +201,7 @@ class Aura_Academy_Frontend {
 				'loginNonce'    => wp_create_nonce( 'aura_academy_login_nonce' ),
 				'isLoggedIn'    => is_user_logged_in(),
 				'currentUserId' => get_current_user_id(),
+				'maxUploadMb'   => max( 1, min( 100, (int) get_option( 'aura_academy_max_upload_mb', 10 ) ) ),
 				'catalogUrl'    => self::get_catalog_url(),
 				'loginUrl'      => self::get_login_url(),
 				'strings'       => array(
@@ -226,6 +231,8 @@ class Aura_Academy_Frontend {
 					'preview'            => __( 'Vista previa', 'aura-suite' ),
 					'lessons'            => __( 'lecciones', 'aura-suite' ),
 					'students'           => __( 'alumnos', 'aura-suite' ),
+					'noLessons'          => __( 'Este curso aún no tiene lecciones publicadas.', 'aura-suite' ),
+					'noMoreLessons'      => __( 'No hay más lecciones disponibles por ahora.', 'aura-suite' ),
 					'prev'               => __( 'Anterior', 'aura-suite' ),
 					'next'               => __( 'Siguiente', 'aura-suite' ),
 					'allLevels'          => __( 'Todos', 'aura-suite' ),

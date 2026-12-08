@@ -57,8 +57,17 @@ endif;
 global $wpdb;
 $enrollment   = $uid > 0 ? Aura_Academy_Enrollments::get_by_course_user( (int) $course->id, $uid ) : null;
 $is_staff     = $uid > 0 && ( Aura_Academy_Roles::is_admin( $uid ) || Aura_Academy_Roles::is_course_instructor( (int) $course->id, $uid ) );
-$is_enrolled  = $enrollment && in_array( $enrollment->status, array( 'active', 'completed' ), true );
-$is_pending   = $enrollment && 'pending' === $enrollment->status;
+$is_enrolled       = $enrollment && in_array( $enrollment->status, array( 'active', 'completed' ), true );
+$is_pending        = $enrollment && 'pending' === $enrollment->status;
+$pending_order     = null;
+if ( $uid > 0 && ! $is_enrolled && ! $is_pending && 'paid' === $course->access_mode ) {
+	$t_orders      = $wpdb->prefix . 'aura_academy_orders';
+	$pending_order = $wpdb->get_row( $wpdb->prepare(
+		"SELECT id, amount, created_at FROM `{$t_orders}` WHERE course_id = %d AND user_id = %d AND status = 'pending' ORDER BY id DESC LIMIT 1",
+		(int) $course->id,
+		$uid
+	) );
+}
 $prereq_check = $uid > 0
 	? Aura_Academy_Courses::check_prerequisites_met( (int) $course->id, $uid )
 	: array( 'met' => empty( $course->prerequisites ), 'missing' => $course->prerequisites );
@@ -398,9 +407,20 @@ $type_icons = array(
 							<span><?php esc_html_e( 'Ir al Aula Virtual', 'aura-suite' ); ?></span>
 						</a>
 
-					<?php elseif ( $is_pending ) : ?>
+					<?php elseif ( $is_pending || $pending_order ) : ?>
 						<div class="aura-ac-notice aura-ac-notice--warning" style="margin-bottom:12px;">
-							<span>⏳ <?php esc_html_e( 'Tu matrícula u orden de pago está pendiente de aprobación.', 'aura-suite' ); ?></span>
+							<span>⏳ <?php
+							if ( $pending_order ) {
+								printf(
+									/* translators: 1: ID de orden, 2: monto formateado */
+									esc_html__( 'Tu orden de pago #%1$d (%2$s) está pendiente de confirmación.', 'aura-suite' ),
+									(int) $pending_order->id,
+									esc_html( Aura_Academy_Frontend::format_price( (float) $pending_order->amount, (string) $course->currency ) )
+								);
+							} else {
+								esc_html_e( 'Tu matrícula está pendiente de aprobación.', 'aura-suite' );
+							}
+							?></span>
 						</div>
 
 					<?php elseif ( 'open' === $course->access_mode ) : ?>
@@ -486,7 +506,7 @@ $type_icons = array(
 		</div>
 	</div>
 
-	<script type="application/json" id="aura-ac-preview-data"><?php echo wp_json_encode( $preview_map, JSON_UNESCAPED_UNICODE ); ?></script>
+	<script type="application/json" id="aura-ac-preview-data"><?php echo wp_json_encode( $preview_map, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG ); ?></script>
 </div>
 <?php
 if ( $is_standalone && function_exists( 'get_footer' ) ) {

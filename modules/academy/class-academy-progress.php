@@ -89,6 +89,7 @@ class Aura_Academy_Progress {
 		return array(
 			'enrollment_id'    => $enrollment_id,
 			'lesson_id'        => $lesson_id,
+			'lesson_completed' => true,
 			'progress_pct'     => $fresh ? $fresh->progress_pct : $pct,
 			'course_completed' => $course_completed || ( $fresh && 'completed' === $fresh->status ),
 			'certificate_id'   => $fresh ? $fresh->certificate_id : null,
@@ -116,10 +117,16 @@ class Aura_Academy_Progress {
 		if ( $user_id && (int) $enrollment->user_id !== $user_id ) {
 			return new WP_Error( 'forbidden', __( 'La matrícula no pertenece a este usuario.', 'aura-suite' ) );
 		}
+		if ( ! in_array( $enrollment->status, array( 'active', 'completed' ), true ) ) {
+			return new WP_Error( 'inactive_enrollment', __( 'La matrícula no está activa.', 'aura-suite' ) );
+		}
 
 		$lesson = Aura_Academy_Courses::get_lesson( $lesson_id );
 		if ( ! $lesson || (int) $lesson->course_id !== (int) $enrollment->course_id ) {
 			return new WP_Error( 'lesson_not_found', __( 'Lección inválida.', 'aura-suite' ) );
+		}
+		if ( in_array( $lesson->item_type, array( 'quiz', 'assignment' ), true ) ) {
+			return new WP_Error( 'invalid_item_type', __( 'Las evaluaciones y tareas no usan progreso de vídeo.', 'aura-suite' ) );
 		}
 
 		$watch_seconds     = max( 0, $watch_seconds );
@@ -166,6 +173,7 @@ class Aura_Academy_Progress {
 		return array(
 			'enrollment_id'     => $enrollment_id,
 			'lesson_id'         => $lesson_id,
+			'lesson_completed'  => (bool) ( $exists && 'completed' === $exists->status ),
 			'watch_seconds'     => $watch_seconds,
 			'last_position_sec' => $last_position_sec,
 			'progress_pct'      => $enrollment->progress_pct,

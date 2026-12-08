@@ -198,6 +198,12 @@ class Aura_Academy_Rest_Player {
 			return new WP_REST_Response( array( 'message' => __( 'Lección no encontrada.', 'aura-suite' ) ), 404 );
 		}
 
+		$course   = Aura_Academy_Courses::get( (int) $lesson->course_id, false );
+		$is_staff = $uid > 0 && ( Aura_Academy_Roles::is_admin( $uid ) || Aura_Academy_Roles::is_course_instructor( (int) $lesson->course_id, $uid ) );
+		if ( ! $course || ( ( 'published' !== $course->status || 'published' !== $lesson->status ) && ! $is_staff ) ) {
+			return new WP_REST_Response( array( 'message' => __( 'Lección no disponible.', 'aura-suite' ) ), 404 );
+		}
+
 		$access = Aura_Academy_Courses::check_lesson_access( $lesson_id, $uid );
 		if ( empty( $access['allowed'] ) ) {
 			return new WP_REST_Response( array(
@@ -209,7 +215,29 @@ class Aura_Academy_Rest_Player {
 		}
 
 		$enrollment = $uid > 0 ? Aura_Academy_Enrollments::get_by_course_user( (int) $lesson->course_id, $uid ) : null;
-		$quiz       = null;
+		if ( $enrollment ) {
+			global $wpdb;
+			$t_prog = $wpdb->prefix . 'aura_academy_progress';
+			$prog   = $wpdb->get_row( $wpdb->prepare(
+				"SELECT * FROM `{$t_prog}` WHERE enrollment_id = %d AND lesson_id = %d LIMIT 1",
+				(int) $enrollment->id,
+				$lesson_id
+			) );
+			if ( $prog ) {
+				$prog->enrollment_id     = (int) $prog->enrollment_id;
+				$prog->lesson_id         = (int) $prog->lesson_id;
+				$prog->user_id           = (int) $prog->user_id;
+				$prog->watch_seconds     = (int) $prog->watch_seconds;
+				$prog->last_position_sec = (int) $prog->last_position_sec;
+				$lesson->progress        = $prog;
+				$lesson->is_completed    = ( 'completed' === $prog->status );
+			} else {
+				$lesson->progress     = null;
+				$lesson->is_completed = false;
+			}
+		}
+
+		$quiz        = null;
 		$attempts   = array();
 		$submissions = array();
 
@@ -252,6 +280,16 @@ class Aura_Academy_Rest_Player {
 			return new WP_REST_Response( array( 'message' => __( 'Lección no encontrada.', 'aura-suite' ) ), 404 );
 		}
 
+		$course   = Aura_Academy_Courses::get( (int) $lesson->course_id, false );
+		$is_staff = $uid > 0 && ( Aura_Academy_Roles::is_admin( $uid ) || Aura_Academy_Roles::is_course_instructor( (int) $lesson->course_id, $uid ) );
+		if ( ! $course || ( ( 'published' !== $course->status || 'published' !== $lesson->status ) && ! $is_staff ) ) {
+			return new WP_REST_Response( array( 'message' => __( 'Lección no disponible.', 'aura-suite' ) ), 404 );
+		}
+
+		if ( in_array( $lesson->item_type, array( 'quiz', 'assignment' ), true ) ) {
+			return new WP_REST_Response( array( 'message' => __( 'Las evaluaciones y tareas se completan automáticamente al aprobarse.', 'aura-suite' ) ), 400 );
+		}
+
 		$access = Aura_Academy_Courses::check_lesson_access( $lesson_id, $uid );
 		if ( empty( $access['allowed'] ) ) {
 			return new WP_REST_Response( array( 'message' => $access['reason'], 'code' => $access['code'] ), 403 );
@@ -284,6 +322,21 @@ class Aura_Academy_Rest_Player {
 			return new WP_REST_Response( array( 'message' => __( 'Lección no encontrada.', 'aura-suite' ) ), 404 );
 		}
 
+		$course   = Aura_Academy_Courses::get( (int) $lesson->course_id, false );
+		$is_staff = $uid > 0 && ( Aura_Academy_Roles::is_admin( $uid ) || Aura_Academy_Roles::is_course_instructor( (int) $lesson->course_id, $uid ) );
+		if ( ! $course || ( ( 'published' !== $course->status || 'published' !== $lesson->status ) && ! $is_staff ) ) {
+			return new WP_REST_Response( array( 'message' => __( 'Lección no disponible.', 'aura-suite' ) ), 404 );
+		}
+
+		if ( in_array( $lesson->item_type, array( 'quiz', 'assignment' ), true ) ) {
+			return new WP_REST_Response( array( 'message' => __( 'Las evaluaciones y tareas se completan automáticamente al aprobarse.', 'aura-suite' ) ), 400 );
+		}
+
+		$access = Aura_Academy_Courses::check_lesson_access( $lesson_id, $uid );
+		if ( empty( $access['allowed'] ) ) {
+			return new WP_REST_Response( array( 'message' => $access['reason'], 'code' => $access['code'] ), 403 );
+		}
+
 		$enrollment = self::ensure_active_enrollment_for_open( (int) $lesson->course_id, $uid );
 		if ( ! $enrollment ) {
 			return new WP_REST_Response( array( 'message' => __( 'Matrícula no encontrada.', 'aura-suite' ) ), 403 );
@@ -297,13 +350,17 @@ class Aura_Academy_Rest_Player {
 			return new WP_REST_Response( array( 'message' => $res->get_error_message() ), 400 );
 		}
 
+		if ( ! empty( $res['certificate_id'] ) && class_exists( 'Aura_Academy_Certificates_Bridge' ) ) {
+			$res['certificate'] = Aura_Academy_Certificates_Bridge::get_certificate_info( (int) $res['certificate_id'] );
+		}
+
 		return new WP_REST_Response( $res, 200 );
 	}
 
 	public static function complete_course( WP_REST_Request $request ): WP_REST_Response {
 		$course_id  = (int) $request['course_id'];
 		$uid        = get_current_user_id();
-		$enrollment = Aura_Academy_Enrollments::get_by_course_user( $course_id, $uid );
+		$enrollment = self::ensure_active_enrollment_for_open( $course_id, $uid );
 
 		if ( ! $enrollment ) {
 			return new WP_REST_Response( array( 'message' => __( 'Matrícula no encontrada.', 'aura-suite' ) ), 404 );
@@ -385,7 +442,7 @@ class Aura_Academy_Rest_Player {
 
 		$is_staff = Aura_Academy_Roles::user_can_grade_course( $course_id, $uid ) || Aura_Academy_Roles::user_can_manage_course( $course_id, $uid );
 		if ( ! $is_staff ) {
-			$enr = Aura_Academy_Enrollments::get_by_course_user( $course_id, $uid );
+			$enr = self::ensure_active_enrollment_for_open( $course_id, $uid );
 			if ( ! $enr || ! in_array( $enr->status, array( 'active', 'completed' ), true ) ) {
 				return new WP_REST_Response( array( 'message' => __( 'Debes estar matriculado en el curso para publicar en Q&A.', 'aura-suite' ) ), 403 );
 			}

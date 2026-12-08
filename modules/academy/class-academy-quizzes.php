@@ -295,6 +295,9 @@ class Aura_Academy_Quizzes {
 		if ( ! $quiz ) {
 			return new WP_Error( 'quiz_not_found', __( 'Quiz no encontrado.', 'aura-suite' ) );
 		}
+		if ( empty( $quiz->questions ) ) {
+			return new WP_Error( 'empty_quiz', __( 'Este cuestionario aún no tiene preguntas configuradas.', 'aura-suite' ) );
+		}
 
 		$enrollment = Aura_Academy_Enrollments::get( $enrollment_id );
 		if ( ! $enrollment ) {
@@ -305,8 +308,41 @@ class Aura_Academy_Quizzes {
 		if ( (int) $enrollment->user_id !== $uid ) {
 			return new WP_Error( 'forbidden', __( 'La matrícula no corresponde al usuario.', 'aura-suite' ) );
 		}
+		if ( ! in_array( $enrollment->status, array( 'active', 'completed' ), true ) ) {
+			return new WP_Error( 'inactive_enrollment', __( 'La matrícula no está activa.', 'aura-suite' ) );
+		}
 
-		$t_attempts = $wpdb->prefix . self::TABLE_ATTEMPTS;
+		$t_attempts  = $wpdb->prefix . self::TABLE_ATTEMPTS;
+		$in_progress = $wpdb->get_row( $wpdb->prepare(
+			"SELECT * FROM `{$t_attempts}` WHERE quiz_id = %d AND enrollment_id = %d AND status = 'in_progress' ORDER BY id DESC LIMIT 1",
+			$quiz_id,
+			$enrollment_id
+		) );
+
+		if ( $in_progress ) {
+			$remaining_sec = null;
+			$expired       = false;
+			if ( $quiz->time_limit_min > 0 ) {
+				$started_ts    = strtotime( (string) $in_progress->started_at );
+				$elapsed_sec   = max( 0, current_time( 'timestamp' ) - $started_ts );
+				$remaining_sec = max( 0, ( $quiz->time_limit_min * 60 ) - $elapsed_sec );
+				if ( $remaining_sec <= 0 ) {
+					self::submit_attempt( (int) $in_progress->id, array(), $uid );
+					$expired = true;
+				}
+			}
+
+			if ( ! $expired ) {
+				$attempt = self::get_attempt( (int) $in_progress->id );
+				if ( $quiz->randomize_questions && ! empty( $quiz->questions ) ) {
+					shuffle( $quiz->questions );
+				}
+				$attempt->quiz              = $quiz;
+				$attempt->remaining_seconds = $remaining_sec;
+				return $attempt;
+			}
+		}
+
 		if ( $quiz->attempts_allowed > 0 ) {
 			$count = (int) $wpdb->get_var( $wpdb->prepare(
 				"SELECT COUNT(*) FROM `{$t_attempts}` WHERE quiz_id = %d AND enrollment_id = %d AND status != 'in_progress'",
@@ -346,7 +382,8 @@ class Aura_Academy_Quizzes {
 		if ( $quiz->randomize_questions && ! empty( $quiz->questions ) ) {
 			shuffle( $quiz->questions );
 		}
-		$attempt->quiz = $quiz;
+		$attempt->quiz              = $quiz;
+		$attempt->remaining_seconds = $quiz->time_limit_min > 0 ? ( $quiz->time_limit_min * 60 ) : null;
 
 		return $attempt;
 	}
@@ -465,6 +502,9 @@ class Aura_Academy_Quizzes {
 		$attempt = self::get_attempt( $attempt_id );
 		if ( ! $attempt ) {
 			return new WP_Error( 'attempt_not_found', __( 'Intento no encontrado.', 'aura-suite' ) );
+		}
+		if ( 'in_progress' === $attempt->status ) {
+			return new WP_Error( 'attempt_in_progress', __( 'El intento aún está en progreso y no ha sido enviado.', 'aura-suite' ) );
 		}
 
 		$quiz = self::get_quiz( (int) $attempt->quiz_id, false );
@@ -621,12 +661,19 @@ class Aura_Academy_Quizzes {
 				return array( 'earned' => $ok ? $points : 0.0, 'is_correct' => $ok, 'needs_manual' => false );
 
 			case 'fill_blank':
-				$text     = strtolower( trim( sanitize_text_field( (string) $given ) ) );
+				$text     = self::to_lower( trim( sanitize_text_field( (string) $given ) ) );
+				$has_flag = false;
+				foreach ( $answers as $a ) {
+					if ( $a->is_correct ) {
+						$has_flag = true;
+						break;
+					}
+				}
 				$accepted = array();
 				foreach ( $answers as $a ) {
-					if ( $a->is_correct || empty( $answers ) ) {
+					if ( $a->is_correct || ! $has_flag ) {
 						foreach ( explode( '|', (string) $a->answer_title ) as $variant ) {
-							$v = strtolower( trim( $variant ) );
+							$v = self::to_lower( trim( $variant ) );
 							if ( '' !== $v ) {
 								$accepted[] = $v;
 							}
@@ -643,8 +690,8 @@ class Aura_Academy_Quizzes {
 				$total_pairs   = count( $answers );
 				$matched_pairs = 0;
 				foreach ( $answers as $a ) {
-					$expected = strtolower( trim( (string) $a->answer_match ) );
-					$actual   = strtolower( trim( sanitize_text_field( (string) ( $given[ $a->id ] ?? $given[ (string) $a->id ] ?? '' ) ) ) );
+					$expected = self::to_lower( trim( (string) $a->answer_match ) );
+					$actual   = self::to_lower( trim( sanitize_text_field( (string) ( $given[ $a->id ] ?? $given[ (string) $a->id ] ?? '' ) ) ) );
 					if ( '' !== $expected && $actual === $expected ) {
 						$matched_pairs++;
 					}
@@ -666,13 +713,13 @@ class Aura_Academy_Quizzes {
 				$expected = array();
 				foreach ( $answers as $a ) {
 					if ( $a->is_correct && '' !== trim( (string) $a->answer_title ) ) {
-						$expected[] = strtolower( trim( (string) $a->answer_title ) );
+						$expected[] = self::to_lower( trim( (string) $a->answer_title ) );
 					}
 				}
 				if ( empty( $expected ) ) {
 					return array( 'earned' => 0.0, 'is_correct' => false, 'needs_manual' => true );
 				}
-				$text = strtolower( trim( sanitize_text_field( (string) $given ) ) );
+				$text = self::to_lower( trim( sanitize_text_field( (string) $given ) ) );
 				$ok   = in_array( $text, $expected, true );
 				return array( 'earned' => $ok ? $points : 0.0, 'is_correct' => $ok, 'needs_manual' => false );
 
@@ -710,5 +757,9 @@ class Aura_Academy_Quizzes {
 		$row->graded_by     = $row->graded_by ? (int) $row->graded_by : null;
 		$row->answers       = ! empty( $row->answers_json ) ? ( json_decode( $row->answers_json, true ) ?: array() ) : array();
 		return $row;
+	}
+
+	private static function to_lower( string $text ): string {
+		return function_exists( 'mb_strtolower' ) ? mb_strtolower( $text, 'UTF-8' ) : strtolower( $text );
 	}
 }

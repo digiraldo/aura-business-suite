@@ -54,8 +54,10 @@ class Aura_Academy_Enrollments {
 			$user_id
 		) );
 
-		$source   = in_array( $args['source'] ?? 'manual', self::SOURCES, true ) ? $args['source'] : 'manual';
-		$status   = in_array( $args['status'] ?? 'active', self::STATUSES, true ) ? $args['status'] : 'active';
+		$raw_source = (string) ( $args['source'] ?? 'manual' );
+		$source     = in_array( $raw_source, self::SOURCES, true ) ? $raw_source : 'manual';
+		$raw_status = (string) ( $args['status'] ?? 'active' );
+		$status     = in_array( $raw_status, self::STATUSES, true ) ? $raw_status : 'active';
 		$order_id = ! empty( $args['order_id'] ) ? absint( $args['order_id'] ) : null;
 
 		if ( $existing ) {
@@ -64,6 +66,16 @@ class Aura_Academy_Enrollments {
 			}
 
 			if ( in_array( $existing->status, array( 'cancelled', 'expired', 'pending' ), true ) || ! empty( $args['force_status'] ) ) {
+				$check_capacity = $args['check_capacity'] ?? true;
+				if ( $check_capacity && $course->capacity > 0 && in_array( $status, array( 'active', 'completed' ), true ) && ! in_array( $existing->status, array( 'active', 'completed' ), true ) ) {
+					$current_enrolled = (int) $wpdb->get_var( $wpdb->prepare(
+						"SELECT COUNT(*) FROM `{$table}` WHERE course_id = %d AND status IN ('active','completed')",
+						$course_id
+					) );
+					if ( $current_enrolled >= $course->capacity ) {
+						return new WP_Error( 'course_full', __( 'El curso ha alcanzado su cupo máximo.', 'aura-suite' ) );
+					}
+				}
 				$update = array(
 					'status'   => $status,
 					'source'   => $source,
@@ -74,6 +86,13 @@ class Aura_Academy_Enrollments {
 				}
 				if ( array_key_exists( 'expires_at', $args ) ) {
 					$update['expires_at'] = $args['expires_at'] ?: null;
+				} elseif ( 'active' === $status && in_array( $existing->status, array( 'cancelled', 'expired' ), true ) ) {
+					if ( ! empty( $course->settings['access_days'] ) && (int) $course->settings['access_days'] > 0 ) {
+						$days                 = (int) $course->settings['access_days'];
+						$update['expires_at'] = gmdate( 'Y-m-d H:i:s', strtotime( "+{$days} days", current_time( 'timestamp' ) ) );
+					} elseif ( ! empty( $existing->expires_at ) && strtotime( $existing->expires_at ) < current_time( 'timestamp' ) ) {
+						$update['expires_at'] = null;
+					}
 				}
 				$wpdb->update( $table, $update, array( 'id' => (int) $existing->id ) );
 				do_action( 'aura_academy_enrolled', (int) $existing->id, $course_id, $user_id, $status );
@@ -175,6 +194,18 @@ class Aura_Academy_Enrollments {
 			return new WP_Error( 'prerequisites_not_met', __( 'Debes completar primero los cursos prerrequisito.', 'aura-suite' ) );
 		}
 
+		if ( $course->capacity > 0 && ( ! $existing || ! in_array( $existing->status, array( 'active', 'completed' ), true ) ) ) {
+			global $wpdb;
+			$t_enroll         = $wpdb->prefix . self::TABLE;
+			$current_enrolled = (int) $wpdb->get_var( $wpdb->prepare(
+				"SELECT COUNT(*) FROM `{$t_enroll}` WHERE course_id = %d AND status IN ('active','completed')",
+				$course_id
+			) );
+			if ( $current_enrolled >= $course->capacity ) {
+				return new WP_Error( 'course_full', __( 'El curso ha alcanzado su cupo máximo.', 'aura-suite' ) );
+			}
+		}
+
 		if ( 'paid' === $course->access_mode ) {
 			$price = (float) $course->effective_price;
 			if ( '' !== trim( $coupon_code ) ) {
@@ -250,13 +281,15 @@ class Aura_Academy_Enrollments {
 			return new WP_Error( 'course_not_found', __( 'Curso no encontrado.', 'aura-suite' ) );
 		}
 
-		$lines = preg_split( '/\r\n|\r|\n/', trim( $csv_content ) );
+		$csv_content = preg_replace( '/^\xEF\xBB\xBF/', '', $csv_content );
+		$lines       = preg_split( '/\r\n|\r|\n/', trim( (string) $csv_content ) );
 		if ( empty( $lines ) ) {
 			return new WP_Error( 'empty_csv', __( 'El archivo CSV está vacío.', 'aura-suite' ) );
 		}
 
 		$create_users  = ! empty( $options['create_users'] );
-		$default_stat  = in_array( $options['status'] ?? 'active', self::STATUSES, true ) ? $options['status'] : 'active';
+		$raw_def_stat  = strtolower( trim( (string) ( $options['status'] ?? 'active' ) ) );
+		$default_stat  = in_array( $raw_def_stat, self::STATUSES, true ) ? $raw_def_stat : 'active';
 		$enrolled      = 0;
 		$skipped       = 0;
 		$created_users = 0;
@@ -294,8 +327,9 @@ class Aura_Academy_Enrollments {
 				$email      = sanitize_email( $assoc['email'] ?? $assoc['user_email'] ?? $assoc['correo'] ?? '' );
 				$first_name = sanitize_text_field( $assoc['first_name'] ?? $assoc['nombre'] ?? '' );
 				$last_name  = sanitize_text_field( $assoc['last_name'] ?? $assoc['apellido'] ?? '' );
-				if ( ! empty( $assoc['status'] ) && in_array( $assoc['status'], self::STATUSES, true ) ) {
-					$row_status = $assoc['status'];
+				$raw_row_status = strtolower( trim( (string) ( $assoc['status'] ?? $assoc['estado'] ?? '' ) ) );
+				if ( '' !== $raw_row_status && in_array( $raw_row_status, self::STATUSES, true ) ) {
+					$row_status = $raw_row_status;
 				}
 			} else {
 				$email      = sanitize_email( $cols[0] ?? '' );

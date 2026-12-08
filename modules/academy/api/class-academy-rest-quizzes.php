@@ -123,7 +123,10 @@ class Aura_Academy_Rest_Quizzes {
 
 	public static function can_manage_lesson_quiz( WP_REST_Request $request ): bool {
 		$lesson = Aura_Academy_Courses::get_lesson( (int) $request['lesson_id'] );
-		return $lesson && Aura_Academy_Roles::user_can_manage_course( (int) $lesson->course_id );
+		return $lesson && (
+			Aura_Academy_Roles::user_can_manage_course( (int) $lesson->course_id )
+			|| Aura_Academy_Roles::user_can_grade_course( (int) $lesson->course_id )
+		);
 	}
 
 	public static function can_manage_quiz( WP_REST_Request $request ): bool {
@@ -231,12 +234,32 @@ class Aura_Academy_Rest_Quizzes {
 			return new WP_REST_Response( array( 'message' => __( 'Quiz no encontrado.', 'aura-suite' ) ), 404 );
 		}
 
+		$lesson   = Aura_Academy_Courses::get_lesson( (int) $quiz->lesson_id );
+		$course   = Aura_Academy_Courses::get( (int) $quiz->course_id, false );
+		$is_staff = $uid > 0 && ( Aura_Academy_Roles::is_admin( $uid ) || Aura_Academy_Roles::is_course_instructor( (int) $quiz->course_id, $uid ) );
+		if ( ! $lesson || ! $course || ( ( 'published' !== $course->status || 'published' !== $lesson->status ) && ! $is_staff ) ) {
+			return new WP_REST_Response( array( 'message' => __( 'Evaluación no disponible.', 'aura-suite' ) ), 404 );
+		}
+
 		$access = Aura_Academy_Courses::check_lesson_access( (int) $quiz->lesson_id, $uid );
 		if ( empty( $access['allowed'] ) ) {
 			return new WP_REST_Response( array( 'message' => $access['reason'], 'code' => $access['code'] ), 403 );
 		}
 
 		$enrollment = Aura_Academy_Enrollments::get_by_course_user( (int) $quiz->course_id, $uid );
+		if ( ! $enrollment || ! in_array( $enrollment->status, array( 'active', 'completed' ), true ) ) {
+			$course = Aura_Academy_Courses::get( (int) $quiz->course_id, false );
+			if ( $course && 'open' === $course->access_mode && $uid > 0 ) {
+				$eid = Aura_Academy_Enrollments::enroll( (int) $quiz->course_id, $uid, array(
+					'source'         => 'self',
+					'status'         => 'active',
+					'check_capacity' => false,
+				) );
+				if ( ! is_wp_error( $eid ) ) {
+					$enrollment = Aura_Academy_Enrollments::get( $eid );
+				}
+			}
+		}
 		if ( ! $enrollment || ! in_array( $enrollment->status, array( 'active', 'completed' ), true ) ) {
 			return new WP_REST_Response( array( 'message' => __( 'Debes estar matriculado para presentar esta evaluación.', 'aura-suite' ) ), 403 );
 		}
@@ -354,12 +377,31 @@ class Aura_Academy_Rest_Quizzes {
 			return new WP_REST_Response( array( 'message' => __( 'La tarea no existe.', 'aura-suite' ) ), 404 );
 		}
 
+		$course   = Aura_Academy_Courses::get( (int) $lesson->course_id, false );
+		$is_staff = $uid > 0 && ( Aura_Academy_Roles::is_admin( $uid ) || Aura_Academy_Roles::is_course_instructor( (int) $lesson->course_id, $uid ) );
+		if ( ! $course || ( ( 'published' !== $course->status || 'published' !== $lesson->status ) && ! $is_staff ) ) {
+			return new WP_REST_Response( array( 'message' => __( 'Tarea no disponible.', 'aura-suite' ) ), 404 );
+		}
+
 		$access = Aura_Academy_Courses::check_lesson_access( $lesson_id, $uid );
 		if ( empty( $access['allowed'] ) ) {
 			return new WP_REST_Response( array( 'message' => $access['reason'], 'code' => $access['code'] ), 403 );
 		}
 
 		$enrollment = Aura_Academy_Enrollments::get_by_course_user( (int) $lesson->course_id, $uid );
+		if ( ! $enrollment || ! in_array( $enrollment->status, array( 'active', 'completed' ), true ) ) {
+			$course = Aura_Academy_Courses::get( (int) $lesson->course_id, false );
+			if ( $course && 'open' === $course->access_mode && $uid > 0 ) {
+				$eid = Aura_Academy_Enrollments::enroll( (int) $lesson->course_id, $uid, array(
+					'source'         => 'self',
+					'status'         => 'active',
+					'check_capacity' => false,
+				) );
+				if ( ! is_wp_error( $eid ) ) {
+					$enrollment = Aura_Academy_Enrollments::get( $eid );
+				}
+			}
+		}
 		if ( ! $enrollment || ! in_array( $enrollment->status, array( 'active', 'completed' ), true ) ) {
 			return new WP_REST_Response( array( 'message' => __( 'Debes estar matriculado para entregar esta tarea.', 'aura-suite' ) ), 403 );
 		}

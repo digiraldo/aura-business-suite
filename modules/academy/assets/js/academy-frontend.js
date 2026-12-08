@@ -143,6 +143,7 @@
             if (!$root.length) { return; }
             this.$root = $root;
             this.perPage = parseInt($root.data('per-page'), 10) || 12;
+            this.state.page = parseInt($('#aura-ac-catalog-pagination').data('page'), 10) || 1;
 
             var self = this;
             $('#aura-ac-filter-search').on('input', function () {
@@ -221,7 +222,7 @@
             var progress = '';
             if (enrolled) {
                 var pct = Math.min(100, Math.max(0, Math.round(parseFloat(enr.progress_pct) || 0)));
-                progress = '<div style="margin-top:6px;"><div class="aura-ac-progress-track"><div class="aura-ac-progress-fill" style="width:' + pct + '%;"></div></div></div>';
+                progress = '<div style="margin-top:6px;"><div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--ac-text-muted);margin-bottom:4px;"><span>Tu progreso</span><strong>' + pct + '%</strong></div><div class="aura-ac-progress-track"><div class="aura-ac-progress-fill" style="width:' + pct + '%;"></div></div></div>';
             }
             var strike = '';
             if (c.access_mode === 'paid' && c.sale_price !== null && parseFloat(c.sale_price) < parseFloat(c.price)) {
@@ -265,7 +266,8 @@
                 items.forEach(function (c) { html += self.card(c); });
             }
             $('#aura-ac-catalog-grid').html(html);
-            $('#aura-ac-catalog-count').text((res.total || 0) + ' ' + ((res.total === 1) ? 'curso' : 'cursos'));
+            var total = parseInt(res.total, 10) || 0;
+            $('#aura-ac-catalog-count').text(total + ' ' + (total === 1 ? 'curso disponible' : 'cursos disponibles'));
 
             var pages = parseInt(res.total_pages, 10) || 1;
             var current = parseInt(res.page, 10) || 1;
@@ -285,7 +287,7 @@
 
     var SingleCourse = {
         init: function () {
-            var $root = $('#aura-academy-single-course, #aura-academy-classroom');
+            var $root = $('#aura-academy-single-course, #aura-academy-classroom, #aura-academy-classroom-gate');
             if (!$root.length) { return; }
 
             this.courseId = parseInt($('#aura-academy-single-course').data('course-id'), 10) || 0;

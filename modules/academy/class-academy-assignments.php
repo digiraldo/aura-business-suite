@@ -52,6 +52,11 @@ class Aura_Academy_Assignments {
 		);
 	}
 
+	public static function get_max_file_size(): int {
+		$mb = max( 1, min( 100, (int) get_option( 'aura_academy_max_upload_mb', 10 ) ) );
+		return $mb * 1048576;
+	}
+
 	public static function is_drive_enabled(): bool {
 		return (bool) get_option( 'aura_academy_use_google_drive', true );
 	}
@@ -138,14 +143,16 @@ class Aura_Academy_Assignments {
 		$stored_files  = array();
 		$allowed_mimes = self::get_allowed_mimes();
 
+		$max_bytes = self::get_max_file_size();
 		foreach ( $normalized_files as $file ) {
 			if ( empty( $file['tmp_name'] ) || ! empty( $file['error'] ) ) {
 				return new WP_Error( 'upload_error', __( 'Uno de los archivos no pudo subirse correctamente.', 'aura-suite' ) );
 			}
 
 			$file_size = (int) ( $file['size'] ?? 0 );
-			if ( $file_size <= 0 || $file_size > self::MAX_FILE_SIZE ) {
-				return new WP_Error( 'file_too_large', __( 'Cada archivo debe pesar máximo 20 MB.', 'aura-suite' ) );
+			if ( $file_size <= 0 || $file_size > $max_bytes ) {
+				$max_mb = (int) round( $max_bytes / 1048576 );
+				return new WP_Error( 'file_too_large', sprintf( __( 'Cada archivo debe pesar máximo %d MB.', 'aura-suite' ), $max_mb ) );
 			}
 
 			$orig_name = sanitize_file_name( (string) ( $file['name'] ?? 'entrega' ) );

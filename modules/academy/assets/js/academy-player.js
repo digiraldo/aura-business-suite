@@ -15,6 +15,39 @@
     var esc = AA.esc, api = AA.api, toast = AA.toast, setBusy = AA.setBusy;
     var S = AA.strings || {};
 
+    function confirmQuizDialog(message, onConfirm) {
+        $('#aura-ac-confirm-overlay').remove();
+        var html = '<div class="aura-ac-modal-overlay is-open" id="aura-ac-confirm-overlay" role="dialog" aria-modal="true">' +
+            '<div class="aura-ac-modal" style="max-width:440px;">' +
+            '<div class="aura-ac-modal-header"><h3 style="margin:0;font-size:1.05rem;">Confirmar envío</h3>' +
+            '<button type="button" class="aura-ac-btn aura-ac-btn-outline aura-ac-btn-sm" id="aura-ac-confirm-close" aria-label="Cerrar">✕</button></div>' +
+            '<p style="margin:0 0 18px;font-size:0.95rem;line-height:1.5;">' + esc(message) + '</p>' +
+            '<div style="display:flex;justify-content:flex-end;gap:10px;">' +
+            '<button type="button" class="aura-ac-btn aura-ac-btn-outline aura-ac-btn-sm" id="aura-ac-confirm-cancel">Cancelar</button>' +
+            '<button type="button" class="aura-ac-btn aura-ac-btn-primary aura-ac-btn-sm" id="aura-ac-confirm-ok">Enviar respuestas</button>' +
+            '</div></div></div>';
+        $('body').append(html);
+        var $ov = $('#aura-ac-confirm-overlay');
+        var downOnOverlay = false;
+        var close = function () {
+            $(document).off('keydown.acaConfirm');
+            $ov.remove();
+        };
+        $ov.on('mousedown', function (e) { downOnOverlay = (e.target === this); });
+        $ov.on('click', function (e) {
+            if (e.target === this && downOnOverlay) { close(); }
+            downOnOverlay = false;
+        });
+        $('#aura-ac-confirm-close, #aura-ac-confirm-cancel').on('click', close);
+        $('#aura-ac-confirm-ok').on('click', function () {
+            close();
+            if (typeof onConfirm === 'function') { onConfirm(); }
+        });
+        $(document).on('keydown.acaConfirm', function (e) {
+            if (e.key === 'Escape') { close(); }
+        });
+    }
+
     var Player = {
         boot: null,
         lessons: [],          // [{id,title,item_type,allowed,is_completed}]
@@ -322,11 +355,20 @@
                 setPosition: function (p) { tracker.position = p; },
                 flush: function () {
                     var watch = Math.round(tracker.watched);
-                    if (watch <= 0 || self.enrollmentId <= 0 || watch === self.lastSentWatch) { return; }
+                    var canTrack = self.enrollmentId > 0 || (self.boot.accessMode === 'open' && AA.cfg.isLoggedIn);
+                    if (watch <= 0 || !canTrack || watch === self.lastSentWatch) { return; }
                     self.lastSentWatch = watch;
                     api('POST', '/player/lessons/' + lessonId + '/video-progress', {
                         body: { watch_seconds: watch, last_position_sec: Math.round(tracker.position) }
                     }).then(function (res) {
+                        if (res && res.enrollment_id) { self.enrollmentId = parseInt(res.enrollment_id, 10) || self.enrollmentId; }
+                        if (res && res.lesson_completed) {
+                            self.markLessonDone(lessonId);
+                            if (self.currentId === lessonId) {
+                                $('#aura-ac-complete-btn').prop('disabled', true).html('✓ Completada');
+                            }
+                            self.refreshAccess();
+                        }
                         if (res && res.progress_pct !== undefined) { self.applyProgress(res); }
                     }).catch(function () { /* silencioso */ });
                 },
@@ -485,7 +527,8 @@
 
         autoCompleteOnEnd: function () {
             var meta = this.getMeta(this.currentId);
-            if (meta && !meta.is_completed && this.enrollmentId > 0 && this.current && this.current.lesson && this.current.lesson.item_type !== 'quiz' && this.current.lesson.item_type !== 'assignment') {
+            var canTrack = this.enrollmentId > 0 || (this.boot.accessMode === 'open' && AA.cfg.isLoggedIn);
+            if (meta && !meta.is_completed && canTrack && this.current && this.current.lesson && this.current.lesson.item_type !== 'quiz' && this.current.lesson.item_type !== 'assignment') {
                 this.completeLesson($('#aura-ac-complete-btn'), true);
             }
         },
@@ -523,6 +566,9 @@
                 this.boot.progressPct = pct;
             }
             if (res.certificate) { this.showCertificate(res.certificate); }
+            if (res.course_completed && !res.certificate) {
+                $('#aura-ac-complete-course-btn').hide();
+            }
             if (res.course_completed || (res.progress_pct !== undefined && parseFloat(res.progress_pct) >= 100)) {
                 $('#aura-ac-cert-banner').show();
             }
@@ -553,6 +599,7 @@
             if (!lessonId) { return; }
             setBusy($btn, true, S.loading);
             api('POST', '/player/lessons/' + lessonId + '/complete', { body: {} }).then(function (res) {
+                if (res && res.enrollment_id) { self.enrollmentId = parseInt(res.enrollment_id, 10) || self.enrollmentId; }
                 self.markLessonDone(lessonId);
                 self.applyProgress(res);
                 if (self.current && self.current.lesson && self.current.lesson.id === lessonId) {
@@ -666,7 +713,7 @@
                 html += '</tbody></table></div>';
             }
 
-            var enrolled = this.enrollmentId > 0;
+            var enrolled = this.enrollmentId > 0 || (this.boot.accessMode === 'open' && !!AA.cfg.isLoggedIn);
             if (!enrolled) {
                 html += '<div class="aura-ac-notice aura-ac-notice--warning">Debes estar matriculado para presentar esta evaluación.</div>';
             } else if (qCount === 0) {
@@ -684,6 +731,9 @@
             if (!this.quiz) { return; }
             setBusy($btn, true, S.loading);
             api('POST', '/quizzes/' + this.quiz.id + '/start', { body: {} }).then(function (attempt) {
+                if (attempt && attempt.enrollment_id) {
+                    self.enrollmentId = parseInt(attempt.enrollment_id, 10) || self.enrollmentId;
+                }
                 self.attempt = attempt;
                 self.renderQuizForm(attempt);
             }).catch(function (err) {
@@ -723,7 +773,13 @@
             } else if (type === 'open_ended') {
                 html += '<textarea class="aura-ac-textarea" name="' + name + '" rows="4" placeholder="Escribe tu respuesta…"></textarea>';
             } else if (type === 'matching') {
-                var options = this.shuffle(answers.map(function (a) { return a.answer_match || ''; }));
+                var seenOpt = {};
+                var rawOpts = answers.map(function (a) { return a.answer_match || ''; }).filter(function (o) {
+                    if (!o || seenOpt[o]) { return false; }
+                    seenOpt[o] = true;
+                    return true;
+                });
+                var options = this.shuffle(rawOpts);
                 answers.forEach(function (a) {
                     html += '<div class="aura-ac-matching-row"><span>' + esc(a.answer_title) + '</span><select class="aura-ac-select" data-aid="' + a.id + '"><option value="">— Selecciona —</option>' +
                         options.map(function (o) { return '<option value="' + esc(o) + '">' + esc(o) + '</option>'; }).join('') + '</select></div>';
@@ -744,7 +800,9 @@
             var self = this;
             var quiz = attempt.quiz || this.quiz;
             var questions = quiz.questions || [];
-            var limitSec = (parseInt(quiz.time_limit_min, 10) || 0) * 60;
+            var limitSec = (attempt.remaining_seconds !== undefined && attempt.remaining_seconds !== null)
+                ? Math.max(1, parseInt(attempt.remaining_seconds, 10) || 0)
+                : (parseInt(quiz.time_limit_min, 10) || 0) * 60;
 
             var html = '<div class="aura-ac-quiz-header"><h3 style="margin:0;">' + esc(quiz.title) + '</h3>' +
                 (limitSec > 0 ? '<span class="aura-ac-quiz-timer" id="aura-ac-quiz-timer">⏱ <span>--:--</span></span>' : '') + '</div>' +
@@ -797,15 +855,22 @@
         submitQuiz: function (auto) {
             var self = this;
             if (!this.attempt || this.submitting) { return; }
-            if (!auto && !window.confirm(S.quizSubmitConfirm || '¿Enviar respuestas?')) { return; }
+            if (!auto) {
+                confirmQuizDialog(S.quizSubmitConfirm || '¿Enviar respuestas?', function () {
+                    self.submitQuiz(true);
+                });
+                return;
+            }
             this.submitting = true;
             this.clearQuizTimer();
             var $btn = $('#aura-ac-quiz-submit');
             setBusy($btn, true, S.loading);
 
             api('POST', '/attempts/' + this.attempt.id + '/submit', { body: { answers: this.collectAnswers() } }).then(function (res) {
+                var attemptQuiz = (self.attempt && self.attempt.quiz) || self.quiz || {};
+                self.attempt = null;
                 self.submitting = false;
-                self.renderQuizResult(res);
+                self.renderQuizResult(res, attemptQuiz);
                 var a = res.attempt || {};
                 if (res.enrollment && res.enrollment.progress_pct !== undefined) {
                     self.applyProgress({ progress_pct: res.enrollment.progress_pct, course_completed: res.enrollment.status === 'completed' });
@@ -821,7 +886,7 @@
             });
         },
 
-        renderQuizResult: function (res) {
+        renderQuizResult: function (res, attemptQuiz) {
             var a = res.attempt || {};
             var pending = a.status === 'pending_review';
             var passed = !!a.is_passed;
@@ -834,7 +899,7 @@
                 (this.quiz ? ' · Nota mínima: ' + esc(this.quiz.passing_grade) + '%' : '') + '</div></div></div>';
 
             if (res.show_answers && a.answers) {
-                var details = a.answers, quiz = (this.attempt && this.attempt.quiz) || this.quiz || {};
+                var details = a.answers, quiz = attemptQuiz || this.quiz || {};
                 html += '<h4 style="margin:0 0 8px;">Detalle por pregunta</h4>';
                 (quiz.questions || []).forEach(function (q, i) {
                     var d = details[q.id] || details[String(q.id)];
@@ -898,16 +963,17 @@
                 });
             }
 
-            if (this.enrollmentId <= 0) {
+            if (this.enrollmentId <= 0 && !(this.boot.accessMode === 'open' && !!AA.cfg.isLoggedIn)) {
                 html += '<div class="aura-ac-notice aura-ac-notice--warning">Debes estar matriculado para entregar esta tarea.</div>';
             } else if (passed) {
                 html += '<div class="aura-ac-notice aura-ac-notice--success">Tarea aprobada. ¡Buen trabajo!</div>';
             } else {
+                var maxMb = parseInt(AA.cfg.maxUploadMb, 10) || 10;
                 html += '<h4 style="margin:14px 0 8px;">' + (subs.length ? 'Enviar nueva entrega' : 'Entregar tarea') + '</h4>' +
                     '<form id="aura-ac-assignment-form" style="display:flex;flex-direction:column;gap:10px;">' +
                     '<textarea id="aura-ac-assignment-text" class="aura-ac-textarea" rows="5" placeholder="Escribe tu respuesta o comentarios (opcional si adjuntas archivos)…"></textarea>' +
                     '<input type="file" id="aura-ac-assignment-files" class="aura-ac-input" multiple />' +
-                    '<small style="color:var(--ac-text-muted);">Máx. 20 MB por archivo (PDF, Office, imágenes, ZIP, audio/vídeo).</small>' +
+                    '<small style="color:var(--ac-text-muted);">Máx. ' + maxMb + ' MB por archivo (PDF, Office, imágenes, ZIP, audio/vídeo).</small>' +
                     '<div><button type="submit" class="aura-ac-btn aura-ac-btn-primary">Enviar tarea</button></div></form>';
             }
             $('#aura-ac-assignment-root').html(html);
@@ -929,6 +995,9 @@
             var $btn = $form.find('button[type="submit"]');
             setBusy($btn, true, S.loading);
             api('POST', '/lessons/' + this.currentId + '/submit', { formData: fd }).then(function (res) {
+                if (res && res.submission && res.submission.enrollment_id) {
+                    self.enrollmentId = parseInt(res.submission.enrollment_id, 10) || self.enrollmentId;
+                }
                 toast(res.message || S.submissionSaved, 'success');
                 self.openLesson(self.currentId);
             }).catch(function (err) {
