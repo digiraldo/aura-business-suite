@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Aura_Academy_Setup {
 
-	const DB_VERSION        = '1.0.0';
+	const DB_VERSION        = '1.0.1';
 	const DB_VERSION_OPTION = 'aura_academy_db_version';
 	const REWRITE_OPTION    = 'aura_academy_rewrite_version';
 
@@ -22,7 +22,11 @@ class Aura_Academy_Setup {
 	 */
 	public static function init(): void {
 		if ( self::needs_update() ) {
-			add_action( 'admin_init', array( __CLASS__, 'create_tables' ) );
+			if ( is_admin() ) {
+				add_action( 'admin_init', array( __CLASS__, 'create_tables' ) );
+			} else {
+				add_action( 'init', array( __CLASS__, 'maybe_upgrade_orders_schema' ), 5 );
+			}
 		}
 
 		add_filter( 'query_vars', array( __CLASS__, 'register_query_vars' ) );
@@ -382,9 +386,9 @@ class Aura_Academy_Setup {
 			amount          DECIMAL(12,2) NOT NULL DEFAULT '0.00',
 			discount_amount DECIMAL(12,2) NOT NULL DEFAULT '0.00',
 			coupon_code     VARCHAR(60) DEFAULT NULL,
-			payment_method  ENUM('free','offline','transfer','cash','other') NOT NULL DEFAULT 'offline',
+			payment_method  VARCHAR(40) NOT NULL DEFAULT 'offline',
 			status          ENUM('pending','paid','cancelled','refunded') NOT NULL DEFAULT 'pending',
-			reference       VARCHAR(120) DEFAULT NULL,
+			reference       VARCHAR(191) DEFAULT NULL,
 			notes           TEXT DEFAULT NULL,
 			approved_by     BIGINT(20) UNSIGNED DEFAULT NULL,
 			created_at      DATETIME NOT NULL,
@@ -392,7 +396,8 @@ class Aura_Academy_Setup {
 			PRIMARY KEY  (id),
 			KEY idx_course (course_id),
 			KEY idx_user (user_id),
-			KEY idx_status (status)
+			KEY idx_status (status),
+			KEY idx_reference (reference)
 		) {$charset_collate};";
 
 		$sql_coupons = "CREATE TABLE {$t_coupons} (
@@ -447,10 +452,52 @@ class Aura_Academy_Setup {
 		dbDelta( $sql_coupons );
 		dbDelta( $sql_audit );
 
+		self::maybe_upgrade_orders_schema( false );
+
 		if ( class_exists( 'Aura_Academy_Financial_Bridge' ) && Aura_Academy_Financial_Bridge::is_financial_active() ) {
 			Aura_Academy_Financial_Bridge::ensure_academy_enum_supported();
 		}
 
 		update_option( self::DB_VERSION_OPTION, self::DB_VERSION );
+	}
+
+	/**
+	 * Migra `wp_aura_academy_orders` de ENUM cerrado a VARCHAR(40) para soportar Stripe
+	 * y futuras pasarelas de pago sin pérdida de datos históricos.
+	 */
+	public static function maybe_upgrade_orders_schema( bool $update_version = true ): void {
+		static $done = false;
+		if ( $done ) {
+			return;
+		}
+		$done = true;
+
+		global $wpdb;
+		$table = $wpdb->prefix . 'aura_academy_orders';
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) !== $table ) {
+			return;
+		}
+
+		$col_pm = $wpdb->get_row( "SHOW COLUMNS FROM `{$table}` LIKE 'payment_method'" );
+		if ( $col_pm && isset( $col_pm->Type ) && false !== stripos( (string) $col_pm->Type, 'enum(' ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange
+			$wpdb->query( "ALTER TABLE `{$table}` MODIFY COLUMN `payment_method` VARCHAR(40) NOT NULL DEFAULT 'offline'" );
+		}
+
+		$col_ref = $wpdb->get_row( "SHOW COLUMNS FROM `{$table}` LIKE 'reference'" );
+		if ( $col_ref && isset( $col_ref->Type ) && false === stripos( (string) $col_ref->Type, '191' ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange
+			$wpdb->query( "ALTER TABLE `{$table}` MODIFY COLUMN `reference` VARCHAR(191) DEFAULT NULL" );
+		}
+
+		$idx_ref = $wpdb->get_row( "SHOW INDEX FROM `{$table}` WHERE Key_name = 'idx_reference'" );
+		if ( ! $idx_ref ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange
+			$wpdb->query( "ALTER TABLE `{$table}` ADD KEY `idx_reference` (`reference`)" );
+		}
+
+		if ( $update_version && version_compare( (string) get_option( self::DB_VERSION_OPTION, '0' ), self::DB_VERSION, '<' ) ) {
+			update_option( self::DB_VERSION_OPTION, self::DB_VERSION );
+		}
 	}
 }

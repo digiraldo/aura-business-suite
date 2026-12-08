@@ -70,6 +70,21 @@ if ( ! $course ) : ?>
 endif;
 
 global $wpdb;
+$payment_return_notice = null;
+$payment_cancel_notice = ! empty( $_GET['aura_payment_cancel'] );
+
+// Doble verificación server-to-server si regresa desde pasarela online (ej. Stripe Checkout success_url).
+if ( $uid > 0 && ! empty( $_GET['aura_gateway'] ) && ! empty( $_GET['order_id'] ) && class_exists( 'Aura_Academy_Rest_Enroll' ) ) {
+	$ret_gw    = sanitize_key( (string) wp_unslash( $_GET['aura_gateway'] ) );
+	$ret_oid   = absint( $_GET['order_id'] );
+	$ret_check = Aura_Academy_Rest_Enroll::confirm_gateway_return_for_order( $ret_gw, $ret_oid, $uid, wp_unslash( $_GET ) );
+	if ( is_wp_error( $ret_check ) ) {
+		$payment_return_notice = array( 'type' => 'warning', 'message' => $ret_check->get_error_message() );
+	} elseif ( ! empty( $ret_check['paid'] ) ) {
+		$payment_return_notice = array( 'type' => 'success', 'message' => __( '¡Pago confirmado! Tu matrícula ya está activa.', 'aura-suite' ) );
+	}
+}
+
 $enrollment   = $uid > 0 ? Aura_Academy_Enrollments::get_by_course_user( (int) $course->id, $uid ) : null;
 $is_staff     = $uid > 0 && ( Aura_Academy_Roles::is_admin( $uid ) || Aura_Academy_Roles::is_course_instructor( (int) $course->id, $uid ) );
 $is_enrolled       = $enrollment && in_array( $enrollment->status, array( 'active', 'completed' ), true );
@@ -77,12 +92,19 @@ $is_pending        = $enrollment && 'pending' === $enrollment->status;
 $pending_order     = null;
 if ( $uid > 0 && ! $is_enrolled && ! $is_pending && 'paid' === $course->access_mode ) {
 	$t_orders      = $wpdb->prefix . 'aura_academy_orders';
+	// Solo bloquea el checkout si existe una orden OFFLINE pendiente; órdenes abandonadas de pasarela online permiten reintentar.
 	$pending_order = $wpdb->get_row( $wpdb->prepare(
-		"SELECT id, amount, created_at FROM `{$t_orders}` WHERE course_id = %d AND user_id = %d AND status = 'pending' ORDER BY id DESC LIMIT 1",
+		"SELECT id, amount, payment_method, created_at
+		 FROM `{$t_orders}`
+		 WHERE course_id = %d AND user_id = %d AND status = 'pending'
+		   AND payment_method IN ('offline','transfer','cash','other')
+		 ORDER BY id DESC LIMIT 1",
 		(int) $course->id,
 		$uid
 	) );
 }
+$available_gateways = class_exists( 'Aura_Academy_Gateways_Manager' ) ? Aura_Academy_Gateways_Manager::get_available() : array();
+$allow_offline_pay  = ! class_exists( 'Aura_Academy_Gateways_Manager' ) || Aura_Academy_Gateways_Manager::allow_offline_fallback();
 $prereq_check = $uid > 0
 	? Aura_Academy_Courses::check_prerequisites_met( (int) $course->id, $uid )
 	: array( 'met' => empty( $course->prerequisites ), 'missing' => $course->prerequisites );
@@ -440,6 +462,16 @@ $type_icons = array(
 
 				<!-- Estado de Matrícula / Acciones -->
 				<div id="aura-ac-enroll-box">
+					<?php if ( ! empty( $payment_return_notice ) ) : ?>
+						<div class="aura-ac-notice aura-ac-notice--<?php echo 'success' === $payment_return_notice['type'] ? 'success' : 'warning'; ?>" style="margin-bottom:12px;font-size:0.86rem;">
+							<span><?php echo 'success' === $payment_return_notice['type'] ? '✅ ' : '⚠️ '; ?><?php echo esc_html( $payment_return_notice['message'] ); ?></span>
+						</div>
+					<?php elseif ( $payment_cancel_notice && ! $is_enrolled ) : ?>
+						<div class="aura-ac-notice aura-ac-notice--warning" style="margin-bottom:12px;font-size:0.86rem;">
+							<span><?php esc_html_e( 'El pago fue cancelado. Puedes intentarlo nuevamente cuando estés listo.', 'aura-suite' ); ?></span>
+						</div>
+					<?php endif; ?>
+
 					<?php if ( $is_enrolled || $is_staff ) : ?>
 						<?php if ( $enrollment ) : ?>
 							<div style="margin-bottom:14px;">
@@ -502,27 +534,55 @@ $type_icons = array(
 						</div>
 
 					<?php elseif ( 'paid' === $course->access_mode ) : ?>
-						<form id="aura-ac-enroll-form" style="display:flex;flex-direction:column;gap:10px;">
-							<div style="display:flex;gap:6px;">
-								<input type="text" id="aura-ac-coupon-code" class="aura-ac-input" placeholder="<?php esc_attr_e( 'Código de cupón', 'aura-suite' ); ?>" />
-								<button type="button" id="aura-ac-apply-coupon" class="aura-ac-btn aura-ac-btn-secondary aura-ac-btn-sm"><?php esc_html_e( 'Aplicar', 'aura-suite' ); ?></button>
-							</div>
-							<div id="aura-ac-coupon-feedback" style="font-size:0.82rem;display:none;"></div>
+						<div style="display:flex;flex-direction:column;gap:10px;">
+							<?php if ( ! empty( $available_gateways ) || $allow_offline_pay ) : ?>
+								<div style="display:flex;gap:6px;">
+									<input type="text" id="aura-ac-coupon-code" class="aura-ac-input" placeholder="<?php esc_attr_e( 'Código de cupón', 'aura-suite' ); ?>" />
+									<button type="button" id="aura-ac-apply-coupon" class="aura-ac-btn aura-ac-btn-secondary aura-ac-btn-sm"><?php esc_html_e( 'Aplicar', 'aura-suite' ); ?></button>
+								</div>
+								<div id="aura-ac-coupon-feedback" style="font-size:0.82rem;display:none;"></div>
+							<?php endif; ?>
 
-							<label style="font-size:0.82rem;font-weight:600;color:var(--ac-text-secondary);"><?php esc_html_e( 'Método de pago offline', 'aura-suite' ); ?></label>
-							<select id="aura-ac-payment-method" class="aura-ac-select">
-								<option value="transfer"><?php esc_html_e( 'Transferencia bancaria', 'aura-suite' ); ?></option>
-								<option value="cash"><?php esc_html_e( 'Efectivo / Caja', 'aura-suite' ); ?></option>
-								<option value="offline"><?php esc_html_e( 'Otro pago offline', 'aura-suite' ); ?></option>
-							</select>
+							<?php if ( ! empty( $available_gateways ) ) : ?>
+								<div style="display:flex;flex-direction:column;gap:8px;">
+									<?php foreach ( $available_gateways as $gw ) : ?>
+										<button type="button"
+										        class="aura-ac-btn aura-ac-btn-primary aura-ac-btn-lg aura-ac-gateway-checkout-btn"
+										        data-gateway="<?php echo esc_attr( $gw->get_id() ); ?>">
+											<span class="dashicons dashicons-lock"></span>
+											<span><?php echo esc_html( $gw->get_button_label() ); ?></span>
+										</button>
+									<?php endforeach; ?>
+								</div>
+							<?php endif; ?>
 
-							<input type="text" id="aura-ac-payment-ref" class="aura-ac-input" placeholder="<?php esc_attr_e( 'Número de referencia o comprobante', 'aura-suite' ); ?>" />
-							<textarea id="aura-ac-payment-notes" class="aura-ac-textarea" rows="2" placeholder="<?php esc_attr_e( 'Notas adicionales (opcional)', 'aura-suite' ); ?>"></textarea>
+							<?php if ( $allow_offline_pay ) : ?>
+								<?php if ( ! empty( $available_gateways ) ) : ?>
+									<button type="button"
+									        id="aura-ac-toggle-offline-box"
+									        class="aura-ac-btn aura-ac-btn-ghost aura-ac-btn-sm"
+									        style="margin-top:4px;justify-content:center;width:100%;">
+										<?php esc_html_e( '¿Prefieres pagar por transferencia bancaria o efectivo?', 'aura-suite' ); ?>
+									</button>
+								<?php endif; ?>
 
-							<button type="submit" class="aura-ac-btn aura-ac-btn-primary aura-ac-btn-lg" id="aura-ac-enroll-submit">
-								<?php esc_html_e( 'Solicitar compra e inscripción', 'aura-suite' ); ?>
-							</button>
-						</form>
+								<form id="aura-ac-enroll-form" style="display:<?php echo empty( $available_gateways ) ? 'flex' : 'none'; ?>;flex-direction:column;gap:10px;margin-top:4px;">
+									<label style="font-size:0.82rem;font-weight:600;color:var(--ac-text-secondary);"><?php esc_html_e( 'Método de pago offline', 'aura-suite' ); ?></label>
+									<select id="aura-ac-payment-method" class="aura-ac-select">
+										<option value="transfer"><?php esc_html_e( 'Transferencia bancaria', 'aura-suite' ); ?></option>
+										<option value="cash"><?php esc_html_e( 'Efectivo / Caja', 'aura-suite' ); ?></option>
+										<option value="offline"><?php esc_html_e( 'Otro pago offline', 'aura-suite' ); ?></option>
+									</select>
+
+									<input type="text" id="aura-ac-payment-ref" class="aura-ac-input" placeholder="<?php esc_attr_e( 'Número de referencia o comprobante', 'aura-suite' ); ?>" />
+									<textarea id="aura-ac-payment-notes" class="aura-ac-textarea" rows="2" placeholder="<?php esc_attr_e( 'Notas adicionales (opcional)', 'aura-suite' ); ?>"></textarea>
+
+									<button type="submit" class="aura-ac-btn aura-ac-btn-secondary aura-ac-btn-lg" id="aura-ac-enroll-submit">
+										<?php esc_html_e( 'Solicitar pago offline e inscripción', 'aura-suite' ); ?>
+									</button>
+								</form>
+							<?php endif; ?>
+						</div>
 
 					<?php else : ?>
 						<button type="button" id="aura-ac-enroll-free-btn" class="aura-ac-btn aura-ac-btn-primary aura-ac-btn-lg">

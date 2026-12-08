@@ -48,6 +48,9 @@ class Aura_Academy_Module {
 		if ( class_exists( 'Aura_Academy_Assignments' ) ) {
 			Aura_Academy_Assignments::init();
 		}
+		if ( class_exists( 'Aura_Academy_Gateways_Manager' ) ) {
+			Aura_Academy_Gateways_Manager::init();
+		}
 
 		// UI Admin y Frontend.
 		if ( class_exists( 'Aura_Academy_Admin' ) ) {

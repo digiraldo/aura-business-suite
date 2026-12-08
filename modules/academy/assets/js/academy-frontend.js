@@ -371,9 +371,13 @@
 
         handleEnrollResponse: function (res) {
             var self = this;
+            if ((res.action === 'gateway_redirect' || res.action === 'stripe_redirect') && res.checkout_url) {
+                window.location.href = res.checkout_url;
+                return;
+            }
             if (res.action === 'enrolled' || res.action === 'already_enrolled') {
                 toast(S.enrollSuccess, 'success');
-                setTimeout(function () { window.location.href = self.classroomUrl || window.location.href; }, 700);
+                setTimeout(function () { window.location.href = res.classroom_url || self.classroomUrl || window.location.href; }, 700);
             } else if (res.action === 'order_created') {
                 toast(S.orderCreated, 'success');
                 setTimeout(function () { window.location.reload(); }, 1400);
@@ -411,6 +415,32 @@
                         self.couponApplied = '';
                         $fb.show().css('color', 'var(--ac-red-dark)').text(err.message || S.error);
                     });
+            });
+
+            $('#aura-ac-toggle-offline-box').on('click', function () {
+                var $form = $('#aura-ac-enroll-form');
+                if ($form.is(':visible')) {
+                    $form.slideUp(160);
+                } else {
+                    $form.css('display', 'flex').hide().slideDown(180);
+                }
+            });
+
+            $(document).on('click', '.aura-ac-gateway-checkout-btn', function () {
+                var $btn = $(this);
+                var gateway = $btn.data('gateway') || 'stripe';
+                setBusy($btn, true, S.loading || 'Redirigiendo…');
+                api('POST', '/courses/' + self.courseId + '/checkout', {
+                    body: {
+                        gateway: gateway,
+                        coupon_code: self.couponApplied || $.trim($('#aura-ac-coupon-code').val())
+                    }
+                }).then(function (res) {
+                    self.handleEnrollResponse(res);
+                }).catch(function (err) {
+                    toast(err.message || S.error, 'error');
+                    setBusy($btn, false);
+                });
             });
 
             $('#aura-ac-enroll-form').on('submit', function (e) {

@@ -40,6 +40,25 @@ class Aura_Academy_Rest_Settings {
 		'aura_academy_drive_folder_name'               => array( 'type' => 'string', 'default' => 'Academia_LMS' ),
 		'aura_academy_max_upload_mb'                   => array( 'type' => 'int',    'default' => 10, 'min' => 1, 'max' => 100 ),
 		'aura_academy_video_complete_pct'              => array( 'type' => 'int',    'default' => 90, 'min' => 10, 'max' => 100 ),
+		'aura_academy_gateways_allow_offline'          => array( 'type' => 'bool',   'default' => true ),
+		'aura_academy_stripe_enabled'                  => array( 'type' => 'bool',   'default' => false ),
+		'aura_academy_stripe_mode'                     => array( 'type' => 'string', 'default' => 'test' ),
+		'aura_academy_stripe_test_publishable_key'     => array( 'type' => 'string', 'default' => '' ),
+		'aura_academy_stripe_test_secret_key'          => array( 'type' => 'string', 'default' => '' ),
+		'aura_academy_stripe_test_webhook_secret'      => array( 'type' => 'string', 'default' => '' ),
+		'aura_academy_stripe_live_publishable_key'     => array( 'type' => 'string', 'default' => '' ),
+		'aura_academy_stripe_live_secret_key'          => array( 'type' => 'string', 'default' => '' ),
+		'aura_academy_stripe_live_webhook_secret'      => array( 'type' => 'string', 'default' => '' ),
+	);
+
+	/**
+	 * Claves consideradas secretos que se enmascaran al leer y no se sobreescriben si llegan enmascaradas.
+	 */
+	private static $secret_option_keys = array(
+		'aura_academy_stripe_test_secret_key',
+		'aura_academy_stripe_test_webhook_secret',
+		'aura_academy_stripe_live_secret_key',
+		'aura_academy_stripe_live_webhook_secret',
 	);
 
 	/**
@@ -79,6 +98,12 @@ class Aura_Academy_Rest_Settings {
 			'callback'            => array( __CLASS__, 'import_tutor' ),
 			'permission_callback' => array( __CLASS__, 'can_manage' ),
 		) );
+
+		register_rest_route( $ns, '/academy/settings/gateways/(?P<gateway>[a-z0-9_-]+)/test', array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => array( __CLASS__, 'test_gateway_connection' ),
+			'permission_callback' => array( __CLASS__, 'can_manage' ),
+		) );
 	}
 
 	public static function can_manage(): bool {
@@ -88,8 +113,13 @@ class Aura_Academy_Rest_Settings {
 	public static function get_settings(): WP_REST_Response {
 		$data = array();
 		foreach ( self::$options_map as $key => $meta ) {
-			$raw          = get_option( $key, $meta['default'] );
-			$data[ $key ] = self::cast( $raw, $meta['type'], $meta['default'] );
+			$raw = get_option( $key, $meta['default'] );
+			$val = self::cast( $raw, $meta['type'], $meta['default'] );
+			if ( in_array( $key, self::$secret_option_keys, true ) && class_exists( 'Aura_Academy_Gateways_Manager' ) ) {
+				$data[ $key ] = Aura_Academy_Gateways_Manager::mask_secret( (string) $val );
+			} else {
+				$data[ $key ] = $val;
+			}
 		}
 		if ( false === get_option( 'aura_academy_instructor_commission_pct', false ) ) {
 			$data['aura_academy_instructor_commission_pct'] = $data['aura_academy_default_commission_pct'];
@@ -111,6 +141,11 @@ class Aura_Academy_Rest_Settings {
 				continue;
 			}
 
+			$is_secret = in_array( $key, self::$secret_option_keys, true );
+			if ( $is_secret && class_exists( 'Aura_Academy_Gateways_Manager' ) && Aura_Academy_Gateways_Manager::is_masked_value( (string) $params[ $key ] ) ) {
+				continue;
+			}
+
 			$value = self::cast( $params[ $key ], $meta['type'], $meta['default'] );
 
 			if ( 'int' === $meta['type'] || 'float' === $meta['type'] ) {
@@ -125,12 +160,17 @@ class Aura_Academy_Rest_Settings {
 			if ( 'aura_academy_default_currency' === $key ) {
 				$value = strtoupper( trim( (string) $value ) ) ?: 'USD';
 			}
+			if ( 'aura_academy_stripe_mode' === $key ) {
+				$value = in_array( $value, array( 'test', 'live' ), true ) ? $value : 'test';
+			}
 
 			$old = get_option( $key, $meta['default'] );
 			update_option( $key, $value );
 
 			if ( (string) $old !== (string) $value ) {
-				$changes[ $key ] = array( 'from' => $old, 'to' => $value );
+				$changes[ $key ] = $is_secret
+					? array( 'from' => '***', 'to' => '***' )
+					: array( 'from' => $old, 'to' => $value );
 			}
 		}
 
@@ -138,6 +178,10 @@ class Aura_Academy_Rest_Settings {
 		if ( array_key_exists( 'aura_academy_instructor_commission_pct', $params ) && ! array_key_exists( 'aura_academy_default_commission_pct', $params ) ) {
 			$pct = self::cast( $params['aura_academy_instructor_commission_pct'], 'float', 70.0 );
 			update_option( 'aura_academy_default_commission_pct', max( 0.0, min( 100.0, $pct ) ) );
+		}
+
+		if ( class_exists( 'Aura_Academy_Gateways_Manager' ) ) {
+			Aura_Academy_Gateways_Manager::reset_cache();
 		}
 
 		if ( ! empty( $changes ) && class_exists( 'Aura_Academy_Audit' ) ) {
@@ -151,6 +195,21 @@ class Aura_Academy_Rest_Settings {
 			'changes' => count( $changes ),
 			'message' => __( 'Configuración de Academia LMS guardada correctamente.', 'aura-suite' ),
 		), 200 );
+	}
+
+	public static function test_gateway_connection( WP_REST_Request $request ): WP_REST_Response {
+		$gateway_id = sanitize_key( (string) $request['gateway'] );
+		$gw         = class_exists( 'Aura_Academy_Gateways_Manager' ) ? Aura_Academy_Gateways_Manager::get( $gateway_id ) : null;
+		if ( ! $gw ) {
+			return new WP_REST_Response( array( 'message' => __( 'Pasarela de pago no encontrada.', 'aura-suite' ) ), 404 );
+		}
+
+		$res = $gw->test_connection();
+		if ( is_wp_error( $res ) ) {
+			return new WP_REST_Response( array( 'message' => $res->get_error_message(), 'code' => $res->get_error_code() ), 400 );
+		}
+
+		return new WP_REST_Response( $res, 200 );
 	}
 
 	public static function get_financial_categories( WP_REST_Request $request ): WP_REST_Response {

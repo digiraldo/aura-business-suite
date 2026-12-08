@@ -45,6 +45,29 @@ $max_upload_mb       = (int) get_option( 'aura_academy_max_upload_mb', 10 );
 $gdrive_ready        = class_exists( 'Aura_Drive_Manager' ) ? (bool) ( new Aura_Drive_Manager() )->is_ready() : false;
 $gdrive_settings_url = admin_url( 'admin.php?page=aura-settings&tab=gdrive' );
 
+$gw_allow_offline    = (bool) get_option( 'aura_academy_gateways_allow_offline', true );
+$stripe_enabled      = (bool) get_option( 'aura_academy_stripe_enabled', false );
+$stripe_mode         = sanitize_key( (string) get_option( 'aura_academy_stripe_mode', 'test' ) );
+if ( ! in_array( $stripe_mode, array( 'test', 'live' ), true ) ) {
+	$stripe_mode = 'test';
+}
+$stripe_test_pk      = trim( (string) get_option( 'aura_academy_stripe_test_publishable_key', '' ) );
+$stripe_test_sk_mask = class_exists( 'Aura_Academy_Gateways_Manager' )
+	? Aura_Academy_Gateways_Manager::mask_secret( (string) get_option( 'aura_academy_stripe_test_secret_key', '' ) )
+	: '';
+$stripe_test_wh_mask = class_exists( 'Aura_Academy_Gateways_Manager' )
+	? Aura_Academy_Gateways_Manager::mask_secret( (string) get_option( 'aura_academy_stripe_test_webhook_secret', '' ) )
+	: '';
+$stripe_live_pk      = trim( (string) get_option( 'aura_academy_stripe_live_publishable_key', '' ) );
+$stripe_live_sk_mask = class_exists( 'Aura_Academy_Gateways_Manager' )
+	? Aura_Academy_Gateways_Manager::mask_secret( (string) get_option( 'aura_academy_stripe_live_secret_key', '' ) )
+	: '';
+$stripe_live_wh_mask = class_exists( 'Aura_Academy_Gateways_Manager' )
+	? Aura_Academy_Gateways_Manager::mask_secret( (string) get_option( 'aura_academy_stripe_live_webhook_secret', '' ) )
+	: '';
+$stripe_webhook_url  = esc_url_raw( rest_url( 'aura/v1/academy/payments/stripe/webhook' ) );
+$stripe_gw_ready     = class_exists( 'Aura_Academy_Gateways_Manager' ) && ( $gw_s = Aura_Academy_Gateways_Manager::get( 'stripe' ) ) ? $gw_s->is_ready() : false;
+
 $cert_templates = array();
 $t_cert_tpl = $wpdb->prefix . 'aura_certificate_templates';
 if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $t_cert_tpl ) ) === $t_cert_tpl ) {
@@ -108,6 +131,10 @@ if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->prefix . 'aur
 				<button type="button" role="tab" class="aura-aca-settings-tab" data-aca-stab="tab-financial" aria-selected="false">
 					<span class="dashicons dashicons-money-alt"></span>
 					<span><?php esc_html_e( 'Finanzas AURA', 'aura-suite' ); ?></span>
+				</button>
+				<button type="button" role="tab" class="aura-aca-settings-tab" data-aca-stab="tab-payments" aria-selected="false">
+					<span class="dashicons dashicons-cart"></span>
+					<span><?php esc_html_e( 'Pasarelas de Pago', 'aura-suite' ); ?></span>
 				</button>
 				<button type="button" role="tab" class="aura-aca-settings-tab" data-aca-stab="tab-drive" aria-selected="false">
 					<span class="dashicons dashicons-cloud-upload"></span>
@@ -276,6 +303,132 @@ if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->prefix . 'aur
 								<select id="aca_fin_expense_cat" name="aura_academy_fin_expense_category_id" class="form-select" data-selected="<?php echo esc_attr( $fin_expense_cat ); ?>">
 									<option value="0"><?php esc_html_e( '— Sin registro automático de comisión —', 'aura-suite' ); ?></option>
 								</select>
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<!-- TAB: Pasarelas de Pago -->
+				<div id="tab-payments" class="aura-aca-settings-panel" role="tabpanel" style="display:none;">
+					<div class="aura-aca-stpanel-header">
+						<span class="dashicons dashicons-cart"></span>
+						<div>
+							<h2><?php esc_html_e( 'Pasarelas de Pago Online', 'aura-suite' ); ?></h2>
+							<p><?php esc_html_e( 'Cobra automáticamente la inscripción a cursos mediante Stripe Checkout (en USD u otra moneda del curso) con activación instantánea e integración con Finanzas AURA.', 'aura-suite' ); ?></p>
+						</div>
+					</div>
+
+					<div class="aura-glass-card aura-aca-stcard" style="margin-bottom:18px;">
+						<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+							<div style="display:flex;align-items:center;gap:10px;">
+								<strong style="font-size:1.05rem;">💳 <?php esc_html_e( 'Stripe Checkout (Nativo)', 'aura-suite' ); ?></strong>
+								<?php if ( $stripe_gw_ready ) : ?>
+									<span class="badge badge-emerald"><?php echo 'live' === $stripe_mode ? esc_html__( 'Activo · Producción', 'aura-suite' ) : esc_html__( 'Activo · Pruebas', 'aura-suite' ); ?></span>
+								<?php else : ?>
+									<span class="badge badge-amber"><?php esc_html_e( 'Inactivo o pendiente de Secret Key', 'aura-suite' ); ?></span>
+								<?php endif; ?>
+							</div>
+							<button type="button" id="aca_stripe_test_btn" class="btn btn-glass btn-sm">
+								<span class="dashicons dashicons-yes"></span>
+								<span><?php esc_html_e( 'Probar conexión Stripe', 'aura-suite' ); ?></span>
+							</button>
+						</div>
+
+						<div class="aura-aca-strow">
+							<div class="aura-aca-strow__label"><?php esc_html_e( 'Activar Stripe Checkout', 'aura-suite' ); ?></div>
+							<div class="aura-aca-strow__control">
+								<label class="aura-aca-toggle">
+									<input type="checkbox" id="aca_stripe_enabled" name="aura_academy_stripe_enabled" value="1" <?php checked( $stripe_enabled ); ?>>
+									<span class="aura-aca-toggle__track"></span>
+									<span><?php esc_html_e( 'Habilitar botón de pago con tarjeta (Stripe) en la ficha de cursos de pago.', 'aura-suite' ); ?></span>
+								</label>
+							</div>
+						</div>
+
+						<div class="aura-aca-strow">
+							<label class="aura-aca-strow__label" for="aca_stripe_mode"><?php esc_html_e( 'Entorno de Stripe', 'aura-suite' ); ?></label>
+							<div class="aura-aca-strow__control">
+								<select id="aca_stripe_mode" name="aura_academy_stripe_mode" class="form-select" style="max-width:260px;">
+									<option value="test" <?php selected( $stripe_mode, 'test' ); ?>><?php esc_html_e( 'Pruebas (Test / Sandbox)', 'aura-suite' ); ?></option>
+									<option value="live" <?php selected( $stripe_mode, 'live' ); ?>><?php esc_html_e( 'Producción (Live)', 'aura-suite' ); ?></option>
+								</select>
+								<p class="description"><?php esc_html_e( 'Alterna entre credenciales de prueba y producción sin perder las llaves guardadas de cada entorno.', 'aura-suite' ); ?></p>
+							</div>
+						</div>
+
+						<!-- Credenciales Test -->
+						<div id="aca-stripe-box-test" style="<?php echo 'test' === $stripe_mode ? '' : 'display:none;'; ?>padding:14px;border-radius:10px;border:1px dashed var(--aura-border,#cbd5e1);margin:10px 0;">
+							<div style="font-weight:700;margin-bottom:10px;">🧪 <?php esc_html_e( 'Credenciales de Prueba (Test / Sandbox)', 'aura-suite' ); ?></div>
+							<div class="aura-aca-strow">
+								<label class="aura-aca-strow__label" for="aca_stripe_test_pk"><?php esc_html_e( 'Publishable Key (Test)', 'aura-suite' ); ?></label>
+								<div class="aura-aca-strow__control">
+									<input type="text" id="aca_stripe_test_pk" class="form-control" placeholder="pk_test_..." value="<?php echo esc_attr( $stripe_test_pk ); ?>">
+								</div>
+							</div>
+							<div class="aura-aca-strow">
+								<label class="aura-aca-strow__label" for="aca_stripe_test_sk"><?php esc_html_e( 'Secret Key (Test)', 'aura-suite' ); ?></label>
+								<div class="aura-aca-strow__control">
+									<input type="password" id="aca_stripe_test_sk" class="form-control" autocomplete="new-password" placeholder="sk_test_..." value="<?php echo esc_attr( $stripe_test_sk_mask ); ?>">
+								</div>
+							</div>
+							<div class="aura-aca-strow" style="margin-bottom:0;">
+								<label class="aura-aca-strow__label" for="aca_stripe_test_wh"><?php esc_html_e( 'Webhook Signing Secret (Test)', 'aura-suite' ); ?></label>
+								<div class="aura-aca-strow__control">
+									<input type="password" id="aca_stripe_test_wh" class="form-control" autocomplete="new-password" placeholder="whsec_..." value="<?php echo esc_attr( $stripe_test_wh_mask ); ?>">
+								</div>
+							</div>
+						</div>
+
+						<!-- Credenciales Live -->
+						<div id="aca-stripe-box-live" style="<?php echo 'live' === $stripe_mode ? '' : 'display:none;'; ?>padding:14px;border-radius:10px;border:1px solid rgba(16,185,129,0.4);margin:10px 0;">
+							<div style="font-weight:700;margin-bottom:10px;">🚀 <?php esc_html_e( 'Credenciales de Producción (Live)', 'aura-suite' ); ?></div>
+							<div class="aura-aca-strow">
+								<label class="aura-aca-strow__label" for="aca_stripe_live_pk"><?php esc_html_e( 'Publishable Key (Live)', 'aura-suite' ); ?></label>
+								<div class="aura-aca-strow__control">
+									<input type="text" id="aca_stripe_live_pk" class="form-control" placeholder="pk_live_..." value="<?php echo esc_attr( $stripe_live_pk ); ?>">
+								</div>
+							</div>
+							<div class="aura-aca-strow">
+								<label class="aura-aca-strow__label" for="aca_stripe_live_sk"><?php esc_html_e( 'Secret Key (Live)', 'aura-suite' ); ?></label>
+								<div class="aura-aca-strow__control">
+									<input type="password" id="aca_stripe_live_sk" class="form-control" autocomplete="new-password" placeholder="sk_live_..." value="<?php echo esc_attr( $stripe_live_sk_mask ); ?>">
+								</div>
+							</div>
+							<div class="aura-aca-strow" style="margin-bottom:0;">
+								<label class="aura-aca-strow__label" for="aca_stripe_live_wh"><?php esc_html_e( 'Webhook Signing Secret (Live)', 'aura-suite' ); ?></label>
+								<div class="aura-aca-strow__control">
+									<input type="password" id="aca_stripe_live_wh" class="form-control" autocomplete="new-password" placeholder="whsec_..." value="<?php echo esc_attr( $stripe_live_wh_mask ); ?>">
+								</div>
+							</div>
+						</div>
+
+						<div class="aura-aca-strow" style="margin-top:14px;">
+							<label class="aura-aca-strow__label" for="aca_stripe_webhook_url"><?php esc_html_e( 'Endpoint Webhook de Stripe', 'aura-suite' ); ?></label>
+							<div class="aura-aca-strow__control">
+								<div style="display:flex;gap:8px;align-items:center;">
+									<input type="text" id="aca_stripe_webhook_url" class="form-control" readonly value="<?php echo esc_attr( $stripe_webhook_url ); ?>" style="font-family:monospace;font-size:12px;">
+									<button type="button" id="aca_copy_stripe_webhook_btn" class="btn btn-glass btn-sm" style="white-space:nowrap;">
+										<span class="dashicons dashicons-admin-page"></span>
+										<span><?php esc_html_e( 'Copiar URL', 'aura-suite' ); ?></span>
+									</button>
+								</div>
+								<p class="description">
+									<?php esc_html_e( 'Copia esta URL en Stripe → Developers → Webhooks y suscríbete al menos al evento checkout.session.completed (y checkout.session.async_payment_succeeded).', 'aura-suite' ); ?>
+								</p>
+							</div>
+						</div>
+					</div>
+
+					<div class="aura-glass-card aura-aca-stcard">
+						<div class="aura-aca-strow">
+							<div class="aura-aca-strow__label"><?php esc_html_e( 'Convivencia con pagos offline', 'aura-suite' ); ?></div>
+							<div class="aura-aca-strow__control">
+								<label class="aura-aca-toggle">
+									<input type="checkbox" id="aca_gateways_allow_offline" name="aura_academy_gateways_allow_offline" value="1" <?php checked( $gw_allow_offline ); ?>>
+									<span class="aura-aca-toggle__track"></span>
+									<span><?php esc_html_e( 'Permitir también pagos offline (transferencia bancaria / efectivo) en la ficha del curso cuando haya una pasarela online activa.', 'aura-suite' ); ?></span>
+								</label>
+								<p class="description"><?php esc_html_e( 'Arquitectura extensible lista para conectar futuras pasarelas (Mercado Pago, PayPal o Wompi) mediante Aura_Academy_Gateway_Interface.', 'aura-suite' ); ?></p>
 							</div>
 						</div>
 					</div>

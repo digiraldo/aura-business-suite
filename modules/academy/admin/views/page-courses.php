@@ -112,7 +112,7 @@ $header_actions[] = array(
 					<option value=""><?php esc_html_e( 'Todos los accesos', 'aura-suite' ); ?></option>
 					<option value="open"><?php esc_html_e( 'Abierto (Público)', 'aura-suite' ); ?></option>
 					<option value="free_enroll"><?php esc_html_e( 'Gratis con matrícula', 'aura-suite' ); ?></option>
-					<option value="paid"><?php esc_html_e( 'De pago (Offline/Orden)', 'aura-suite' ); ?></option>
+					<option value="paid"><?php esc_html_e( 'De pago (Stripe / Orden)', 'aura-suite' ); ?></option>
 					<option value="approval"><?php esc_html_e( 'Requiere aprobación', 'aura-suite' ); ?></option>
 				</select>
 			</div>
@@ -339,7 +339,7 @@ $header_actions[] = array(
 							<select id="aca-course-access-mode" class="form-select">
 								<option value="free_enroll"><?php esc_html_e( 'Gratis (Requiere matrícula)', 'aura-suite' ); ?></option>
 								<option value="open"><?php esc_html_e( 'Abierto (Sin matrícula previa)', 'aura-suite' ); ?></option>
-								<option value="paid"><?php esc_html_e( 'De Pago (Orden Offline)', 'aura-suite' ); ?></option>
+								<option value="paid"><?php esc_html_e( 'De Pago (Stripe / Orden)', 'aura-suite' ); ?></option>
 								<option value="approval"><?php esc_html_e( 'Requiere Aprobación', 'aura-suite' ); ?></option>
 							</select>
 						</div>

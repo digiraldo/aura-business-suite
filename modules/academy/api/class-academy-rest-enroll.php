@@ -91,6 +91,31 @@ class Aura_Academy_Rest_Enroll {
 			'permission_callback' => 'is_user_logged_in',
 		) );
 
+		// ── Checkout y Webhooks de Pasarelas Online (Extensible) ──
+		register_rest_route( $ns, '/academy/courses/(?P<course_id>\d+)/checkout', array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => array( __CLASS__, 'start_gateway_checkout' ),
+			'permission_callback' => 'is_user_logged_in',
+		) );
+
+		register_rest_route( $ns, '/academy/courses/(?P<course_id>\d+)/stripe-checkout', array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => array( __CLASS__, 'start_stripe_checkout_alias' ),
+			'permission_callback' => 'is_user_logged_in',
+		) );
+
+		register_rest_route( $ns, '/academy/payments/(?P<gateway>[a-z0-9_-]+)/verify-return', array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => array( __CLASS__, 'verify_gateway_return' ),
+			'permission_callback' => 'is_user_logged_in',
+		) );
+
+		register_rest_route( $ns, '/academy/payments/(?P<gateway>[a-z0-9_-]+)/webhook', array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => array( __CLASS__, 'handle_payment_webhook' ),
+			'permission_callback' => '__return_true',
+		) );
+
 		register_rest_route( $ns, '/academy/coupons/validate', array(
 			'methods'             => WP_REST_Server::CREATABLE,
 			'callback'            => array( __CLASS__, 'validate_coupon' ),
@@ -368,6 +393,261 @@ class Aura_Academy_Rest_Enroll {
 		}
 
 		return new WP_REST_Response( array_merge( array( 'success' => true ), $res ), 200 );
+	}
+
+	/**
+	 * Alias directo `/academy/courses/{course_id}/stripe-checkout` hacia `start_gateway_checkout`.
+	 */
+	public static function start_stripe_checkout_alias( WP_REST_Request $request ): WP_REST_Response {
+		$request->set_param( 'gateway', 'stripe' );
+		return self::start_gateway_checkout( $request );
+	}
+
+	/**
+	 * Inicia una sesión de pago online para cualquier pasarela registrada (Stripe, futuro Mercado Pago/PayPal/Wompi).
+	 */
+	public static function start_gateway_checkout( WP_REST_Request $request ): WP_REST_Response {
+		$course_id   = (int) $request['course_id'];
+		$uid         = get_current_user_id();
+		$params      = $request->get_json_params() ?: $request->get_body_params();
+		$params      = is_array( $params ) ? $params : array();
+		$gateway_id  = sanitize_key( (string) ( $params['gateway'] ?? $request->get_param( 'gateway' ) ?? 'stripe' ) ) ?: 'stripe';
+		$coupon_code = sanitize_text_field( (string) ( $params['coupon_code'] ?? '' ) );
+
+		$gw = class_exists( 'Aura_Academy_Gateways_Manager' ) ? Aura_Academy_Gateways_Manager::get( $gateway_id ) : null;
+		if ( ! $gw || ! $gw->is_ready() ) {
+			return new WP_REST_Response( array(
+				'message' => __( 'La pasarela de pago seleccionada no está activa o configurada.', 'aura-suite' ),
+				'code'    => 'gateway_unavailable',
+			), 400 );
+		}
+
+		$user = get_userdata( $uid );
+		if ( ! $user instanceof WP_User ) {
+			return new WP_REST_Response( array( 'message' => __( 'Debes iniciar sesión para continuar.', 'aura-suite' ) ), 401 );
+		}
+
+		$course = Aura_Academy_Courses::get( $course_id, false );
+		if ( ! $course || 'published' !== $course->status ) {
+			return new WP_REST_Response( array( 'message' => __( 'El curso no está disponible para compra.', 'aura-suite' ) ), 404 );
+		}
+
+		if ( 'paid' !== $course->access_mode ) {
+			return new WP_REST_Response( array( 'message' => __( 'Este curso no requiere pago en línea.', 'aura-suite' ) ), 400 );
+		}
+
+		$existing = Aura_Academy_Enrollments::get_by_course_user( $course_id, $uid );
+		if ( $existing && in_array( $existing->status, array( 'active', 'completed' ), true ) ) {
+			return new WP_REST_Response( array(
+				'success'       => true,
+				'action'        => 'already_enrolled',
+				'enrollment_id' => (int) $existing->id,
+				'classroom_url' => Aura_Academy_Frontend::get_classroom_url( $course->slug ),
+			), 200 );
+		}
+
+		$prereq = Aura_Academy_Courses::check_prerequisites_met( $course_id, $uid );
+		if ( ! $prereq['met'] ) {
+			return new WP_REST_Response( array( 'message' => __( 'Debes completar primero los cursos prerrequisito.', 'aura-suite' ) ), 400 );
+		}
+
+		if ( $course->capacity > 0 ) {
+			global $wpdb;
+			$t_enroll = $wpdb->prefix . Aura_Academy_Enrollments::TABLE;
+			$cnt      = (int) $wpdb->get_var( $wpdb->prepare(
+				"SELECT COUNT(*) FROM `{$t_enroll}` WHERE course_id = %d AND status IN ('active','completed')",
+				$course_id
+			) );
+			if ( $cnt >= $course->capacity ) {
+				return new WP_REST_Response( array( 'message' => __( 'El curso ha alcanzado su cupo máximo.', 'aura-suite' ) ), 400 );
+			}
+		}
+
+		$price        = (float) $course->effective_price;
+		$final_amount = $price;
+		if ( '' !== trim( $coupon_code ) ) {
+			$check = Aura_Academy_Enrollments::validate_coupon( $coupon_code, $course_id, $price );
+			if ( is_wp_error( $check ) ) {
+				return new WP_REST_Response( array( 'message' => $check->get_error_message(), 'code' => $check->get_error_code() ), 400 );
+			}
+			$final_amount = (float) $check['final_amount'];
+		}
+
+		// Si el cupón cubre el 100%, matricular directo sin pasar por pasarela.
+		if ( $final_amount <= 0 ) {
+			$enrollment_id = Aura_Academy_Enrollments::enroll( $course_id, $uid, array(
+				'source' => 'self',
+				'status' => 'active',
+			) );
+			if ( is_wp_error( $enrollment_id ) ) {
+				return new WP_REST_Response( array( 'message' => $enrollment_id->get_error_message() ), 400 );
+			}
+			if ( '' !== trim( $coupon_code ) ) {
+				Aura_Academy_Enrollments::increment_coupon_use( $coupon_code );
+			}
+			return new WP_REST_Response( array(
+				'success'       => true,
+				'action'        => 'enrolled',
+				'enrollment_id' => $enrollment_id,
+				'classroom_url' => Aura_Academy_Frontend::get_classroom_url( $course->slug ),
+			), 200 );
+		}
+
+		// Cancelar sesiones pendientes previas del mismo usuario/curso en la misma pasarela para permitir reintentos limpios.
+		Aura_Academy_Enrollments::cancel_pending_gateway_orders( $course_id, $uid, $gateway_id );
+
+		$order_id = Aura_Academy_Enrollments::create_offline_order( $course_id, $uid, array(
+			'coupon_code'    => $coupon_code,
+			'payment_method' => $gateway_id,
+			'notes'          => sprintf( __( 'Checkout iniciado vía %s', 'aura-suite' ), $gw->get_label() ),
+		) );
+
+		if ( is_wp_error( $order_id ) ) {
+			return new WP_REST_Response( array( 'message' => $order_id->get_error_message() ), 400 );
+		}
+
+		$course_url  = Aura_Academy_Frontend::get_course_url( $course->slug );
+		$success_url = add_query_arg( array(
+			'aura_gateway' => $gateway_id,
+			'order_id'     => (int) $order_id,
+		), $course_url );
+		if ( 'stripe' === $gateway_id ) {
+			$success_url .= ( false === strpos( $success_url, '?' ) ? '?' : '&' ) . 'stripe_session_id={CHECKOUT_SESSION_ID}';
+		}
+
+		$cancel_url = add_query_arg( array(
+			'aura_payment_cancel' => 1,
+			'aura_gateway'        => $gateway_id,
+			'order_id'            => (int) $order_id,
+		), $course_url );
+
+		$checkout = $gw->create_checkout( $course, (int) $order_id, $user, $final_amount, $success_url, $cancel_url );
+		if ( is_wp_error( $checkout ) ) {
+			Aura_Academy_Enrollments::cancel_order( (int) $order_id, $checkout->get_error_message() );
+			return new WP_REST_Response( array(
+				'message' => $checkout->get_error_message(),
+				'code'    => $checkout->get_error_code(),
+			), 400 );
+		}
+
+		if ( ! empty( $checkout['session_id'] ) ) {
+			Aura_Academy_Enrollments::set_order_reference( (int) $order_id, (string) $checkout['session_id'] );
+		}
+
+		Aura_Academy_Audit::log( 'gateway_checkout_created', 'order', (int) $order_id, array(
+			'gateway'    => $gateway_id,
+			'course_id'  => $course_id,
+			'amount'     => $final_amount,
+			'session_id' => $checkout['session_id'] ?? '',
+		) );
+
+		return new WP_REST_Response( array(
+			'success'      => true,
+			'action'       => 'gateway_redirect',
+			'gateway'      => $gateway_id,
+			'order_id'     => (int) $order_id,
+			'session_id'   => (string) ( $checkout['session_id'] ?? '' ),
+			'checkout_url' => (string) $checkout['checkout_url'],
+		), 200 );
+	}
+
+	/**
+	 * Helper reutilizable para confirmar una orden al regresar desde la pasarela (`success_url`).
+	 *
+	 * @return array|WP_Error
+	 */
+	public static function confirm_gateway_return_for_order( string $gateway_id, int $order_id, int $user_id, array $params ) {
+		$gateway_id = sanitize_key( $gateway_id );
+		$gw         = class_exists( 'Aura_Academy_Gateways_Manager' ) ? Aura_Academy_Gateways_Manager::get( $gateway_id ) : null;
+		if ( ! $gw || ! $gw->is_enabled() ) {
+			return new WP_Error( 'gateway_unavailable', __( 'Pasarela de pago no disponible.', 'aura-suite' ) );
+		}
+
+		$order = Aura_Academy_Enrollments::get_order( $order_id );
+		if ( ! $order || (int) $order->user_id !== $user_id ) {
+			return new WP_Error( 'order_forbidden', __( 'Orden no encontrada o sin acceso.', 'aura-suite' ) );
+		}
+
+		if ( 'paid' === $order->status ) {
+			return array(
+				'paid'         => true,
+				'already_paid' => true,
+				'order_id'     => $order_id,
+			);
+		}
+
+		$verify = $gw->verify_return( $params, $order );
+		if ( is_wp_error( $verify ) ) {
+			return $verify;
+		}
+
+		if ( empty( $verify['paid'] ) ) {
+			return array(
+				'paid'     => false,
+				'order_id' => $order_id,
+			);
+		}
+
+		if ( ! empty( $verify['gateway_ref'] ) ) {
+			Aura_Academy_Enrollments::set_order_reference( $order_id, (string) $verify['gateway_ref'] );
+		}
+
+		$paid_res = Aura_Academy_Enrollments::mark_order_paid( $order_id, null );
+		if ( is_wp_error( $paid_res ) ) {
+			return $paid_res;
+		}
+
+		Aura_Academy_Audit::log( 'gateway_return_confirmed', 'order', $order_id, array(
+			'gateway'     => $gateway_id,
+			'gateway_ref' => $verify['gateway_ref'] ?? '',
+		) );
+
+		return array(
+			'paid'         => true,
+			'already_paid' => false,
+			'order_id'     => $order_id,
+			'gateway_ref'  => (string) ( $verify['gateway_ref'] ?? '' ),
+		);
+	}
+
+	public static function verify_gateway_return( WP_REST_Request $request ): WP_REST_Response {
+		$gateway_id = sanitize_key( (string) $request['gateway'] );
+		$params     = $request->get_json_params() ?: $request->get_body_params();
+		$params     = is_array( $params ) ? $params : array();
+		$order_id   = absint( $params['order_id'] ?? 0 );
+		$uid        = get_current_user_id();
+
+		$res = self::confirm_gateway_return_for_order( $gateway_id, $order_id, $uid, $params );
+		if ( is_wp_error( $res ) ) {
+			return new WP_REST_Response( array( 'message' => $res->get_error_message(), 'code' => $res->get_error_code() ), 400 );
+		}
+
+		return new WP_REST_Response( array_merge( array( 'success' => true ), $res ), 200 );
+	}
+
+	/**
+	 * Endpoint público Webhook autenticado criptográficamente por cada pasarela.
+	 */
+	public static function handle_payment_webhook( WP_REST_Request $request ): WP_REST_Response {
+		$gateway_id = sanitize_key( (string) $request['gateway'] );
+		$gw         = class_exists( 'Aura_Academy_Gateways_Manager' ) ? Aura_Academy_Gateways_Manager::get( $gateway_id ) : null;
+		if ( ! $gw || ! $gw->is_enabled() ) {
+			return new WP_REST_Response( array( 'message' => __( 'Pasarela no habilitada.', 'aura-suite' ) ), 404 );
+		}
+
+		$res = $gw->handle_webhook( $request );
+		if ( is_wp_error( $res ) ) {
+			$err_data = $res->get_error_data();
+			$status   = ( is_array( $err_data ) && ! empty( $err_data['status'] ) ) ? (int) $err_data['status'] : 400;
+			return new WP_REST_Response( array(
+				'received' => false,
+				'code'     => $res->get_error_code(),
+				'message'  => $res->get_error_message(),
+			), $status );
+		}
+
+		$code = ! empty( $res['status_code'] ) ? (int) $res['status_code'] : 200;
+		return new WP_REST_Response( array_merge( array( 'received' => true ), $res ), $code );
 	}
 
 	public static function validate_coupon( WP_REST_Request $request ): WP_REST_Response {

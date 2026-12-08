@@ -20,8 +20,19 @@ class Aura_Academy_Enrollments {
 
 	const SOURCES         = array( 'self', 'manual', 'csv', 'order', 'bridge' );
 	const STATUSES        = array( 'pending', 'active', 'completed', 'expired', 'cancelled' );
-	const PAYMENT_METHODS = array( 'free', 'offline', 'transfer', 'cash', 'other' );
+	const PAYMENT_METHODS = array( 'free', 'offline', 'transfer', 'cash', 'stripe', 'other' );
 	const ORDER_STATUSES  = array( 'pending', 'paid', 'cancelled', 'refunded' );
+
+	/**
+	 * Verifica si un identificador de método de pago es válido (offline o pasarela registrada).
+	 */
+	public static function is_valid_payment_method( string $method ): bool {
+		$method = sanitize_key( $method );
+		if ( in_array( $method, self::PAYMENT_METHODS, true ) ) {
+			return true;
+		}
+		return class_exists( 'Aura_Academy_Gateways_Manager' ) && Aura_Academy_Gateways_Manager::is_gateway_method( $method );
+	}
 
 	// ─────────────────────────────────────────────────────────────
 	// MATRÍCULAS
@@ -646,9 +657,8 @@ class Aura_Academy_Enrollments {
 			$coupon_code     = strtoupper( sanitize_text_field( (string) $data['coupon_code'] ) );
 		}
 
-		$method = in_array( $data['payment_method'] ?? 'offline', self::PAYMENT_METHODS, true )
-			? $data['payment_method']
-			: 'offline';
+		$raw_method = sanitize_key( (string) ( $data['payment_method'] ?? 'offline' ) );
+		$method     = self::is_valid_payment_method( $raw_method ) ? $raw_method : 'offline';
 
 		$res = $wpdb->insert(
 			$wpdb->prefix . self::TABLE_ORDERS,
@@ -766,6 +776,56 @@ class Aura_Academy_Enrollments {
 
 		Aura_Academy_Audit::log( 'order_cancelled', 'order', $order_id, array( 'reason' => $reason ) );
 		return true;
+	}
+
+	/**
+	 * Actualiza el campo reference (ID de sesión o transacción) de una orden.
+	 */
+	public static function set_order_reference( int $order_id, string $reference ): bool {
+		global $wpdb;
+		$reference = substr( sanitize_text_field( trim( $reference ) ), 0, 191 );
+		if ( $order_id <= 0 || '' === $reference ) {
+			return false;
+		}
+		$res = $wpdb->update(
+			$wpdb->prefix . self::TABLE_ORDERS,
+			array( 'reference' => $reference ),
+			array( 'id' => $order_id ),
+			array( '%s' ),
+			array( '%d' )
+		);
+		return false !== $res;
+	}
+
+	/**
+	 * Cancela órdenes pendientes previas de pasarelas online de un mismo usuario y curso
+	 * antes de iniciar un nuevo intento de pago para evitar acumulación de órdenes abandonadas.
+	 */
+	public static function cancel_pending_gateway_orders( int $course_id, int $user_id, string $gateway_id = '' ): int {
+		global $wpdb;
+		$table = $wpdb->prefix . self::TABLE_ORDERS;
+		if ( '' !== $gateway_id ) {
+			$rows = $wpdb->get_col( $wpdb->prepare(
+				"SELECT id FROM `{$table}` WHERE course_id = %d AND user_id = %d AND status = 'pending' AND payment_method = %s",
+				$course_id,
+				$user_id,
+				sanitize_key( $gateway_id )
+			) ) ?: array();
+		} else {
+			$rows = $wpdb->get_col( $wpdb->prepare(
+				"SELECT id FROM `{$table}` WHERE course_id = %d AND user_id = %d AND status = 'pending' AND payment_method NOT IN ('free','offline','transfer','cash','other')",
+				$course_id,
+				$user_id
+			) ) ?: array();
+		}
+
+		$cnt = 0;
+		foreach ( $rows as $oid ) {
+			if ( true === self::cancel_order( (int) $oid, __( 'Reemplazada por un nuevo intento de pago online.', 'aura-suite' ) ) ) {
+				$cnt++;
+			}
+		}
+		return $cnt;
 	}
 
 	public static function get_order( int $order_id ) {

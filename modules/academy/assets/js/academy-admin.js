@@ -1867,6 +1867,37 @@
 		loadFinCats( 'income', '#aca_fin_income_cat' );
 		loadFinCats( 'expense', '#aca_fin_expense_cat' );
 
+		$( '#aca_stripe_mode' ).on( 'change', function () {
+			var mode = $( this ).val() === 'live' ? 'live' : 'test';
+			$( '#aca-stripe-box-test' ).toggle( mode === 'test' );
+			$( '#aca-stripe-box-live' ).toggle( mode === 'live' );
+		} );
+
+		$( '#aca_copy_stripe_webhook_btn' ).on( 'click', function () {
+			var input = document.getElementById( 'aca_stripe_webhook_url' );
+			if ( ! input ) { return; }
+			if ( navigator.clipboard && navigator.clipboard.writeText ) {
+				navigator.clipboard.writeText( input.value ).then( function () {
+					toast( 'URL de Webhook copiada al portapapeles.', 'success' );
+				} );
+			} else {
+				input.select();
+				document.execCommand( 'copy' );
+				toast( 'URL de Webhook copiada.', 'success' );
+			}
+		} );
+
+		$( '#aca_stripe_test_btn' ).on( 'click', function () {
+			var $btn = $( this ).prop( 'disabled', true );
+			api( 'settings/gateways/stripe/test', 'POST', {} ).done( function ( res ) {
+				toast( res.message || 'Conexión exitosa con Stripe.', 'success' );
+			} ).fail( function ( jqXHR ) {
+				toast( extractError( jqXHR ), 'error' );
+			} ).always( function () {
+				$btn.prop( 'disabled', false );
+			} );
+		} );
+
 		$( '#aura-aca-settings-form' ).on( 'submit', function ( e ) {
 			e.preventDefault();
 			var payload = {
@@ -1882,6 +1913,15 @@
 				aura_academy_fin_integration_enabled: $( '#aca_fin_enabled' ).is( ':checked' ),
 				aura_academy_fin_income_category_id: parseInt( $( '#aca_fin_income_cat' ).val() || 0, 10 ),
 				aura_academy_fin_expense_category_id: parseInt( $( '#aca_fin_expense_cat' ).val() || 0, 10 ),
+				aura_academy_gateways_allow_offline: $( '#aca_gateways_allow_offline' ).is( ':checked' ),
+				aura_academy_stripe_enabled: $( '#aca_stripe_enabled' ).is( ':checked' ),
+				aura_academy_stripe_mode: $( '#aca_stripe_mode' ).val() || 'test',
+				aura_academy_stripe_test_publishable_key: $( '#aca_stripe_test_pk' ).val(),
+				aura_academy_stripe_test_secret_key: $( '#aca_stripe_test_sk' ).val(),
+				aura_academy_stripe_test_webhook_secret: $( '#aca_stripe_test_wh' ).val(),
+				aura_academy_stripe_live_publishable_key: $( '#aca_stripe_live_pk' ).val(),
+				aura_academy_stripe_live_secret_key: $( '#aca_stripe_live_sk' ).val(),
+				aura_academy_stripe_live_webhook_secret: $( '#aca_stripe_live_wh' ).val(),
 				aura_academy_use_google_drive: $( '#aca_use_gdrive' ).is( ':checked' ),
 				aura_academy_drive_folder_name: $( '#aca_gdrive_folder' ).val(),
 				aura_academy_max_upload_mb: parseInt( $( '#aca_max_upload_mb' ).val() || 10, 10 )
