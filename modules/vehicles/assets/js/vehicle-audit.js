@@ -106,6 +106,15 @@
              + ' ' + pad( d.getHours() ) + ':' + pad( d.getMinutes() ) + ':' + pad( d.getSeconds() );
     }
 
+    function showToast( msg, type ) {
+        type = type || 'success';
+        if ( window.AuraUI && typeof window.AuraUI.showToast === 'function' ) {
+            window.AuraUI.showToast( msg, type );
+            return;
+        }
+        window.alert( msg );
+    }
+
     function setBusy( busy ) {
         $spinner.toggleClass( 'is-active', busy );
         $( '#aura-aud-search-btn' ).prop( 'disabled', busy );
@@ -303,7 +312,7 @@
     function doCleanup() {
         var days = parseInt( $( '#aura-aud-cleanup-days' ).val(), 10 );
         if ( ! days || days < 7 ) {
-            alert( __( 'El valor mínimo es 7 días.', 'aura-suite' ) );
+            showToast( __( 'El valor mínimo es 7 días.', 'aura-suite' ), 'error' );
             return;
         }
 
@@ -319,14 +328,14 @@
                 xhr.setRequestHeader( 'X-WP-Nonce', nonce );
             },
             success: function ( res ) {
-                alert( res.message || __( 'Limpieza completada.', 'aura-suite' ) );
+                showToast( res.message || __( 'Limpieza completada.', 'aura-suite' ), 'success' );
                 loadAudit();
             },
             error: function ( xhr ) {
                 var msg = xhr.responseJSON && xhr.responseJSON.message
                     ? xhr.responseJSON.message
                     : __( 'Error al limpiar los logs.', 'aura-suite' );
-                alert( msg );
+                showToast( msg, 'error' );
             },
             complete: function () {
                 setBusy( false );

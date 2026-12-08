@@ -229,8 +229,8 @@
                       var brand = row.brand || '';
                       var model = row.model || '';
                       return '<div class="aura-trip-veh-cell" style="line-height:1.3;">'
-                           + '<strong style="display:block;font-size:14px;color:#000;">' + $( '<span>' ).text( plate ).html() + '</strong>'
-                           + ( brand ? '<small style="display:block;font-size:11px;color:#666;margin-top:2px;">' + $( '<span>' ).text( brand + ' ' + model ).html() + '</small>' : '' )
+                           + '<strong style="display:block;font-size:14px;color:var(--aura-text, inherit);">' + $( '<span>' ).text( plate ).html() + '</strong>'
+                           + ( brand ? '<small style="display:block;font-size:11px;color:var(--aura-text-muted, #64748b);margin-top:2px;">' + $( '<span>' ).text( brand + ' ' + model ).html() + '</small>' : '' )
                            + '</div>';
                   }
                 },
@@ -279,7 +279,7 @@
                       }
                       html += '<div style="line-height:1.2;"><strong>' + $( '<div>' ).text( name ).html() + '</strong>';
                       if ( row.contact_category ) {
-                          html += '<br><small style="color:#888;font-size:10px;text-transform:capitalize;">' + $( '<div>' ).text( row.contact_category ).html() + '</small>';
+                          html += '<br><small style="color:var(--aura-text-muted, #64748b);font-size:10px;text-transform:capitalize;">' + $( '<div>' ).text( row.contact_category ).html() + '</small>';
                       }
                       html += '</div></div>';
                       return html;
@@ -301,7 +301,7 @@
                       var odometer = row.departure_odometer ? '(' + Number( row.departure_odometer ).toLocaleString() + ' km)' : '';
                       return '<div style="line-height:1.4;">'
                            + '<div>' + dt + '</div>'
-                           + ( odometer ? '<small style="color:#666;font-size:11px;">' + odometer + '</small>' : '' )
+                           + ( odometer ? '<small style="color:var(--aura-text-muted, #64748b);font-size:11px;">' + odometer + '</small>' : '' )
                            + '</div>';
                   }
                 },
@@ -315,7 +315,7 @@
                       var odometer = row.return_odometer ? '(' + Number( row.return_odometer ).toLocaleString() + ' km)' : '';
                       return '<div style="line-height:1.4;">'
                            + '<div>' + dt + '</div>'
-                           + ( odometer ? '<small style="color:#666;font-size:11px;">' + odometer + '</small>' : '' )
+                           + ( odometer ? '<small style="color:var(--aura-text-muted, #64748b);font-size:11px;">' + odometer + '</small>' : '' )
                            + '</div>';
                   }
                 },
@@ -1422,7 +1422,7 @@
             '<input type="text"   class="regular-text exp-desc"   placeholder="' + $( '<span>' ).text( __( 'Descripción', 'aura-suite' ) ).html() + '"    value="' + $( '<span>' ).text( obj.desc  || '' ).html() + '">' +
             '<input type="text"   class="small-text  exp-type"    placeholder="' + $( '<span>' ).text( __( 'Tipo', 'aura-suite' ) ).html() + '"            value="' + $( '<span>' ).text( obj.type  || '' ).html() + '">' +
             '<input type="number" class="small-text  exp-amount"  placeholder="' + $( '<span>' ).text( __( 'Monto', 'aura-suite' ) ).html() + '" min="0" step="0.01" value="' + ( obj.amount || '0' ) + '">' +
-            '<button type="button" class="button button-small aura-rm-expense" data-line="' + i + '">✕</button>' +
+            '<button type="button" class="btn btn-sm btn-rose aura-rm-expense" data-line="' + i + '" aria-label="' + escHtml( __( 'Quitar gasto', 'aura-suite' ) ) + '">✕</button>' +
         '</div>' );
         $( '#checkin-expenses-lines' ).append( $row );
         $row.find( '.exp-amount' ).on( 'input', updateExpensesTotal );

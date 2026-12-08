@@ -70,6 +70,17 @@
         return $.ajax( options );
     }
 
+    function showToast( msg, type ) {
+        type = type || 'error';
+        if ( window.AuraUI && typeof window.AuraUI.showToast === 'function' ) {
+            window.AuraUI.showToast( msg, type );
+            return;
+        }
+        if ( typeof showAdminNotice === 'function' ) {
+            showAdminNotice( msg, type );
+        }
+    }
+
     function showMsg( $el, msg, isError ) {
         $el.html( '<p class="' + ( isError ? 'notice-error' : 'notice-success' ) + '" style="padding:6px 10px;margin:0;">' + escHtml( msg ) + '</p>' ).show();
     }
@@ -132,9 +143,17 @@
         var thumb = row.photo_thumb_url || ( row.photos && row.photos.length ? ( row.photos[0].url || '' ) : '' );
         var full  = row.photo_url      || thumb;
         if ( ! thumb ) { return '<span class="aura-veh-no-thumb" aria-hidden="true"><span class="dashicons dashicons-car"></span></span>'; }
+        var title = $.trim( ( row.plate || '' ) );
+        var sub   = $.trim( ( row.brand || '' ) + ' ' + ( row.model || '' ) );
         return '<div class="aura-img-preview aura-table-thumb-preview">'
-             + '<img src="' + escHtml( thumb ) + '" class="aura-thumb" alt="">'
-             + '<div class="aura-img-tooltip"><img src="' + escHtml( full ) + '" alt=""></div>'
+             + '<img src="' + escHtml( thumb ) + '" class="aura-thumb" alt="' + escHtml( title ) + '">'
+             + '<div class="aura-img-tooltip">'
+             + '<div class="aura-floating-img-card aura-veh-floating-card">'
+             + '<img src="' + escHtml( full ) + '" alt="' + escHtml( title ) + '">'
+             + ( title ? '<span class="aura-floating-img-title">' + escHtml( title ) + '</span>' : '' )
+             + ( sub ? '<span class="aura-floating-img-sub">' + escHtml( sub ) + '</span>' : '' )
+             + '</div>'
+             + '</div>'
              + '</div>';
     }
 
@@ -212,7 +231,7 @@
 
             _table.clear().rows.add( data ).draw();
         } ).fail( function () {
-            alert( TXT.error );
+            showToast( TXT.error, 'error' );
         } );
     }
 
@@ -560,7 +579,7 @@
                     $modal.find( '#aura-veh-photo-remove-btn' ).hide();
                 }
             } ).fail( function () {
-                alert( TXT.error );
+                showToast( TXT.error, 'error' );
                 return;
             } );
         }
@@ -857,7 +876,7 @@
                         api( API + '/' + id + '/restore', 'POST' ).done( function () {
                             showAdminNotice( TXT.restored, 'success' );
                             loadVehicles();
-                        } ).fail( function () { alert( TXT.error ); } );
+                        } ).fail( function () { showToast( TXT.error, 'error' ); } );
                     }
                     break;
                 case 'transfer':
@@ -1067,7 +1086,7 @@
         // ── Foto principal: Seleccionar desde Media Library ───────
         $( document ).on( 'click', '#aura-veh-photo-select-btn', function () {
             if ( typeof wp === 'undefined' || ! wp.media ) {
-                alert( __( 'La librería de medios no está disponible.', 'aura-suite' ) );
+                showToast( __( 'La librería de medios no está disponible.', 'aura-suite' ), 'error' );
                 return;
             }
 

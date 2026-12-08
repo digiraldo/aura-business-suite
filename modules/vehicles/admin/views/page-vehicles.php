@@ -219,7 +219,7 @@ $module_dir     = AURA_PLUGIN_DIR . 'modules/vehicles/';
 wp_enqueue_script(
     'aura-veh-vehicles',
     $module_url . 'assets/js/vehicle-vehicles.js',
-    array( 'jquery', 'datatables-responsive-js', 'cropperjs', 'qrcodejs' ),
+    array( 'jquery', 'aura-ui-core', 'datatables-responsive-js', 'cropperjs', 'qrcodejs' ),
     filemtime( $module_dir . 'assets/js/vehicle-vehicles.js' ),
     true
 );
@@ -486,6 +486,7 @@ $veh_cfg = wp_json_encode( array(
                 <div class="aura-veh-form-section-title">
                     <span class="dashicons dashicons-format-image"></span>
                     <?php esc_html_e( 'Foto principal', 'aura-suite' ); ?>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Imagen principal mostrada en la tabla, el selector visual de salidas y el detalle del vehículo.', 'aura-suite' ); ?>">?</span>
                 </div>
                 <input type="hidden" id="veh-photo" value="">
                 <div id="aura-veh-photo-preview" style="margin-bottom:10px;min-height:80px;border-radius:4px;overflow:hidden;background:#f0f0f0;"></div>
@@ -663,7 +664,10 @@ $veh_cfg = wp_json_encode( array(
 
             <?php if ( $can_edit ) : ?>
             <hr>
-            <p class="description"><?php esc_html_e( 'Añadir fotos (máx 10, 2 MB, JPG/PNG/WebP):', 'aura-suite' ); ?></p>
+            <p class="description aura-veh-label-flex">
+                <span><?php esc_html_e( 'Añadir fotos (máx 10, 2 MB, JPG/PNG/WebP):', 'aura-suite' ); ?></span>
+                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Las fotografías de galería se muestran al abrir el modal de detalle y permiten navegación en Lightbox.', 'aura-suite' ); ?>">?</span>
+            </p>
             <div class="aura-veh-photo-upload-wrap">
                 <label for="aura-veh-photo-file" class="btn btn-secondary btn-sm">
                     <span class="dashicons dashicons-upload"></span>

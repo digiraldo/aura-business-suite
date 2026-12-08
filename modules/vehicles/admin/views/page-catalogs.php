@@ -223,8 +223,11 @@ $cat_colors = array(
 
                 <!-- Descripción -->
                 <div class="aura-veh-form-field">
-                    <label for="aura-cat-description"><?php esc_html_e( 'Descripción', 'aura-suite' ); ?>
-                        <span class="aura-veh-field-hint"><?php esc_html_e( '(opcional)', 'aura-suite' ); ?></span>
+                    <label for="aura-cat-description" class="aura-veh-label-flex">
+                        <span><?php esc_html_e( 'Descripción', 'aura-suite' ); ?>
+                            <span class="aura-veh-field-hint"><?php esc_html_e( '(opcional)', 'aura-suite' ); ?></span>
+                        </span>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Detalle o aclaración interna visible en la tarjeta del catálogo.', 'aura-suite' ); ?>">?</span>
                     </label>
                     <div class="input-group">
                         <span class="input-group-text">📝</span>
@@ -254,12 +257,19 @@ $cat_colors = array(
                                 style="--swatch-color: <?php echo esc_attr( $hex ); ?>;"
                                 aria-label="<?php echo esc_attr( $hex ); ?>"></button>
                         <?php endforeach; ?>
+                        <label class="aura-color-custom-btn" data-tooltip="<?php esc_attr_e( 'Elegir color personalizado', 'aura-suite' ); ?>" title="<?php esc_attr_e( 'Elegir color personalizado', 'aura-suite' ); ?>">
+                            <span class="dashicons dashicons-admin-customizer"></span>
+                            <input type="color" id="aura-cat-color-picker" value="#2271b1" aria-label="<?php esc_attr_e( 'Color personalizado', 'aura-suite' ); ?>">
+                        </label>
                     </div>
                 </div>
 
                 <!-- Ícono -->
                 <div class="aura-veh-form-field">
-                    <label><?php esc_html_e( 'Ícono', 'aura-suite' ); ?></label>
+                    <label class="aura-veh-label-flex">
+                        <span><?php esc_html_e( 'Ícono', 'aura-suite' ); ?></span>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Ícono visual mostrado en la tarjeta de catálogo.', 'aura-suite' ); ?>">?</span>
+                    </label>
                     <input type="hidden" id="aura-cat-icon" name="icon">
                     <div class="aura-cat-icon-grid">
                         <button type="button" class="aura-icon-option aura-icon-none" data-icon="" title="<?php esc_attr_e( 'Sin ícono', 'aura-suite' ); ?>">
@@ -277,7 +287,10 @@ $cat_colors = array(
 
                 <!-- Ámbito (global vs área) -->
                 <div class="aura-veh-form-field">
-                    <label><?php esc_html_e( 'Ámbito', 'aura-suite' ); ?></label>
+                    <label class="aura-veh-label-flex">
+                        <span><?php esc_html_e( 'Ámbito', 'aura-suite' ); ?></span>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Define si la opción aparece en todas las áreas o solo al seleccionar un área específica en Salidas.', 'aura-suite' ); ?>">?</span>
+                    </label>
                     <div class="aura-cat-radio-group">
                         <label class="aura-cat-radio-option">
                             <input type="radio" id="aura-cat-area-type" name="area_type" value="global" checked>

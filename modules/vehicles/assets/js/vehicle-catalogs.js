@@ -95,9 +95,24 @@
             $( '#aura-cat-icon' ).val( $( this ).data( 'icon' ) );
         } );
         $( document ).on( 'click', '.aura-color-swatch', function () {
+            var c = $( this ).data( 'color' );
             $( '.aura-color-swatch' ).removeClass( 'is-selected' );
+            $( '.aura-color-custom-btn' ).removeClass( 'is-selected' ).css( '--swatch-color', '' );
             $( this ).addClass( 'is-selected' );
-            $( '#aura-cat-color' ).val( $( this ).data( 'color' ) );
+            $( '#aura-cat-color' ).val( c );
+            $( '#aura-cat-color-picker' ).val( c );
+        } );
+        $( document ).on( 'input change', '#aura-cat-color-picker', function () {
+            var c = $( this ).val() || DEFAULT_COLOR;
+            $( '.aura-color-swatch' ).removeClass( 'is-selected' );
+            var $match = $( '.aura-color-swatch[data-color="' + c + '"]' );
+            if ( $match.length ) {
+                $( '.aura-color-custom-btn' ).removeClass( 'is-selected' );
+                $match.addClass( 'is-selected' );
+            } else {
+                $( '.aura-color-custom-btn' ).addClass( 'is-selected' ).css( '--swatch-color', c );
+            }
+            $( '#aura-cat-color' ).val( c );
         } );
         $( document ).on( 'change', '[name="area_type"]', function () {
             if ( $( this ).val() === 'area' ) {
@@ -326,7 +341,9 @@
         $( '#aura-cat-icon' ).val( '' );
         $( '.aura-icon-option' ).removeClass( 'is-selected' );
         $( '#aura-cat-color' ).val( DEFAULT_COLOR );
+        $( '#aura-cat-color-picker' ).val( DEFAULT_COLOR );
         $( '.aura-color-swatch' ).removeClass( 'is-selected' );
+        $( '.aura-color-custom-btn' ).removeClass( 'is-selected' ).css( '--swatch-color', '' );
         $( '.aura-color-swatch[data-color="' + DEFAULT_COLOR + '"]' ).addClass( 'is-selected' );
         $( '#aura-cat-area-selector' ).hide();
         $( '[name="area_type"][value="global"]' ).prop( 'checked', true );
@@ -341,8 +358,15 @@
         }
         var color = item.color || DEFAULT_COLOR;
         $( '#aura-cat-color' ).val( color );
+        $( '#aura-cat-color-picker' ).val( color );
         $( '.aura-color-swatch' ).removeClass( 'is-selected' );
-        $( '.aura-color-swatch[data-color="' + color + '"]' ).addClass( 'is-selected' );
+        var $swatch = $( '.aura-color-swatch[data-color="' + color + '"]' );
+        if ( $swatch.length ) {
+            $( '.aura-color-custom-btn' ).removeClass( 'is-selected' ).css( '--swatch-color', '' );
+            $swatch.addClass( 'is-selected' );
+        } else {
+            $( '.aura-color-custom-btn' ).addClass( 'is-selected' ).css( '--swatch-color', color );
+        }
         if ( item.area_id ) {
             $( '[name="area_type"][value="area"]' ).prop( 'checked', true );
             $( '#aura-cat-area-selector' ).show();
