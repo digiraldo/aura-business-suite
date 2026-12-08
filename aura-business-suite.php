@@ -496,10 +496,8 @@ require_once AURA_PLUGIN_DIR . 'modules/common/class-page-manager.php';
         Aura_Notifications::init();
         Aura_Google_Calendar::init();
 
-        // Módulo de Vehículos — Fase 1 + 2 + 3
+        // Módulo de Vehículos (registra setup, admin, alertas, Bridge y todos los endpoints REST)
         Aura_Vehicle_Module::get_instance();
-        Aura_Vehicle_Rest_Vehicles::init();
-        Aura_Vehicle_Rest_Trips::init();
 
         // Inicializar sistema de aprobación de transacciones
         Aura_Financial_Approval::init();
@@ -954,11 +952,11 @@ require_once AURA_PLUGIN_DIR . 'modules/common/class-page-manager.php';
 
         // Vehículos
         if (Aura_Roles_Manager::user_can_view_module('vehicles')) {
-            $today_start = date('Y-m-d 00:00:00');
-            $today_end = date('Y-m-d 23:59:59');
+            $today_start = current_time('Y-m-d') . ' 00:00:00';
+            $today_end   = current_time('Y-m-d') . ' 23:59:59';
             $today = (int) $wpdb->get_var($wpdb->prepare(
-                "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'aura_vehicle_exit'
-                 AND post_status = 'publish' AND post_date BETWEEN %s AND %s",
+                "SELECT COUNT(*) FROM {$wpdb->prefix}aura_vehicle_trips
+                 WHERE deleted = 0 AND departure_datetime BETWEEN %s AND %s",
                 $today_start,
                 $today_end
             ));

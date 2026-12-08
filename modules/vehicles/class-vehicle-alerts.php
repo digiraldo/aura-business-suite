@@ -59,9 +59,11 @@ class Aura_Vehicle_Alerts {
 
     /**
      * Recorre todos los vehículos activos y envía alertas cuando corresponde.
-     * Ejecutado una vez al día por WP-Cron.
+     * Ejecutado una vez al día por WP-Cron o manualmente desde Ajustes.
+     *
+     * @return int Cantidad de vehículos con alerta enviada.
      */
-    public static function check_maintenance_due() {
+    public static function check_maintenance_due(): int {
         global $wpdb;
 
         $interval = (int) get_option( self::OPT_KM_INTERVAL, self::DEFAULT_KM_INTERVAL );
@@ -69,11 +71,11 @@ class Aura_Vehicle_Alerts {
         $vehicles = $wpdb->get_results(
             "SELECT id, plate, brand, model, mileage, next_maintenance_km
                FROM {$wpdb->prefix}" . self::TABLE_VEHICLES . "
-              WHERE active = 1 AND deleted = 0 AND mileage > 0"
+              WHERE active = 1 AND mileage > 0"
         );
 
         if ( empty( $vehicles ) ) {
-            return;
+            return 0;
         }
 
         $to_alert = array();
@@ -87,6 +89,8 @@ class Aura_Vehicle_Alerts {
         if ( ! empty( $to_alert ) ) {
             self::send_alerts( $to_alert );
         }
+
+        return count( $to_alert );
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -107,7 +111,7 @@ class Aura_Vehicle_Alerts {
         $vehicle = $wpdb->get_row( $wpdb->prepare(
             "SELECT id, plate, brand, model, mileage, next_maintenance_km
                FROM {$wpdb->prefix}" . self::TABLE_VEHICLES . "
-              WHERE id = %d AND active = 1 AND deleted = 0",
+              WHERE id = %d AND active = 1",
             $vehicle_id
         ) );
 
@@ -143,7 +147,7 @@ class Aura_Vehicle_Alerts {
 
                 $vehicle = $wpdb->get_row( $wpdb->prepare(
                         "SELECT mileage, next_maintenance_km FROM {$wpdb->prefix}" . self::TABLE_VEHICLES . "
-              WHERE id = %d AND active = 1 AND deleted = 0",
+              WHERE id = %d AND active = 1",
             $vehicle_id
         ) );
 
@@ -172,9 +176,9 @@ class Aura_Vehicle_Alerts {
         $interval = (int) get_option( self::OPT_KM_INTERVAL, self::DEFAULT_KM_INTERVAL );
 
         $vehicles = $wpdb->get_results(
-            "SELECT id, plate, brand, model, mileage
+            "SELECT id, plate, brand, model, mileage, next_maintenance_km
                FROM {$wpdb->prefix}" . self::TABLE_VEHICLES . "
-              WHERE active = 1 AND deleted = 0 AND mileage > 0"
+              WHERE active = 1 AND mileage > 0"
         );
 
         $attention = array();

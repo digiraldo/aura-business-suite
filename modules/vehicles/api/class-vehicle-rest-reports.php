@@ -222,8 +222,12 @@ class Aura_Vehicle_Rest_Reports {
         // Construir subtítulo con filtros aplicados
         $parts = array();
         if ( $request->get_param( 'area_id' ) ) {
-            $area = get_term( (int) $request->get_param( 'area_id' ) );
-            $parts[] = __( 'Área:', 'aura-suite' ) . ' ' . ( is_object( $area ) ? $area->name : '—' );
+            global $wpdb;
+            $area_name = $wpdb->get_var( $wpdb->prepare(
+                "SELECT name FROM {$wpdb->prefix}aura_areas WHERE id = %d LIMIT 1",
+                (int) $request->get_param( 'area_id' )
+            ) );
+            $parts[] = __( 'Área:', 'aura-suite' ) . ' ' . ( $area_name ?: '—' );
         }
         $period = $request->get_param( 'period' );
         if ( 'custom' === $period ) {

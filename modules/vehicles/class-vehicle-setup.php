@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Aura_Vehicle_Setup {
 
-    const DB_VERSION        = '1.3.0';
+    const DB_VERSION        = '1.3.1';
     const DB_VERSION_OPTION = 'aura_vehicles_db_version';
 
     // ─────────────────────────────────────────────────────────────
@@ -84,7 +84,7 @@ class Aura_Vehicle_Setup {
             notes               TEXT         DEFAULT NULL,
             photo               BIGINT(20) UNSIGNED DEFAULT NULL,
             photos              LONGTEXT     DEFAULT NULL,
-            qr_token            VARCHAR(16)  DEFAULT NULL,
+            qr_token            VARCHAR(64)  DEFAULT NULL,
             qr_generated_at     DATETIME     DEFAULT NULL,
             next_maintenance_km INT UNSIGNED DEFAULT NULL,
             maintenance_alert_sent TINYINT(1) NOT NULL DEFAULT 0,
@@ -95,6 +95,7 @@ class Aura_Vehicle_Setup {
             updated_at          DATETIME     DEFAULT NULL,
             PRIMARY KEY  (id),
             UNIQUE KEY uq_plate  (plate),
+            UNIQUE KEY uq_qr_token (qr_token),
             KEY idx_status       (status),
             KEY idx_active       (active)
         ) {$charset_collate};";
@@ -199,6 +200,10 @@ class Aura_Vehicle_Setup {
             KEY idx_user        (user_id),
             KEY idx_created     (created_at)
         ) {$charset_collate};";
+
+        // Normalizar tokens vacíos a NULL antes de aplicar índice único
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $wpdb->query( "UPDATE {$t_vehicles} SET qr_token = NULL WHERE qr_token = ''" );
 
         dbDelta( $sql_vehicles );
         dbDelta( $sql_area );

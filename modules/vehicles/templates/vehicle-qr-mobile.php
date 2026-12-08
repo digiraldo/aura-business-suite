@@ -912,7 +912,7 @@ body {
                     <?php endif; ?>
                 </div>
 
-                <?php if ( $vehicle['status'] === 'maintenance' || $vehicle['status'] === 'unavailable' ) : ?>
+                <?php if ( ! $has_active_trip && ( $vehicle['status'] === 'maintenance' || $vehicle['status'] === 'unavailable' ) ) : ?>
                     <div class="alert alert-error show">
                         ⚠️ <?php esc_html_e( 'Este vehículo no está disponible para uso en este momento.', 'aura-suite' ); ?>
                     </div>
@@ -1298,15 +1298,20 @@ body {
         setLoading($btn, true);
         clearMsgs();
 
+        var reqHeaders = { 'Content-Type': 'application/json' };
+        if ( IS_WP_USER && REST_NONCE ) {
+            reqHeaders['X-WP-Nonce'] = REST_NONCE;
+        }
+
         fetch(API_BASE + 'vehicles/qr/' + QR_TOKEN + '/trip', {
-            method : 'POST',
-            headers: {
-                'Content-Type' : 'application/json',
-                'X-WP-Nonce'   : REST_NONCE,
-            },
-            body: JSON.stringify(payload),
+            method     : 'POST',
+            credentials: 'same-origin',
+            headers    : reqHeaders,
+            body       : JSON.stringify(payload),
         })
-        .then(function (r) { return r.json().then(function(d){ return {ok:r.ok, data:d}; }); })
+        .then(function (r) {
+            return r.json().then(function(d){ return {ok:r.ok, status:r.status, data:d}; });
+        })
         .then(function (r) {
             if (r.ok) {
                 // Guardar nombre en localStorage para futuras visitas (solo visitantes)
@@ -1314,6 +1319,9 @@ body {
                     localStorage.setItem('aura-qr-driver', driverName);
                 }
                 showSuccessOverlay(action, r.data);
+            } else if (r.status === 403 && r.data && r.data.code === 'rest_cookie_invalid_nonce') {
+                showMsg('error', <?php echo wp_json_encode( __( 'Tu sesión expiró por inactividad. Recargando la página para continuar…', 'aura-suite' ) ); ?>);
+                setTimeout(function () { window.location.reload(); }, 1200);
             } else {
                 var msg = (r.data && r.data.message) ? r.data.message : <?php echo wp_json_encode( __( 'Error al registrar.', 'aura-suite' ) ); ?>;
                 showMsg('error', msg);

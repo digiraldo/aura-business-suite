@@ -27,10 +27,18 @@ class Aura_Vehicle_Trip_Manager {
     const TYPE_MAINTENANCE = 'maintenance';
     const TYPE_OTHER       = 'other';
 
+    /** Cache de verificación de columna contact_id para no consultar INFORMATION_SCHEMA en cada alta */
+    private static bool $contact_col_checked = false;
+
     /**
      * Asegurar que la columna contact_id exista en la tabla de salidas.
      */
     public static function maybe_add_contact_id_column(): void {
+        if ( self::$contact_col_checked || get_option( 'aura_vehicles_contact_col_migrated', false ) ) {
+            self::$contact_col_checked = true;
+            return;
+        }
+
         global $wpdb;
         $table = $wpdb->prefix . self::TABLE;
         $column = $wpdb->get_results( $wpdb->prepare(
@@ -41,6 +49,9 @@ class Aura_Vehicle_Trip_Manager {
         if ( empty( $column ) ) {
             $wpdb->query( "ALTER TABLE `{$table}` ADD COLUMN `contact_id` BIGINT(20) UNSIGNED DEFAULT NULL AFTER `area_id`, ADD INDEX `idx_contact` (`contact_id`)" );
         }
+
+        self::$contact_col_checked = true;
+        update_option( 'aura_vehicles_contact_col_migrated', 1, true );
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -193,8 +204,20 @@ class Aura_Vehicle_Trip_Manager {
         }
         $return_data['return_datetime'] = $return_datetime;
 
-        $return_odometer = absint( $return_data['return_odometer'] ?? 0 );
+        $return_odometer    = absint( $return_data['return_odometer'] ?? 0 );
         $departure_odometer = (int) $trip->departure_odometer;
+
+        if ( $return_odometer > 0 && $return_odometer < $departure_odometer ) {
+            return new WP_Error(
+                'invalid_odometer',
+                sprintf(
+                    __( 'El odómetro de retorno (%s km) no puede ser menor al odómetro de salida (%s km).', 'aura-suite' ),
+                    number_format( $return_odometer ),
+                    number_format( $departure_odometer )
+                )
+            );
+        }
+
         $km_traveled = max( 0, $return_odometer - $departure_odometer );
 
         // Calcular total_amount (solo para rental)
@@ -247,8 +270,14 @@ class Aura_Vehicle_Trip_Manager {
 
         // Actualizar kilometraje del vehículo y próximo mantenimiento si corresponde
         if ( $return_odometer > 0 ) {
+            $current_vehicle_km = (int) $wpdb->get_var( $wpdb->prepare(
+                "SELECT mileage FROM {$wpdb->prefix}" . self::TABLE_VEHICLE . " WHERE id = %d",
+                $trip->vehicle_id
+            ) );
+            $effective_km = max( $current_vehicle_km, $return_odometer );
+
             $vehicle_update = array(
-                'mileage'     => $return_odometer,
+                'mileage'     => $effective_km,
                 'updated_at'  => current_time( 'mysql' ),
             );
             $vehicle_format = array( '%d', '%s' );
@@ -259,7 +288,7 @@ class Aura_Vehicle_Trip_Manager {
                     : 0;
 
                 if ( $next_service_interval_km > 0 ) {
-                    $vehicle_update['next_maintenance_km']   = $return_odometer + $next_service_interval_km;
+                    $vehicle_update['next_maintenance_km']   = $effective_km + $next_service_interval_km;
                     $vehicle_update['maintenance_alert_sent'] = 0;
                     $vehicle_format[] = '%d';
                     $vehicle_format[] = '%d';

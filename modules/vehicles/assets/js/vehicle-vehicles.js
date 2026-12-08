@@ -274,11 +274,9 @@
 
         api( API + '/' + vehicleId, 'GET' ).done( function ( v ) {
             var vehicleName = ( ( v.brand || '' ) + ' ' + ( v.model || '' ) ).trim();
-            var heroPhoto   = v.photo_url || '';
-            var firstGallery = ( v.photo_urls && v.photo_urls.length ) ? ( v.photo_urls[0] || '' ) : '';
-            if ( ! heroPhoto ) {
-                heroPhoto = firstGallery;
-            }
+            var rawFirstPhoto = ( v.photo_urls && v.photo_urls.length ) ? v.photo_urls[0] : '';
+            var firstGallery  = ( rawFirstPhoto && typeof rawFirstPhoto === 'object' ) ? ( rawFirstPhoto.url || '' ) : ( rawFirstPhoto || '' );
+            var heroPhoto     = v.photo_url || firstGallery;
 
             // Construir galería única para navegación en lightbox
             var gallery = [];
@@ -286,7 +284,8 @@
                 gallery.push( v.photo_url );
             }
             if ( $.isArray( v.photo_urls ) && v.photo_urls.length ) {
-                $.each( v.photo_urls, function ( i, imgUrl ) {
+                $.each( v.photo_urls, function ( i, item ) {
+                    var imgUrl = ( item && typeof item === 'object' ) ? ( item.url || '' ) : ( item || '' );
                     if ( imgUrl ) {
                         gallery.push( imgUrl );
                     }
@@ -354,12 +353,12 @@
             $body.html( html );
 
             // Cargar historial de salidas
-            api( CFG.apiBase + 'vehicles/trips?vehicle_id=' + vehicleId + '&per_page=5&sort_by=checkout_date&sort_dir=DESC', 'GET' ).done( function ( tripsData ) {
+            api( CFG.apiBase + 'vehicles/trips?vehicle_id=' + vehicleId + '&per_page=5&sort_by=departure_datetime&sort_dir=DESC', 'GET' ).done( function ( tripsData ) {
                 var $tripsLoading = $( '#aura-veh-trips-loading' );
                 var $tripsList = $( '#aura-veh-trips-list' );
                 $tripsLoading.hide();
 
-                var trips = tripsData.data || [];
+                var trips = tripsData.items || tripsData.data || [];
                 if ( ! trips || trips.length === 0 ) {
                     $tripsList.html( '<p style="color:#6b7280;text-align:center;padding:12px;">' + escHtml( __( 'Sin salidas registradas', 'aura-suite' ) ) + '</p>' );
                     return;
@@ -398,8 +397,9 @@
 
                 $.each( trips, function ( idx, trip ) {
                     var tripType = trip.trip_type || 'other';
-                    var tripStatus = trip.trip_status || 'active';
-                    var checkoutDate = trip.checkout_date ? new Date( trip.checkout_date ).toLocaleDateString() : 'N/D';
+                    var tripStatus = trip.status || trip.trip_status || 'active';
+                    var rawDate = trip.departure_datetime || trip.checkout_date;
+                    var checkoutDate = rawDate ? new Date( rawDate.replace( ' ', 'T' ) ).toLocaleDateString() : 'N/D';
                     var responsableName = '';
 
                     // Determinar responsable según tipo
@@ -414,9 +414,9 @@
                     }
 
                     var destination = trip.destination || '—';
-                    var km = Number( trip.kilometers || 0 ).toLocaleString();
+                    var km = Number( trip.km_traveled !== undefined ? trip.km_traveled : ( trip.kilometers || 0 ) ).toLocaleString();
                     var tripTypeLabel = tripTypeLabels[ tripType ] || tripType;
-                    var tripSubtype = trip.subtype;
+                    var tripSubtype = trip.maint_subtype || trip.subtype;
                     var tripStatusLabel = tripStatusLabels[ tripStatus ] || tripStatus;
 
                     // Crear badges

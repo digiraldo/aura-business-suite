@@ -71,6 +71,7 @@ class Aura_Vehicle_Financial_Bridge {
         $trip_date    = substr( $update['return_datetime'] ?? $trip->departure_datetime ?? current_time( 'mysql' ), 0, 10 );
         $trip_id      = (int) $trip->id;
         $vehicle_id   = (int) $trip->vehicle_id;
+        $area_id      = isset( $trip->area_id ) ? (int) $trip->area_id : 0;
 
         // 1. Rental con importe positivo → ingreso
         if ( 'rental' === $trip_type && $total_amount > 0 ) {
@@ -89,7 +90,8 @@ class Aura_Vehicle_Financial_Bridge {
                     ),
                     'vehicles',
                     $trip_id,
-                    'rental_closed'
+                    'rental_closed',
+                    $area_id
                 );
             }
         }
@@ -111,7 +113,8 @@ class Aura_Vehicle_Financial_Bridge {
                     ),
                     'vehicles',
                     $trip_id,
-                    'maintenance_closed'
+                    'maintenance_closed',
+                    $area_id
                 );
             }
         }
@@ -153,7 +156,8 @@ class Aura_Vehicle_Financial_Bridge {
                         ),
                         'vehicles',
                         $trip_id,
-                        'trip_expense'
+                        'trip_expense',
+                        $area_id
                     );
                 }
             }
@@ -189,7 +193,8 @@ class Aura_Vehicle_Financial_Bridge {
         string $description,
         string $related_module  = 'vehicles',
         int    $related_item_id = 0,
-        string $related_action  = ''
+        string $related_action  = '',
+        int    $area_id         = 0
     ): void {
         global $wpdb;
 
@@ -205,11 +210,15 @@ class Aura_Vehicle_Financial_Bridge {
             // Categoría inválida: registrar en auditoría y salir silenciosamente
             if ( class_exists( 'Aura_Vehicle_Audit_Manager' ) ) {
                 Aura_Vehicle_Audit_Manager::log(
-                    0,
                     'financial_sync_error',
-                    sprintf(
-                        __( 'Integración financiera: categoría ID=%d no encontrada o inactiva. No se creó la transacción.', 'aura-suite' ),
-                        $category_id
+                    'trip',
+                    $related_item_id,
+                    array(
+                        'category_id' => $category_id,
+                        'message'     => sprintf(
+                            __( 'Integración financiera: categoría ID=%d no encontrada o inactiva. No se creó la transacción.', 'aura-suite' ),
+                            $category_id
+                        ),
                     )
                 );
             }
@@ -234,21 +243,25 @@ class Aura_Vehicle_Financial_Bridge {
 
         $formats = array(
             '%s', '%d', '%d', '%f', '%s', '%s', '%s',
-            '%s', '%d', '%s', '%d', '%s',
+            '%s', '%d', '%s', '%d', '%s', '%s',
         );
+
+        if ( $area_id > 0 ) {
+            $data['area_id'] = $area_id;
+            $formats[]       = '%d';
+        }
 
         $inserted = $wpdb->insert( $table, $data, $formats );
 
         if ( $inserted && class_exists( 'Aura_Vehicle_Audit_Manager' ) ) {
             Aura_Vehicle_Audit_Manager::log(
-                0,
                 'financial_sync',
-                sprintf(
-                    /* translators: %1$s: tipo, %2$.2f: monto, %3$d: trip ID */
-                    __( 'Integración financiera: transacción de %1$s por %.2f creada (trip #%3$d).', 'aura-suite' ),
-                    $type,
-                    $amount,
-                    $related_item_id
+                'trip',
+                $related_item_id,
+                array(
+                    'type'    => $type,
+                    'amount'  => $amount,
+                    'area_id' => $area_id > 0 ? $area_id : null,
                 )
             );
         }

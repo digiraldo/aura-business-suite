@@ -21,7 +21,7 @@ $can_view_all = current_user_can( 'aura_vehicles_view_all' ) || current_user_can
 $areas = array();
 if ( $can_view_all ) {
     $areas = $wpdb->get_results(
-        "SELECT id, name FROM {$wpdb->prefix}aura_areas WHERE active = 1 ORDER BY name ASC"
+        "SELECT id, name FROM {$wpdb->prefix}aura_areas WHERE status = 'active' ORDER BY name ASC"
     );
 }
 ?>

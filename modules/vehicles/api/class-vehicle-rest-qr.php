@@ -36,11 +36,27 @@ class Aura_Vehicle_Rest_Qr {
         return $vars;
     }
 
-    /** Si la URL contiene ?vqr=, renderiza el template móvil y termina */
+    /** Si la URL contiene ?vqr=, renderiza el template móvil sin caché y termina */
     public static function maybe_render_mobile_page(): void {
         $token = get_query_var( 'vqr', '' );
         if ( empty( $token ) ) {
             return;
+        }
+
+        // Evitar que LiteSpeed Cache / caches HTTP sirvan estado antiguo o nonces caducados
+        if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+            define( 'DONOTCACHEPAGE', true );
+        }
+        if ( ! defined( 'DONOTCACHEOBJECT' ) ) {
+            define( 'DONOTCACHEOBJECT', true );
+        }
+        if ( ! defined( 'DONOTCACHEDB' ) ) {
+            define( 'DONOTCACHEDB', true );
+        }
+        nocache_headers();
+        if ( ! headers_sent() ) {
+            header( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0' );
+            header( 'Pragma: no-cache' );
         }
 
         $template = plugin_dir_path( __FILE__ ) . '../templates/vehicle-qr-mobile.php';
@@ -79,8 +95,8 @@ class Aura_Vehicle_Rest_Qr {
             ),
         ) );
 
-        // GET /vehicles/qr/{token}  — PÚBLICO, sin auth
-        register_rest_route( self::NAMESPACE, '/vehicles/qr/(?P<token>[a-f0-9]{8,16})', array(
+        // GET /vehicles/qr/{token}  — PÚBLICO, sin auth (acepta tokens legacy 8 chars y nuevos 32+ chars)
+        register_rest_route( self::NAMESPACE, '/vehicles/qr/(?P<token>[a-fA-F0-9]{8,64})', array(
             'methods'             => WP_REST_Server::READABLE,
             'callback'            => array( __CLASS__, 'validate_token' ),
             'permission_callback' => '__return_true',
@@ -90,7 +106,7 @@ class Aura_Vehicle_Rest_Qr {
         ) );
 
         // POST /vehicles/qr/{token}/trip  — registrar salida / retorno (PÚBLICO)
-        register_rest_route( self::NAMESPACE, '/vehicles/qr/(?P<token>[a-f0-9]{8,16})/trip', array(
+        register_rest_route( self::NAMESPACE, '/vehicles/qr/(?P<token>[a-fA-F0-9]{8,64})/trip', array(
             'methods'             => WP_REST_Server::CREATABLE,
             'callback'            => array( __CLASS__, 'register_trip_via_qr' ),
             'permission_callback' => '__return_true',
@@ -155,8 +171,8 @@ class Aura_Vehicle_Rest_Qr {
             ), 200 );
         }
 
-        // Generar token seguro de 8 chars hex
-        $token = bin2hex( random_bytes( 4 ) );
+        // Generar token único seguro de 32 chars hex (128 bits)
+        $token = self::generate_unique_token();
         $now   = current_time( 'mysql' );
 
         $updated = $wpdb->update(
@@ -192,16 +208,20 @@ class Aura_Vehicle_Rest_Qr {
             return rest_ensure_response( $vehicle );
         }
 
-        $token = bin2hex( random_bytes( 4 ) );
+        $token = self::generate_unique_token();
         $now   = current_time( 'mysql' );
 
-        $wpdb->update(
+        $updated = $wpdb->update(
             $wpdb->prefix . 'aura_vehicles',
             array( 'qr_token' => $token, 'qr_generated_at' => $now ),
             array( 'id' => $req['id'] ),
             array( '%s', '%s' ),
             array( '%d' )
         );
+
+        if ( false === $updated ) {
+            return new WP_REST_Response( array( 'error' => __( 'Error al regenerar el QR.', 'aura-suite' ) ), 500 );
+        }
 
         Aura_Vehicle_Audit_Manager::log( 'qr_invalidated', 'vehicle', $req['id'], array(
             'plate' => $vehicle->plate,
@@ -222,7 +242,7 @@ class Aura_Vehicle_Rest_Qr {
     public static function validate_token( WP_REST_Request $req ): WP_REST_Response {
         global $wpdb;
 
-        $token   = sanitize_text_field( $req['token'] );
+        $token   = strtolower( sanitize_text_field( $req['token'] ) );
         $vehicle = $wpdb->get_row( $wpdb->prepare(
             "SELECT id, plate, brand, model, year, color, type, status, mileage, photo
                FROM {$wpdb->prefix}aura_vehicles
@@ -302,16 +322,25 @@ class Aura_Vehicle_Rest_Qr {
     public static function register_trip_via_qr( WP_REST_Request $req ): WP_REST_Response {
         global $wpdb;
 
-        $token  = sanitize_text_field( $req['token'] );
+        $token  = strtolower( sanitize_text_field( $req['token'] ) );
         $action = sanitize_text_field( $req->get_param( 'action' ) );
 
         if ( ! in_array( $action, array( 'checkout', 'return' ), true ) ) {
             return new WP_REST_Response( array( 'message' => __( 'Acción no válida.', 'aura-suite' ) ), 400 );
         }
 
+        // Rate limiting básico por IP + token (máx. 20 peticiones/min)
+        $ip     = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
+        $rl_key = 'aura_vqr_rl_' . md5( $ip . '|' . $token );
+        $hits   = (int) get_transient( $rl_key );
+        if ( $hits >= 20 ) {
+            return new WP_REST_Response( array( 'message' => __( 'Demasiadas solicitudes. Espera un momento e intenta de nuevo.', 'aura-suite' ) ), 429 );
+        }
+        set_transient( $rl_key, $hits + 1, MINUTE_IN_SECONDS );
+
         // Obtener vehículo por token
         $vehicle = $wpdb->get_row( $wpdb->prepare(
-            "SELECT id, plate, brand, model, mileage, status
+            "SELECT id, plate, brand, model, mileage, rate_per_km, status
                FROM {$wpdb->prefix}aura_vehicles
               WHERE qr_token = %s AND active = 1",
             $token
@@ -330,7 +359,7 @@ class Aura_Vehicle_Rest_Qr {
 
         if ( 'checkout' === $action ) {
             // Verificar que el vehículo esté disponible
-            if ( ! in_array( $vehicle->status, array( 'available' ), true ) ) {
+            if ( 'available' !== $vehicle->status ) {
                 return new WP_REST_Response( array( 'message' => __( 'El vehículo no está disponible para salida.', 'aura-suite' ) ), 409 );
             }
 
@@ -344,8 +373,23 @@ class Aura_Vehicle_Rest_Qr {
                 return new WP_REST_Response( array( 'message' => __( 'Este vehículo ya tiene una salida activa.', 'aura-suite' ) ), 409 );
             }
 
-            $purpose = sanitize_text_field( $req->get_param( 'purpose' ) ?? '' );
-            $mileage = absint( $req->get_param( 'mileage' ) ?? $vehicle->mileage );
+            $purpose     = sanitize_text_field( $req->get_param( 'purpose' ) ?? '' );
+            $raw_mileage = $req->get_param( 'mileage' );
+            $req_mileage = ( null !== $raw_mileage && '' !== $raw_mileage ) ? absint( $raw_mileage ) : (int) $vehicle->mileage;
+
+            if ( $req_mileage > 0 && $req_mileage < (int) $vehicle->mileage ) {
+                return new WP_REST_Response(
+                    array(
+                        'message' => sprintf(
+                            __( 'El kilometraje inicial (%s km) no puede ser menor al odómetro actual (%s km).', 'aura-suite' ),
+                            number_format( $req_mileage ),
+                            number_format( (int) $vehicle->mileage )
+                        ),
+                    ),
+                    400
+                );
+            }
+            $mileage = $req_mileage > 0 ? $req_mileage : (int) $vehicle->mileage;
 
             $allowed_types = array( 'rental', 'errand', 'maintenance', 'other' );
             $trip_type     = sanitize_text_field( $req->get_param( 'trip_type' ) ?? '' );
@@ -353,95 +397,201 @@ class Aura_Vehicle_Rest_Qr {
                 $trip_type = 'errand';
             }
 
-            // Si es mantenimiento, el estado del vehículo será 'maintenance'
+            // Respetar bloqueo por mantenimiento vencido en salidas rental
+            if ( 'rental' === $trip_type && class_exists( 'Aura_Vehicle_Alerts' ) && Aura_Vehicle_Alerts::is_blocked_for_rental( (int) $vehicle->id ) ) {
+                return new WP_REST_Response(
+                    array( 'message' => __( 'El vehículo tiene mantenimiento vencido y no puede salir como renta.', 'aura-suite' ) ),
+                    409
+                );
+            }
+
+            // Resolver área principal del vehículo (para trazabilidad y Puente Financiero)
+            $primary_area_id = (int) $wpdb->get_var( $wpdb->prepare(
+                "SELECT area_id FROM {$wpdb->prefix}aura_vehicle_area
+                  WHERE vehicle_id = %d
+                  ORDER BY assigned_at ASC
+                  LIMIT 1",
+                $vehicle->id
+            ) );
+
+            $rate_per_km = null;
+            if ( 'rental' === $trip_type ) {
+                $rate_per_km = (float) $vehicle->rate_per_km > 0
+                    ? (float) $vehicle->rate_per_km
+                    : (float) get_option( 'aura_vehicles_rate_per_km', 0 );
+            }
+
             $new_vehicle_status = ( 'maintenance' === $trip_type ) ? 'maintenance' : 'rented';
+
+            $insert_data = array(
+                'vehicle_id'         => (int) $vehicle->id,
+                'trip_type'          => $trip_type,
+                'status'             => 'active',
+                'responsible_name'   => $driver_name,
+                'destination'        => $purpose,
+                'purpose'            => $purpose,
+                'departure_datetime' => $now,
+                'departure_odometer' => $mileage,
+                'created_by'         => get_current_user_id(),
+                'created_at'         => $now,
+                'updated_at'         => $now,
+                'deleted'            => 0,
+            );
+            $insert_formats = array( '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%s', '%s', '%d' );
+
+            if ( $primary_area_id > 0 ) {
+                $insert_data['area_id'] = $primary_area_id;
+                $insert_formats[]       = '%d';
+            }
+            if ( 'rental' === $trip_type ) {
+                $insert_data['client_name'] = $driver_name;
+                $insert_formats[]           = '%s';
+                if ( null !== $rate_per_km ) {
+                    $insert_data['rate_per_km'] = $rate_per_km;
+                    $insert_formats[]           = '%f';
+                }
+            }
 
             $inserted = $wpdb->insert(
                 $wpdb->prefix . 'aura_vehicle_trips',
-                array(
-                    'vehicle_id'          => $vehicle->id,
-                    'trip_type'           => $trip_type,
-                    'responsible_name'    => $driver_name,
-                    'destination'         => $purpose,
-                    'purpose'             => $purpose,
-                    'departure_datetime'  => $now,
-                    'departure_odometer'  => $mileage,
-                    'status'              => 'active',
-                    'deleted'             => 0,
-                ),
-                array( '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%d' )
+                $insert_data,
+                $insert_formats
             );
 
             if ( ! $inserted ) {
                 return new WP_REST_Response( array( 'message' => __( 'Error al registrar la salida.', 'aura-suite' ) ), 500 );
             }
 
-            $trip_id = $wpdb->insert_id;
+            $trip_id = (int) $wpdb->insert_id;
 
-            // Actualizar estado del vehículo
+            // Actualizar estado y kilometraje del vehículo
             $wpdb->update(
                 $wpdb->prefix . 'aura_vehicles',
-                array( 'status' => $new_vehicle_status, 'mileage' => $mileage ),
-                array( 'id'     => $vehicle->id ),
-                array( '%s', '%d' ),
+                array( 'status' => $new_vehicle_status, 'mileage' => $mileage, 'updated_at' => $now ),
+                array( 'id' => $vehicle->id ),
+                array( '%s', '%d', '%s' ),
                 array( '%d' )
             );
 
+            if ( class_exists( 'Aura_Vehicle_Audit_Manager' ) ) {
+                Aura_Vehicle_Audit_Manager::log( 'qr_checkout', 'trip', $trip_id, array(
+                    'vehicle_id' => (int) $vehicle->id,
+                    'trip_type'  => $trip_type,
+                    'driver'     => $driver_name,
+                    'mileage'    => $mileage,
+                ) );
+            }
+
             return new WP_REST_Response( array(
-                'success'  => true,
-                'action'   => 'checkout',
-                'trip_id'  => $trip_id,
-                'message'  => __( 'Salida registrada correctamente.', 'aura-suite' ),
+                'success' => true,
+                'action'  => 'checkout',
+                'trip_id' => $trip_id,
+                'message' => __( 'Salida registrada correctamente.', 'aura-suite' ),
             ), 201 );
 
         } else {
-            // RETURN — registrar retorno
+            // RETURN — registrar retorno usando Aura_Vehicle_Trip_Manager::check_in()
             $trip_id = absint( $req->get_param( 'trip_id' ) ?? 0 );
-            $mileage = absint( $req->get_param( 'mileage' ) ?? $vehicle->mileage );
             $notes   = sanitize_textarea_field( $req->get_param( 'notes' ) ?? '' );
 
-            // Buscar salida activa si no se proveyó ID
-            if ( ! $trip_id ) {
-                $trip_id = (int) $wpdb->get_var( $wpdb->prepare(
-                    "SELECT id FROM {$wpdb->prefix}aura_vehicle_trips
-                      WHERE vehicle_id = %d AND status = 'active' AND deleted = 0 LIMIT 1",
+            if ( $trip_id > 0 ) {
+                $active_trip = $wpdb->get_row( $wpdb->prepare(
+                    "SELECT * FROM {$wpdb->prefix}aura_vehicle_trips
+                      WHERE id = %d AND vehicle_id = %d AND status = 'active' AND deleted = 0
+                      LIMIT 1",
+                    $trip_id,
+                    $vehicle->id
+                ) );
+            } else {
+                $active_trip = null;
+            }
+
+            if ( ! $active_trip ) {
+                $active_trip = $wpdb->get_row( $wpdb->prepare(
+                    "SELECT * FROM {$wpdb->prefix}aura_vehicle_trips
+                      WHERE vehicle_id = %d AND status = 'active' AND deleted = 0
+                      ORDER BY departure_datetime DESC
+                      LIMIT 1",
                     $vehicle->id
                 ) );
             }
 
-            if ( ! $trip_id ) {
+            if ( ! $active_trip ) {
                 return new WP_REST_Response( array( 'message' => __( 'No se encontró salida activa para este vehículo.', 'aura-suite' ) ), 404 );
             }
 
-            $wpdb->update(
-                $wpdb->prefix . 'aura_vehicle_trips',
-                array(
-                    'status'               => 'completed',
-                    'return_datetime'      => $now,
-                    'return_odometer'      => $mileage,
-                    'notes'                => $notes,
-                ),
-                array( 'id' => $trip_id ),
-                array( '%s', '%s', '%d', '%s' ),
-                array( '%d' )
+            $raw_mileage = $req->get_param( 'mileage' );
+            $req_mileage = ( null !== $raw_mileage && '' !== $raw_mileage ) ? absint( $raw_mileage ) : 0;
+            $min_odo     = max( (int) $vehicle->mileage, (int) $active_trip->departure_odometer );
+
+            if ( $req_mileage > 0 && $req_mileage < $min_odo ) {
+                return new WP_REST_Response(
+                    array(
+                        'message' => sprintf(
+                            __( 'El kilometraje de retorno (%s km) no puede ser menor a %s km.', 'aura-suite' ),
+                            number_format( $req_mileage ),
+                            number_format( $min_odo )
+                        ),
+                    ),
+                    400
+                );
+            }
+
+            $return_odometer = $req_mileage > 0 ? $req_mileage : $min_odo;
+
+            $checkin_data = array(
+                'return_datetime' => $now,
+                'return_odometer' => $return_odometer,
             );
 
-            // Actualizar estado del vehículo
-            $wpdb->update(
-                $wpdb->prefix . 'aura_vehicles',
-                array( 'status' => 'available', 'mileage' => $mileage ),
-                array( 'id'     => $vehicle->id ),
-                array( '%s', '%d' ),
-                array( '%d' )
-            );
+            if ( '' !== $notes ) {
+                if ( 'maintenance' === $active_trip->trip_type ) {
+                    $checkin_data['maint_completion_notes'] = $notes;
+                } else {
+                    $existing_desc = trim( (string) ( $active_trip->trip_description ?? '' ) );
+                    $qr_note       = '[Retorno QR - ' . $driver_name . ']: ' . $notes;
+                    $new_desc      = $existing_desc ? ( $existing_desc . "\n" . $qr_note ) : $qr_note;
+                    $wpdb->update(
+                        $wpdb->prefix . 'aura_vehicle_trips',
+                        array( 'trip_description' => $new_desc ),
+                        array( 'id' => $active_trip->id ),
+                        array( '%s' ),
+                        array( '%d' )
+                    );
+                }
+            }
+
+            $result = Aura_Vehicle_Trip_Manager::check_in( (int) $active_trip->id, $checkin_data );
+            if ( is_wp_error( $result ) ) {
+                return new WP_REST_Response( array( 'message' => $result->get_error_message() ), 400 );
+            }
 
             return new WP_REST_Response( array(
-                'success'  => true,
-                'action'   => 'return',
-                'trip_id'  => $trip_id,
-                'message'  => __( 'Retorno registrado correctamente.', 'aura-suite' ),
+                'success' => true,
+                'action'  => 'return',
+                'trip_id' => (int) $active_trip->id,
+                'message' => __( 'Retorno registrado correctamente.', 'aura-suite' ),
             ), 200 );
         }
+    }
+
+    /** Genera un token hex de 32 chars verificando que no exista en wp_aura_vehicles */
+    private static function generate_unique_token(): string {
+        global $wpdb;
+        $table = $wpdb->prefix . 'aura_vehicles';
+
+        for ( $i = 0; $i < 5; $i++ ) {
+            $candidate = bin2hex( random_bytes( 16 ) );
+            $exists    = $wpdb->get_var( $wpdb->prepare(
+                "SELECT id FROM {$table} WHERE qr_token = %s LIMIT 1",
+                $candidate
+            ) );
+            if ( ! $exists ) {
+                return $candidate;
+            }
+        }
+
+        return bin2hex( random_bytes( 16 ) );
     }
 
     private static function get_vehicle( int $id ) {
@@ -461,7 +611,7 @@ class Aura_Vehicle_Rest_Qr {
 
     /** Construye la URL pública que se codifica en el QR */
     public static function build_url( string $token ): string {
-        return add_query_arg( 'vqr', $token, get_site_url() );
+        return add_query_arg( 'vqr', $token, home_url( '/' ) );
     }
 
     /**
