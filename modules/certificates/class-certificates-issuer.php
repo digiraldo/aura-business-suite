@@ -112,7 +112,7 @@ class Aura_Certificates_Issuer {
 
         // Verificar paz y salvo si está configurado
         if ( Aura_Certificates_Settings::get( 'require_paz_salvo', false ) ) {
-            $has_paz_salvo = apply_filters( 'aura_student_has_paz_salvo', false, $student_id );
+            $has_paz_salvo = self::check_student_paz_salvo( $student_id, $enrollment_id );
             if ( ! $has_paz_salvo ) {
                 wp_send_json_error( [
                     'message' => __( 'El estudiante no cuenta con paz y salvo financiero.', 'aura-suite' ),
@@ -976,14 +976,79 @@ class Aura_Certificates_Issuer {
     // ─────────────────────────────────────────────────────────────
 
     /**
-     * Genera la imagen QR para la URL de verificación.
+     * Evalúa si el estudiante cuenta con paz y salvo financiero.
+     *
+     * Evita bloquear emisiones cuando `require_paz_salvo` está activo sin un
+     * callback enganchado al filtro `aura_student_has_paz_salvo`, consultando
+     * directamente saldos pendientes o cuotas vencidas si existen las tablas.
+     *
+     * @param int $student_id
+     * @param int $enrollment_id
+     * @return bool
+     */
+    private static function check_student_paz_salvo( int $student_id, int $enrollment_id = 0 ): bool {
+        global $wpdb;
+
+        $default_paz_salvo = true;
+        $enroll_table      = $wpdb->prefix . 'aura_student_enrollments';
+        $inst_table        = $wpdb->prefix . 'aura_student_installment_schedule';
+
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        if ( $student_id > 0 && $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $enroll_table ) ) === $enroll_table ) {
+            if ( $enrollment_id > 0 ) {
+                // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                $debt_count = (int) $wpdb->get_var( $wpdb->prepare(
+                    "SELECT COUNT(*) FROM {$enroll_table}
+                     WHERE id = %d AND student_id = %d AND status IN ('active','pending','completed')
+                       AND (balance_due > 0 OR payment_status = 'overdue')",
+                    $enrollment_id,
+                    $student_id
+                ) );
+            } else {
+                // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                $debt_count = (int) $wpdb->get_var( $wpdb->prepare(
+                    "SELECT COUNT(*) FROM {$enroll_table}
+                     WHERE student_id = %d AND status IN ('active','pending','completed')
+                       AND (balance_due > 0 OR payment_status = 'overdue')",
+                    $student_id
+                ) );
+            }
+
+            if ( $debt_count > 0 ) {
+                $default_paz_salvo = false;
+            } elseif ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $inst_table ) ) === $inst_table ) {
+                // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                $overdue_count = (int) $wpdb->get_var( $wpdb->prepare(
+                    "SELECT COUNT(*) FROM {$inst_table} i
+                     INNER JOIN {$enroll_table} e ON e.id = i.enrollment_id
+                     WHERE e.student_id = %d AND i.status != 'paid' AND i.due_date < CURDATE()",
+                    $student_id
+                ) );
+                if ( $overdue_count > 0 ) {
+                    $default_paz_salvo = false;
+                }
+            }
+        }
+
+        return (bool) apply_filters( 'aura_student_has_paz_salvo', $default_paz_salvo, $student_id );
+    }
+
+    /**
+     * Genera la imagen QR para la URL de verificación usando Aura_DocVerify_QRCode (PHP puro + GD).
      *
      * @param string $folio
      * @param string $url URL completa de verificación.
      * @return string|null Ruta absoluta al PNG del QR, o null si no se pudo generar.
      */
     private static function generate_qr( string $folio, string $url ): ?string {
-        if ( ! class_exists( '\chillerlan\QRCode\QRCode' ) ) {
+        if ( ! class_exists( 'Aura_DocVerify_QRCode' ) ) {
+            $qr_file = dirname( __DIR__ ) . '/docverify/class-docverify-qrcode.php';
+            if ( file_exists( $qr_file ) ) {
+                require_once $qr_file;
+            }
+        }
+
+        if ( ! class_exists( 'Aura_DocVerify_QRCode' ) ) {
             return null;
         }
 
@@ -1001,15 +1066,18 @@ class Aura_Certificates_Issuer {
         $filepath = $dir . '/' . $filename;
 
         try {
-            $options                = new \chillerlan\QRCode\QROptions();
-            $options->outputType    = \chillerlan\QRCode\Output\QROutputInterface::GDIMAGE_PNG;
-            $options->eccLevel      = \chillerlan\QRCode\QRCode::ECC_H;
-            $options->imageBase64   = false;
-            $options->scale         = 6;
-
-            $qr = new \chillerlan\QRCode\QRCode( $options );
-            $qr->render( $url, $filepath );
-        } catch ( \Exception $e ) {
+            $ok = Aura_DocVerify_QRCode::to_png_file(
+                $url,
+                $filepath,
+                Aura_DocVerify_QRCode::ECC_H,
+                6,
+                2
+            );
+            if ( ! $ok || ! file_exists( $filepath ) ) {
+                return null;
+            }
+        } catch ( \Throwable $e ) {
+            error_log( 'Aura Certificates QR PNG error: ' . $e->getMessage() );
             return null;
         }
 

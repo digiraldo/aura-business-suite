@@ -416,6 +416,17 @@ class Aura_Roles_Manager {
                 'aura_contacts_view_financial' => __('Ver historial financiero vinculado del contacto', 'aura-suite'),
                 'aura_contacts_merge'          => __('Fusionar contactos duplicados', 'aura-suite'),
             ),
+            // Módulo de Academia LMS (E-Learning)
+            'academy' => array(
+                'aura_academy_view'               => __('Ver cursos y catálogo de Academia LMS', 'aura-suite'),
+                'aura_academy_manage_courses'     => __('Crear y gestionar cursos, secciones, lecciones y contenido LMS', 'aura-suite'),
+                'aura_academy_manage_students'    => __('Gestionar matrículas, progreso y aprobaciones de alumnos en Academia LMS', 'aura-suite'),
+                'aura_academy_manage_instructors' => __('Gestionar instructores, aprobaciones y comisiones en Academia LMS', 'aura-suite'),
+                'aura_academy_grade'              => __('Calificar tareas, quizzes y evaluaciones en Academia LMS', 'aura-suite'),
+                'aura_academy_reports'            => __('Ver y exportar reportes analíticos de Academia LMS', 'aura-suite'),
+                'aura_academy_settings'           => __('Configurar el módulo Academia LMS', 'aura-suite'),
+                'aura_academy_learn'              => __('Acceder al Aula Virtual y cursar lecciones como estudiante', 'aura-suite'),
+            ),
         );
     }
     
@@ -607,6 +618,22 @@ class Aura_Roles_Manager {
                     'aura_forms_enrollment_review'  => array('label' => __('Revisar postulantes de admisión', 'aura-suite'), 'code' => 'enrollment_review', 'star' => true),
                     'aura_forms_settings'           => array('label' => __('Configuración general del módulo', 'aura-suite'), 'code' => 'settings', 'star' => true),
                     'aura_forms_delete'             => array('label' => __('Eliminar formularios', 'aura-suite'), 'code' => 'delete', 'star' => true),
+                ),
+            ),
+            array(
+                'group'        => 'academic',
+                'module'       => 'academy',
+                'icon'         => '🏫',
+                'title'        => __('MÓDULO: ACADEMIA LMS (E-LEARNING)', 'aura-suite'),
+                'capabilities' => array(
+                    'aura_academy_view'               => array('label' => __('Ver cursos y catálogo de Academia LMS', 'aura-suite'), 'code' => 'view'),
+                    'aura_academy_learn'              => array('label' => __('Acceder al Aula Virtual y cursar lecciones', 'aura-suite'), 'code' => 'learn'),
+                    'aura_academy_manage_courses'     => array('label' => __('Crear y gestionar cursos, currículum y lecciones', 'aura-suite'), 'code' => 'manage_courses', 'star' => true),
+                    'aura_academy_manage_students'    => array('label' => __('Gestionar matrículas, progreso y aprobaciones', 'aura-suite'), 'code' => 'manage_students', 'star' => true),
+                    'aura_academy_manage_instructors' => array('label' => __('Gestionar instructores y comisiones docentes', 'aura-suite'), 'code' => 'manage_instructors', 'star' => true),
+                    'aura_academy_grade'              => array('label' => __('Calificar tareas, quizzes y evaluaciones', 'aura-suite'), 'code' => 'grade'),
+                    'aura_academy_reports'            => array('label' => __('Ver y exportar reportes de Academia LMS', 'aura-suite'), 'code' => 'reports'),
+                    'aura_academy_settings'           => array('label' => __('Configurar módulo Academia LMS', 'aura-suite'), 'code' => 'settings', 'star' => true),
                 ),
             ),
 
@@ -1112,6 +1139,12 @@ class Aura_Roles_Manager {
                     'aura_forms_enrollment_review',
                     'aura_forms_view_responses_all',
                     'aura_forms_analytics',
+                    'aura_academy_view',
+                    'aura_academy_manage_courses',
+                    'aura_academy_manage_students',
+                    'aura_academy_manage_instructors',
+                    'aura_academy_grade',
+                    'aura_academy_reports',
                 ),
             ),
             'academic_teacher' => array(
@@ -1144,6 +1177,9 @@ class Aura_Roles_Manager {
                     'aura_cert_view_all',
                     'aura_library_view_catalog',
                     'aura_forms_submit',
+                    'aura_academy_view',
+                    'aura_academy_manage_courses',
+                    'aura_academy_grade',
                 ),
             ),
             'academic_schedule_coordinator' => array(
@@ -1221,6 +1257,13 @@ class Aura_Roles_Manager {
                     'aura_forms_view_responses_all',
                     'aura_forms_analytics',
                     'aura_areas_view_all',
+                    'aura_academy_view',
+                    'aura_academy_manage_courses',
+                    'aura_academy_manage_students',
+                    'aura_academy_manage_instructors',
+                    'aura_academy_grade',
+                    'aura_academy_reports',
+                    'aura_academy_settings',
                 ),
             ),
             'academic_student' => array(
@@ -1249,6 +1292,8 @@ class Aura_Roles_Manager {
                     'aura_library_view_catalog',
                     'aura_library_view_loans_own',
                     'aura_forms_submit',
+                    'aura_academy_view',
+                    'aura_academy_learn',
                 ),
             ),
             'librarian' => array(
@@ -1965,6 +2010,8 @@ class Aura_Roles_Manager {
             'aura_library_create',
             'aura_library_edit',
             'aura_docverify_settings',
+            'aura_academy_manage_courses',
+            'aura_academy_manage_instructors',
         ];
 
         foreach ( $media_required_caps as $cap ) {
@@ -2004,6 +2051,8 @@ class Aura_Roles_Manager {
             'aura_library_create',
             'aura_library_edit',
             'aura_docverify_settings',
+            'aura_academy_manage_courses',
+            'aura_academy_manage_instructors',
         ];
 
         foreach ( $media_required_caps as $cap ) {
@@ -2218,6 +2267,8 @@ class Aura_Roles_Manager {
             'aura_forms_create', 'aura_forms_edit', 'aura_forms_delete',
             'aura_forms_view_responses_all', 'aura_forms_export', 'aura_forms_analytics',
             'aura_forms_assign', 'aura_forms_enrollment_review', 'aura_forms_settings', 'aura_forms_reports',
+            'aura_academy_manage_courses', 'aura_academy_manage_students', 'aura_academy_manage_instructors',
+            'aura_academy_grade', 'aura_academy_reports', 'aura_academy_settings',
         ];
 
         $has_staff_cap = false;
@@ -2237,6 +2288,7 @@ class Aura_Roles_Manager {
             user_can( $user_id, 'aura_cal_manage_grades' ) ||
             user_can( $user_id, 'aura_cal_grade_tasks' ) ||
             user_can( $user_id, 'aura_cal_manage_tasks' ) ||
+            user_can( $user_id, 'aura_academy_grade' ) ||
             in_array( 'academic_teacher', (array) $user->roles, true ) ||
             get_user_meta( $user_id, 'aura_cbac_profile_template', true ) === 'academic_teacher' ||
             ( ! empty( $student_record ) && ( $student_record->profile_type ?? '' ) === 'teacher' ) ||
@@ -2248,6 +2300,7 @@ class Aura_Roles_Manager {
             user_can( $user_id, 'aura_students_view_own' ) ||
             user_can( $user_id, 'aura_students_payments_view_own' ) ||
             user_can( $user_id, 'aura_cal_submit_tasks' ) ||
+            user_can( $user_id, 'aura_academy_learn' ) ||
             in_array( 'academic_student', (array) $user->roles, true ) ||
             get_user_meta( $user_id, 'aura_cbac_profile_template', true ) === 'academic_student' ||
             ( ! empty( $student_record ) && ( $student_record->profile_type ?? '' ) !== 'teacher' )

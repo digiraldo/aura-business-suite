@@ -1,0 +1,182 @@
+<?php
+/**
+ * REST API — Configuración del Módulo Academia LMS
+ *
+ * Endpoints bajo `/aura/v1/academy/`:
+ *  - GET  /academy/settings
+ *  - POST /academy/settings
+ *  - GET  /academy/settings/financial-categories
+ *
+ * @package    Aura_Business_Suite
+ * @subpackage Academy\API
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Aura_Academy_Rest_Settings {
+
+	const NS = 'aura/v1';
+
+	/**
+	 * Mapa de opciones `aura_academy_*` con tipo, default y rango permitido.
+	 */
+	private static $options_map = array(
+		'aura_academy_module_name'                     => array( 'type' => 'string', 'default' => 'Academia LMS' ),
+		'aura_academy_default_currency'                => array( 'type' => 'string', 'default' => 'USD' ),
+		'aura_academy_instructor_commission_pct'       => array( 'type' => 'float',  'default' => 70.0, 'min' => 0.0, 'max' => 100.0 ),
+		'aura_academy_default_commission_pct'          => array( 'type' => 'float',  'default' => 70.0, 'min' => 0.0, 'max' => 100.0 ),
+		'aura_academy_enable_reviews'                  => array( 'type' => 'bool',   'default' => true ),
+		'aura_academy_auto_approve_reviews'            => array( 'type' => 'bool',   'default' => true ),
+		'aura_academy_enable_qna'                      => array( 'type' => 'bool',   'default' => true ),
+		'aura_academy_audit_retention_days'            => array( 'type' => 'int',    'default' => 365, 'min' => 30, 'max' => 3650 ),
+		'aura_academy_default_certificate_template_id' => array( 'type' => 'int',    'default' => 0, 'min' => 0 ),
+		'aura_academy_auto_issue_certificate'          => array( 'type' => 'bool',   'default' => true ),
+		'aura_academy_fin_integration_enabled'         => array( 'type' => 'bool',   'default' => false ),
+		'aura_academy_fin_income_category_id'          => array( 'type' => 'int',    'default' => 0, 'min' => 0 ),
+		'aura_academy_fin_expense_category_id'         => array( 'type' => 'int',    'default' => 0, 'min' => 0 ),
+		'aura_academy_use_google_drive'                => array( 'type' => 'bool',   'default' => true ),
+		'aura_academy_drive_folder_name'               => array( 'type' => 'string', 'default' => 'Academia_LMS' ),
+		'aura_academy_max_upload_mb'                   => array( 'type' => 'int',    'default' => 10, 'min' => 1, 'max' => 100 ),
+		'aura_academy_video_complete_pct'              => array( 'type' => 'int',    'default' => 90, 'min' => 10, 'max' => 100 ),
+	);
+
+	/**
+	 * Registra el hook de REST API.
+	 */
+	public static function init(): void {
+		add_action( 'rest_api_init', array( __CLASS__, 'register_routes' ) );
+	}
+
+	/**
+	 * Registra rutas de configuración.
+	 */
+	public static function register_routes(): void {
+		$ns = self::NS;
+
+		register_rest_route( $ns, '/academy/settings', array(
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( __CLASS__, 'get_settings' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+			),
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'save_settings' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+			),
+		) );
+
+		register_rest_route( $ns, '/academy/settings/financial-categories', array(
+			'methods'             => WP_REST_Server::READABLE,
+			'callback'            => array( __CLASS__, 'get_financial_categories' ),
+			'permission_callback' => array( __CLASS__, 'can_manage' ),
+		) );
+	}
+
+	public static function can_manage(): bool {
+		return Aura_Academy_Roles::can_settings();
+	}
+
+	public static function get_settings(): WP_REST_Response {
+		$data = array();
+		foreach ( self::$options_map as $key => $meta ) {
+			$raw          = get_option( $key, $meta['default'] );
+			$data[ $key ] = self::cast( $raw, $meta['type'], $meta['default'] );
+		}
+		if ( false === get_option( 'aura_academy_instructor_commission_pct', false ) ) {
+			$data['aura_academy_instructor_commission_pct'] = $data['aura_academy_default_commission_pct'];
+		}
+		return new WP_REST_Response( $data, 200 );
+	}
+
+	public static function save_settings( WP_REST_Request $request ): WP_REST_Response {
+		$params = $request->get_json_params();
+		if ( empty( $params ) ) {
+			$params = $request->get_body_params();
+		}
+		$params = is_array( $params ) ? $params : array();
+
+		$changes = array();
+
+		foreach ( self::$options_map as $key => $meta ) {
+			if ( ! array_key_exists( $key, $params ) ) {
+				continue;
+			}
+
+			$value = self::cast( $params[ $key ], $meta['type'], $meta['default'] );
+
+			if ( 'int' === $meta['type'] || 'float' === $meta['type'] ) {
+				if ( isset( $meta['min'] ) && $value < $meta['min'] ) {
+					$value = $meta['min'];
+				}
+				if ( isset( $meta['max'] ) && $value > $meta['max'] ) {
+					$value = $meta['max'];
+				}
+			}
+
+			if ( 'aura_academy_default_currency' === $key ) {
+				$value = strtoupper( trim( (string) $value ) ) ?: 'USD';
+			}
+
+			$old = get_option( $key, $meta['default'] );
+			update_option( $key, $value );
+
+			if ( (string) $old !== (string) $value ) {
+				$changes[ $key ] = array( 'from' => $old, 'to' => $value );
+			}
+		}
+
+		// Mantener sincronizada la comisión global de instructores.
+		if ( array_key_exists( 'aura_academy_instructor_commission_pct', $params ) && ! array_key_exists( 'aura_academy_default_commission_pct', $params ) ) {
+			$pct = self::cast( $params['aura_academy_instructor_commission_pct'], 'float', 70.0 );
+			update_option( 'aura_academy_default_commission_pct', max( 0.0, min( 100.0, $pct ) ) );
+		}
+
+		if ( ! empty( $changes ) && class_exists( 'Aura_Academy_Audit' ) ) {
+			Aura_Academy_Audit::log( 'settings_updated', 'module', 0, array(
+				'fields' => array_keys( $changes ),
+			) );
+		}
+
+		return new WP_REST_Response( array(
+			'success' => true,
+			'changes' => count( $changes ),
+			'message' => __( 'Configuración de Academia LMS guardada correctamente.', 'aura-suite' ),
+		), 200 );
+	}
+
+	public static function get_financial_categories( WP_REST_Request $request ): WP_REST_Response {
+		if ( ! class_exists( 'Aura_Academy_Financial_Bridge' ) ) {
+			return new WP_REST_Response( array(), 200 );
+		}
+
+		$type = sanitize_key( (string) $request->get_param( 'type' ) );
+		$cats = Aura_Academy_Financial_Bridge::get_categories( $type );
+
+		$result = array();
+		foreach ( $cats as $id => $name ) {
+			$result[] = array( 'id' => $id, 'name' => $name );
+		}
+
+		return new WP_REST_Response( $result, 200 );
+	}
+
+	private static function cast( $value, string $type, $default ) {
+		switch ( $type ) {
+			case 'int':
+				return is_numeric( $value ) ? (int) $value : (int) $default;
+			case 'float':
+				return is_numeric( $value ) ? (float) $value : (float) $default;
+			case 'bool':
+				if ( is_bool( $value ) ) {
+					return $value;
+				}
+				return in_array( $value, array( '1', 'true', 1, true, 'on', 'yes' ), true );
+			case 'string':
+			default:
+				return is_string( $value ) ? sanitize_text_field( $value ) : (string) $default;
+		}
+	}
+}

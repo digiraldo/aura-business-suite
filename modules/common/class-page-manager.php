@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Aura_Page_Manager {
 
-    const VERSION        = '1.0.0';
+    const VERSION        = '1.1.0';
     const OPTION_VERSION = 'aura_pages_provisioned';
     const OPTION_EXTRA   = 'aura_system_pages';
     const NONCE_ACTION   = 'aura_pages_nonce';
@@ -139,6 +139,33 @@ class Aura_Page_Manager {
                 'tag'    => 'aura_form_portal',
                 'class'  => 'Aura_Forms_Settings',
                 'desc'   => __( 'Encuestas y formularios asignados al estudiante.', 'aura-suite' ),
+            ],
+            'academy_catalog' => [
+                'module' => __( 'Academia LMS', 'aura-suite' ),
+                'title'  => __( 'Academia', 'aura-suite' ),
+                'label'  => __( 'Catálogo de Cursos (Academia LMS)', 'aura-suite' ),
+                'slug'   => 'academia',
+                'tag'    => 'aura_academy_catalog',
+                'class'  => 'Aura_Academy_Module',
+                'desc'   => __( 'Catálogo público de cursos virtuales con filtros por categoría, área, nivel y acceso.', 'aura-suite' ),
+            ],
+            'academy_course' => [
+                'module' => __( 'Academia LMS', 'aura-suite' ),
+                'title'  => __( 'Detalle de Curso', 'aura-suite' ),
+                'label'  => __( 'Ficha de Curso (Academia LMS)', 'aura-suite' ),
+                'slug'   => 'academia-curso',
+                'tag'    => 'aura_academy_course',
+                'class'  => 'Aura_Academy_Module',
+                'desc'   => __( 'Ficha pública del curso con temario, requisitos, instructores e inscripción.', 'aura-suite' ),
+            ],
+            'academy_classroom' => [
+                'module' => __( 'Academia LMS', 'aura-suite' ),
+                'title'  => __( 'Aula Virtual', 'aura-suite' ),
+                'label'  => __( 'Aula Virtual (Reproductor LMS)', 'aura-suite' ),
+                'slug'   => 'aula-virtual',
+                'tag'    => 'aura_academy_classroom',
+                'class'  => 'Aura_Academy_Module',
+                'desc'   => __( 'Entorno de aprendizaje libre de distracciones con lecciones, quizzes, tareas y progreso.', 'aura-suite' ),
             ],
         ];
     }
@@ -268,7 +295,12 @@ class Aura_Page_Manager {
      * o a una vista/shortcode público del plugin.
      */
     public static function is_current_system_page(): bool {
-        if ( function_exists( 'get_query_var' ) && ( ! empty( get_query_var( 'aura_cert_verify' ) ) || ! empty( get_query_var( 'aura_doc_verify' ) ) ) ) {
+        if ( function_exists( 'get_query_var' ) && (
+            ! empty( get_query_var( 'aura_cert_verify' ) ) ||
+            ! empty( get_query_var( 'aura_doc_verify' ) ) ||
+            ! empty( get_query_var( 'aura_academy_course_slug' ) ) ||
+            ! empty( get_query_var( 'aura_academy_classroom_slug' ) )
+        ) ) {
             return true;
         }
         if ( class_exists( 'Aura_DocVerify_Verify' ) && Aura_DocVerify_Verify::resolve_route_folio() !== '' ) {
@@ -299,6 +331,7 @@ class Aura_Page_Manager {
             'aura_student_portal',
             'aura_portal_estudiante',
             'aura_form',
+            'aura_academy_portal',
         ] ) );
         foreach ( $tags as $tag ) {
             if ( has_shortcode( $post->post_content, $tag ) ) {
@@ -521,7 +554,7 @@ class Aura_Page_Manager {
 
     public static function module_notice(): void {
         $page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
-        $targets = [ 'aura-students-settings', 'aura-certificates-settings', 'aura-forms-settings', 'aura-calendar-settings' ];
+        $targets = [ 'aura-students-settings', 'aura-certificates-settings', 'aura-forms-settings', 'aura-calendar-settings', 'aura-academy-settings' ];
         if ( ! in_array( $page, $targets, true ) ) {
             return;
         }

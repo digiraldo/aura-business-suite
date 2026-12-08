@@ -1,0 +1,1229 @@
+/**
+ * Aura Academy LMS — Admin Styles (Dual-Theme)
+ * Tokenizado sobre var(--aura-*) de assets/css/aura-design-system.css.
+ * Sin position: absolute en tooltips (gestionados globalmente por #aura-global-tooltip).
+ *
+ * @package Aura_Business_Suite\Academy
+ */
+
+/* ── Contenedor principal ─────────────────────────────────────────────────── */
+.wrap[class*="aura-academy"] .notice.inline {
+	margin-top: 16px;
+}
+
+.aura-aca-th-flex {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	flex-wrap: nowrap;
+	white-space: nowrap;
+}
+
+.aura-aca-label-flex {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.aura-aca-field-hint {
+	font-weight: 400;
+	font-size: 12px;
+	color: var(--aura-text-muted, var(--aura-slate));
+}
+
+.aura-aca-required {
+	color: var(--aura-red, #ef4444);
+}
+
+/* ── Barra de controles (Dashboard y listados) ────────────────────────────── */
+.aura-aca-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px;
+	padding: 16px 20px;
+	margin-bottom: 20px;
+}
+
+.aura-aca-period-group {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.aura-aca-controls-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 600;
+	font-size: 13px;
+	color: var(--aura-text, #0f172a);
+}
+
+.aura-aca-area-group {
+	min-width: 220px;
+}
+
+.aura-aca-refresh-wrap {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-left: auto;
+}
+
+.aura-aca-loader {
+	margin-bottom: 16px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.aura-aca-loader-text {
+	font-size: 12.5px;
+	color: var(--aura-text-muted, var(--aura-slate));
+}
+
+.aura-aca-section-title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 22px 0 12px;
+	font-size: 15px;
+	font-weight: 700;
+	color: var(--aura-text, #0f172a);
+}
+
+.aura-aca-section-title .dashicons {
+	color: var(--aura-indigo, #4f46e5);
+}
+
+/* ── Grid de gráficas Chart.js ────────────────────────────────────────────── */
+.aura-aca-charts-row {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 18px;
+	margin-bottom: 20px;
+}
+
+.aura-aca-charts-row--asymmetric {
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+}
+
+.aura-aca-chart-box {
+	padding: 18px 20px;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.aura-aca-chart-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.aura-aca-chart-header .dashicons {
+	color: var(--aura-indigo, #4f46e5);
+}
+
+.aura-aca-chart-header h3 {
+	margin: 0;
+	font-size: 15px;
+	font-weight: 700;
+	color: var(--aura-text, #0f172a);
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.aura-aca-chart-wrap {
+	position: relative;
+	height: 290px;
+	width: 100%;
+}
+
+.aura-aca-chart-empty {
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	color: var(--aura-text-muted, var(--aura-slate));
+	text-align: center;
+}
+
+.aura-aca-chart-empty .dashicons {
+	font-size: 36px;
+	width: 36px;
+	height: 36px;
+	opacity: 0.45;
+}
+
+/* ── Barra de filtros Glassmorphic ────────────────────────────────────────── */
+.aura-aca-filters-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 16px 20px;
+	margin-bottom: 20px;
+}
+
+.aura-aca-filters-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+	gap: 10px;
+	flex: 1 1 640px;
+}
+
+.aura-aca-filters-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+/* ── Tarjeta de tabla & DataTables ────────────────────────────────────────── */
+.aura-aca-table-card {
+	padding: 18px 20px;
+	margin-bottom: 20px;
+}
+
+.aura-aca-table-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-bottom: 14px;
+}
+
+.aura-aca-table-header h2,
+.aura-aca-table-header h3 {
+	margin: 0;
+	font-size: 16px;
+	font-weight: 700;
+	color: var(--aura-text, #0f172a);
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.aura-aca-table thead th {
+	background: linear-gradient(135deg, var(--aura-indigo, #4f46e5) 0%, var(--aura-violet, #8b5cf6) 100%);
+	color: #ffffff;
+	font-weight: 700;
+	padding: 11px 12px;
+	white-space: nowrap;
+}
+
+.aura-aca-table tbody td {
+	padding: 10px 12px;
+	vertical-align: middle;
+	color: var(--aura-text, #1e293b);
+	border-bottom: 1px solid var(--aura-border, #e2e8f0);
+}
+
+.aura-aca-table tbody tr:nth-child(even) {
+	background: rgba(148, 163, 184, 0.05);
+}
+
+.aura-aca-table tbody tr:hover {
+	background: rgba(79, 70, 229, 0.06);
+}
+
+/* ── Celda de curso / usuario con miniatura ───────────────────────────────── */
+.aura-aca-media-cell {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 180px;
+}
+
+.aura-aca-thumb {
+	width: 52px;
+	height: 36px;
+	border-radius: 8px;
+	object-fit: cover;
+	background: var(--aura-indigo-bg, #eef2ff);
+	border: 1px solid var(--aura-border, #e2e8f0);
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+	color: var(--aura-indigo, #4f46e5);
+}
+
+.aura-aca-thumb img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+.aura-aca-media-title {
+	font-weight: 700;
+	color: var(--aura-text, #0f172a);
+	line-height: 1.25;
+}
+
+.aura-aca-media-sub {
+	font-size: 12px;
+	color: var(--aura-text-muted, var(--aura-slate));
+	margin-top: 2px;
+}
+
+/* ── Barra de progreso % ──────────────────────────────────────────────────── */
+.aura-aca-progress {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 125px;
+}
+
+.aura-aca-progress__track {
+	flex: 1 1 auto;
+	height: 8px;
+	border-radius: 999px;
+	background: var(--aura-slate-border, #e2e8f0);
+	overflow: hidden;
+}
+
+.aura-aca-progress__fill {
+	height: 100%;
+	border-radius: 999px;
+	background: linear-gradient(90deg, var(--aura-indigo, #4f46e5), var(--aura-emerald, #10b981));
+	transition: width 0.3s ease;
+}
+
+.aura-aca-progress__label {
+	font-size: 12px;
+	font-weight: 700;
+	color: var(--aura-text, #0f172a);
+	min-width: 38px;
+	text-align: right;
+}
+
+/* ── Botones de acción en filas ───────────────────────────────────────────── */
+.aura-aca-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: nowrap;
+}
+
+.aura-aca-action-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 30px;
+	border-radius: 8px;
+	border: 1px solid var(--aura-border, #cbd5e1);
+	background: var(--aura-surface, #ffffff);
+	color: var(--aura-text, #334155);
+	cursor: pointer;
+	padding: 0;
+	transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+	text-decoration: none;
+}
+
+.aura-aca-action-btn:hover {
+	transform: translateY(-1px);
+	box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
+}
+
+.aura-aca-action-btn .dashicons {
+	font-size: 16px;
+	width: 16px;
+	height: 16px;
+}
+
+.aura-aca-action--edit {
+	background: var(--aura-indigo-bg, #eef2ff);
+	border-color: var(--aura-indigo-border, #c7d2fe);
+	color: var(--aura-indigo-dark, #3730a3);
+}
+
+.aura-aca-action--curriculum {
+	background: var(--aura-violet-bg, #f5f3ff);
+	border-color: var(--aura-violet-border, #ddd6fe);
+	color: var(--aura-violet-dark, #6d28d9);
+}
+
+.aura-aca-action--view {
+	background: var(--aura-blue-bg, #eff6ff);
+	border-color: var(--aura-blue-border, #bfdbfe);
+	color: var(--aura-blue-dark, #1e40af);
+}
+
+.aura-aca-action--approve {
+	background: var(--aura-emerald-bg, #ecfdf5);
+	border-color: var(--aura-emerald-border, #a7f3d0);
+	color: var(--aura-emerald-dark, #047857);
+}
+
+.aura-aca-action--warn {
+	background: var(--aura-amber-bg, #fffbeb);
+	border-color: var(--aura-amber-border, #fde68a);
+	color: var(--aura-amber-dark, #b45309);
+}
+
+.aura-aca-action--delete {
+	background: var(--aura-red-bg, #fef2f2);
+	border-color: var(--aura-red-border, #fecaca);
+	color: var(--aura-red-dark, #b91c1c);
+}
+
+/* ── Estrellas de reseñas ─────────────────────────────────────────────────── */
+.aura-aca-stars {
+	color: var(--aura-amber, #f59e0b);
+	font-size: 14px;
+	letter-spacing: 1px;
+	white-space: nowrap;
+}
+
+/* ── Sistema de Modales ───────────────────────────────────────────────────── */
+.aura-aca-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 160000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow-y: auto;
+	padding: 20px 16px;
+	box-sizing: border-box;
+	backdrop-filter: blur(6px);
+	-webkit-backdrop-filter: blur(6px);
+}
+
+.aura-aca-modal-overlay {
+	position: fixed;
+	inset: 0;
+	background: rgba(15, 23, 42, 0.58);
+	cursor: pointer;
+}
+
+.aura-aca-modal-content {
+	position: relative;
+	z-index: 1;
+	background: var(--aura-surface, #ffffff);
+	color: var(--aura-text, #1e293b);
+	border: 1px solid var(--aura-border, #e2e8f0);
+	border-radius: 16px;
+	box-shadow: 0 24px 60px rgba(15, 23, 42, 0.32);
+	width: 640px;
+	max-width: calc(100vw - 32px);
+	max-height: calc(100vh - 40px);
+	max-height: calc(100dvh - 40px);
+	margin: auto;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.aura-aca-modal-content.aura-aca-modal-lg {
+	width: 920px;
+}
+
+.aura-aca-modal-content.aura-aca-modal-xl {
+	width: min(1180px, calc(100vw - 32px));
+}
+
+.aura-aca-modal-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 15px 20px;
+	border-bottom: 1px solid var(--aura-border, #e2e8f0);
+	background: linear-gradient(135deg, var(--aura-indigo-bg, #eef2ff) 0%, var(--aura-surface-alt, #f8fafc) 100%);
+	flex-shrink: 0;
+}
+
+.aura-aca-modal-header h2 {
+	margin: 0;
+	font-size: 16px;
+	font-weight: 700;
+	color: var(--aura-text, #0f172a);
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.aura-aca-modal-close {
+	background: none;
+	border: none;
+	cursor: pointer;
+	color: var(--aura-text-muted, #64748b);
+	font-size: 20px;
+	padding: 4px;
+	line-height: 1;
+	border-radius: 8px;
+	transition: color 0.15s, background 0.15s;
+}
+
+.aura-aca-modal-close:hover {
+	color: var(--aura-red, #ef4444);
+	background: rgba(239, 68, 68, 0.1);
+}
+
+.aura-aca-modal-body {
+	padding: 20px;
+	overflow-y: auto;
+	flex: 1 1 auto;
+	min-height: 0;
+	overscroll-behavior: contain;
+}
+
+.aura-aca-modal-content > form {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: hidden;
+	margin: 0;
+}
+
+.aura-aca-modal-footer {
+	display: flex;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 10px;
+	padding: 14px 20px;
+	border-top: 1px solid var(--aura-border, #e2e8f0);
+	background: var(--aura-surface-alt, #f8fafc);
+	flex-shrink: 0;
+}
+
+body.aura-aca-modal-open {
+	overflow: hidden;
+}
+
+/* ── Pestañas dentro de modales y vistas ──────────────────────────────────── */
+.aura-aca-modal-tabs {
+	display: flex;
+	gap: 6px;
+	padding: 10px 20px 0;
+	border-bottom: 1px solid var(--aura-border, #e2e8f0);
+	background: var(--aura-surface-alt, #f8fafc);
+	overflow-x: auto;
+	flex-shrink: 0;
+}
+
+.aura-aca-modal-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 9px 14px;
+	border: none;
+	border-bottom: 2px solid transparent;
+	background: transparent;
+	color: var(--aura-text-muted, #64748b);
+	font-weight: 600;
+	font-size: 13px;
+	cursor: pointer;
+	white-space: nowrap;
+	transition: color 0.15s, border-color 0.15s;
+}
+
+.aura-aca-modal-tab:hover {
+	color: var(--aura-indigo, #4f46e5);
+}
+
+.aura-aca-modal-tab.is-active {
+	color: var(--aura-indigo, #4f46e5);
+	border-bottom-color: var(--aura-indigo, #4f46e5);
+}
+
+.aura-aca-tab-bar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 10px 14px;
+	margin-bottom: 18px;
+}
+
+.aura-aca-tab-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 9px 15px;
+	border-radius: 10px;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--aura-text-muted, #64748b);
+	font-weight: 600;
+	font-size: 13.5px;
+	cursor: pointer;
+	transition: all 0.15s ease;
+}
+
+.aura-aca-tab-btn:hover {
+	background: rgba(79, 70, 229, 0.08);
+	color: var(--aura-indigo, #4f46e5);
+}
+
+.aura-aca-tab-btn.is-active {
+	background: linear-gradient(135deg, var(--aura-indigo, #4f46e5), var(--aura-violet, #8b5cf6));
+	color: #ffffff;
+	box-shadow: 0 4px 14px var(--aura-indigo-glow, rgba(79, 70, 229, 0.35));
+}
+
+/* ── Grids de formulario ──────────────────────────────────────────────────── */
+.aura-aca-form-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 14px;
+}
+
+.aura-aca-form-grid--3 {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.aura-aca-form-field {
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+	margin-bottom: 12px;
+}
+
+.aura-aca-form-field label {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--aura-text, #1e293b);
+}
+
+.aura-aca-form-section {
+	border: 1px solid var(--aura-border, #e2e8f0);
+	border-radius: 12px;
+	padding: 16px;
+	background: var(--aura-surface-alt, #f8fafc);
+	margin-bottom: 16px;
+}
+
+.aura-aca-form-section-title {
+	margin: 0 0 12px;
+	font-size: 13.5px;
+	font-weight: 700;
+	color: var(--aura-indigo, #4f46e5);
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.aura-aca-media-picker {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.aura-aca-media-preview {
+	width: 120px;
+	height: 76px;
+	border-radius: 10px;
+	border: 1px dashed var(--aura-border, #cbd5e1);
+	background: var(--aura-surface, #ffffff);
+	overflow: hidden;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--aura-text-muted, #64748b);
+}
+
+.aura-aca-media-preview img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+/* ── Constructor de Currículum (Secciones y Lecciones) ────────────────────── */
+.aura-aca-builder-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+	margin-bottom: 16px;
+}
+
+.aura-aca-sections-list {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.aura-aca-section-card {
+	border: 1px solid var(--aura-border, #e2e8f0);
+	border-radius: 12px;
+	background: var(--aura-surface, #ffffff);
+	overflow: hidden;
+	box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.aura-aca-section-card__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 12px 14px;
+	background: var(--aura-surface-alt, #f8fafc);
+	border-bottom: 1px solid var(--aura-border, #e2e8f0);
+}
+
+.aura-aca-drag-handle {
+	cursor: grab;
+	color: var(--aura-text-muted, #64748b);
+	display: inline-flex;
+	align-items: center;
+}
+
+.aura-aca-drag-handle:active {
+	cursor: grabbing;
+}
+
+.aura-aca-section-card__title {
+	font-weight: 700;
+	font-size: 14px;
+	color: var(--aura-text, #0f172a);
+	flex: 1 1 auto;
+}
+
+.aura-aca-lessons-list {
+	padding: 10px 14px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-height: 44px;
+}
+
+.aura-aca-lesson-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 9px 12px;
+	border-radius: 10px;
+	border: 1px solid var(--aura-border, #e2e8f0);
+	background: var(--aura-surface-alt, #f8fafc);
+}
+
+.aura-aca-lesson-item__info {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.aura-aca-lesson-item__title {
+	font-weight: 600;
+	font-size: 13.5px;
+	color: var(--aura-text, #1e293b);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* ── Constructor de Quiz / Preguntas ──────────────────────────────────────── */
+.aura-aca-question-card {
+	border: 1px solid var(--aura-border, #e2e8f0);
+	border-radius: 10px;
+	padding: 12px;
+	margin-bottom: 10px;
+	background: var(--aura-surface, #ffffff);
+}
+
+.aura-aca-answer-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 6px;
+}
+
+/* ── Checklist múltiple (Prerrequisitos / Co-instructores) ────────────────── */
+.aura-aca-checklist {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	max-height: 220px;
+	overflow-y: auto;
+	padding: 10px;
+	border: 1px solid var(--aura-border, #e2e8f0);
+	border-radius: 10px;
+	background: var(--aura-surface, #ffffff);
+}
+
+.aura-aca-check-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 6px 8px;
+	border-radius: 8px;
+	background: var(--aura-surface-alt, #f8fafc);
+}
+
+/* ── Dropzone CSV ─────────────────────────────────────────────────────────── */
+.aura-aca-dropzone {
+	border: 2px dashed var(--aura-indigo-border, #c7d2fe);
+	border-radius: 14px;
+	padding: 24px 18px;
+	text-align: center;
+	background: var(--aura-indigo-bg, #eef2ff);
+	color: var(--aura-indigo-dark, #3730a3);
+	cursor: pointer;
+	transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.aura-aca-dropzone:hover {
+	border-color: var(--aura-indigo, #4f46e5);
+}
+
+/* ── Reportes ─────────────────────────────────────────────────────────────── */
+.aura-aca-rep-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin-top: 14px;
+}
+
+.aura-aca-rep-totals {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+	gap: 12px;
+	margin-bottom: 18px;
+}
+
+.aura-aca-rep-total-chip {
+	padding: 12px 16px;
+	border-radius: 12px;
+}
+
+.aura-aca-rep-total-chip span {
+	display: block;
+	font-size: 12px;
+	color: var(--aura-text-muted, var(--aura-slate));
+}
+
+.aura-aca-rep-total-chip strong {
+	font-size: 18px;
+	font-weight: 800;
+	color: var(--aura-text, #0f172a);
+}
+
+/* ── Configuración (Sidebar + Paneles + Toggle) ───────────────────────────── */
+.aura-aca-settings-layout {
+	display: flex;
+	align-items: flex-start;
+	gap: 20px;
+}
+
+.aura-aca-settings-sidebar {
+	width: 260px;
+	flex-shrink: 0;
+	padding: 14px;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.aura-aca-settings-sidebar__label {
+	font-size: 11px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.7px;
+	color: var(--aura-text-muted, var(--aura-slate));
+	padding: 4px 10px;
+}
+
+.aura-aca-settings-tab {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	padding: 10px 12px;
+	border: none;
+	border-radius: 10px;
+	background: transparent;
+	color: var(--aura-text, #334155);
+	font-size: 13.5px;
+	font-weight: 600;
+	cursor: pointer;
+	text-align: left;
+	transition: background 0.15s ease, color 0.15s ease;
+}
+
+.aura-aca-settings-tab:hover {
+	background: rgba(79, 70, 229, 0.08);
+	color: var(--aura-indigo, #4f46e5);
+}
+
+.aura-aca-settings-tab.is-active {
+	background: linear-gradient(135deg, var(--aura-indigo, #4f46e5), var(--aura-violet, #8b5cf6));
+	color: #ffffff;
+	box-shadow: 0 4px 14px var(--aura-indigo-glow, rgba(79, 70, 229, 0.35));
+}
+
+.aura-aca-settings-main {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.aura-aca-stpanel-header {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-bottom: 14px;
+}
+
+.aura-aca-stpanel-header .dashicons {
+	font-size: 26px;
+	width: 26px;
+	height: 26px;
+	color: var(--aura-indigo, #4f46e5);
+}
+
+.aura-aca-stpanel-header h2 {
+	margin: 0;
+	font-size: 18px;
+	font-weight: 800;
+	color: var(--aura-text, #0f172a);
+}
+
+.aura-aca-stpanel-header p {
+	margin: 2px 0 0;
+	font-size: 13px;
+	color: var(--aura-text-muted, var(--aura-slate));
+}
+
+.aura-aca-stcard {
+	padding: 20px;
+	margin-bottom: 16px;
+}
+
+.aura-aca-strow {
+	display: grid;
+	grid-template-columns: 240px 1fr;
+	gap: 16px;
+	padding: 14px 0;
+	border-bottom: 1px solid var(--aura-border, #e2e8f0);
+	align-items: start;
+}
+
+.aura-aca-strow:last-child {
+	border-bottom: none;
+	padding-bottom: 0;
+}
+
+.aura-aca-strow__label {
+	font-weight: 600;
+	font-size: 13.5px;
+	color: var(--aura-text, #0f172a);
+	padding-top: 4px;
+}
+
+.aura-aca-strow__control .description {
+	margin: 6px 0 0;
+	font-size: 12px;
+	color: var(--aura-text-muted, var(--aura-slate));
+}
+
+.aura-aca-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	cursor: pointer;
+}
+
+.aura-aca-toggle input {
+	position: absolute;
+	opacity: 0;
+	width: 0;
+	height: 0;
+}
+
+.aura-aca-toggle__track {
+	width: 42px;
+	height: 24px;
+	border-radius: 999px;
+	background: var(--aura-slate-light, #94a3b8);
+	position: relative;
+	transition: background 0.2s ease;
+	flex-shrink: 0;
+}
+
+.aura-aca-toggle__track::after {
+	content: "";
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 18px;
+	height: 18px;
+	border-radius: 50%;
+	background: #ffffff;
+	transition: transform 0.2s ease;
+}
+
+.aura-aca-toggle input:checked + .aura-aca-toggle__track {
+	background: var(--aura-emerald, #10b981);
+}
+
+.aura-aca-toggle input:checked + .aura-aca-toggle__track::after {
+	transform: translateX(18px);
+}
+
+.aura-aca-settings-save-bar {
+	margin-top: 16px;
+	padding: 14px 20px;
+	border-radius: 14px;
+	border: 1px solid var(--aura-border, #e2e8f0);
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.aura-aca-backup-kpis {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 12px;
+	margin-bottom: 18px;
+}
+
+.aura-aca-backup-kpi {
+	padding: 12px 14px;
+	border-radius: 12px;
+	border: 1px solid var(--aura-border, #e2e8f0);
+	background: var(--aura-surface-alt, #f8fafc);
+}
+
+.aura-aca-backup-kpi span {
+	display: block;
+	font-size: 12px;
+	color: var(--aura-text-muted, var(--aura-slate));
+}
+
+.aura-aca-backup-kpi strong {
+	font-size: 18px;
+	font-weight: 800;
+	color: var(--aura-text, #0f172a);
+}
+
+/* ── Soporte Dual-Theme Integral (Dark Mode) ──────────────────────────────── */
+[data-theme="dark"] .aura-aca-controls-label,
+[data-theme="dark"] .aura-aca-section-title,
+[data-theme="dark"] .aura-aca-chart-header h3,
+[data-theme="dark"] .aura-aca-table-header h2,
+[data-theme="dark"] .aura-aca-table-header h3,
+[data-theme="dark"] .aura-aca-media-title,
+[data-theme="dark"] .aura-aca-progress__label,
+[data-theme="dark"] .aura-aca-stpanel-header h2,
+[data-theme="dark"] .aura-aca-strow__label,
+[data-theme="dark"] .aura-aca-backup-kpi strong,
+[data-theme="dark"] .aura-aca-rep-total-chip strong,
+html.wp-dark-mode-active .aura-aca-controls-label,
+html.wp-dark-mode-active .aura-aca-section-title,
+html.wp-dark-mode-active .aura-aca-chart-header h3,
+html.wp-dark-mode-active .aura-aca-table-header h2,
+html.wp-dark-mode-active .aura-aca-table-header h3,
+html.wp-dark-mode-active .aura-aca-media-title,
+html.wp-dark-mode-active .aura-aca-progress__label,
+html.wp-dark-mode-active .aura-aca-stpanel-header h2,
+html.wp-dark-mode-active .aura-aca-strow__label,
+html.wp-dark-mode-active .aura-aca-backup-kpi strong,
+html.wp-dark-mode-active .aura-aca-rep-total-chip strong,
+.aura-dark-mode .aura-aca-controls-label,
+.aura-dark-mode .aura-aca-section-title,
+.aura-dark-mode .aura-aca-chart-header h3,
+.aura-dark-mode .aura-aca-media-title,
+.aura-dark-mode .aura-aca-stpanel-header h2,
+.aura-dark-mode .aura-aca-strow__label {
+	color: var(--aura-text, #f0efff);
+}
+
+[data-theme="dark"] .aura-aca-table tbody td,
+html.wp-dark-mode-active .aura-aca-table tbody td,
+.aura-dark-mode .aura-aca-table tbody td {
+	color: var(--aura-text, #e2e8f0);
+	border-bottom-color: var(--aura-border, rgba(255, 255, 255, 0.08));
+}
+
+[data-theme="dark"] .aura-aca-table tbody tr:hover,
+html.wp-dark-mode-active .aura-aca-table tbody tr:hover,
+.aura-dark-mode .aura-aca-table tbody tr:hover {
+	background: rgba(129, 140, 248, 0.12);
+}
+
+[data-theme="dark"] .aura-aca-modal-content,
+[data-theme="dark"] .aura-aca-section-card,
+[data-theme="dark"] .aura-aca-question-card,
+[data-theme="dark"] .aura-aca-checklist,
+html.wp-dark-mode-active .aura-aca-modal-content,
+html.wp-dark-mode-active .aura-aca-section-card,
+html.wp-dark-mode-active .aura-aca-question-card,
+html.wp-dark-mode-active .aura-aca-checklist,
+.aura-dark-mode .aura-aca-modal-content,
+.aura-dark-mode .aura-aca-section-card,
+.aura-dark-mode .aura-aca-question-card,
+.aura-dark-mode .aura-aca-checklist {
+	background: var(--aura-surface, #16152b);
+	color: var(--aura-text, #f0efff);
+	border-color: var(--aura-border, rgba(255, 255, 255, 0.12));
+}
+
+[data-theme="dark"] .aura-aca-modal-header,
+[data-theme="dark"] .aura-aca-modal-footer,
+[data-theme="dark"] .aura-aca-modal-tabs,
+[data-theme="dark"] .aura-aca-section-card__head,
+[data-theme="dark"] .aura-aca-lesson-item,
+[data-theme="dark"] .aura-aca-form-section,
+[data-theme="dark"] .aura-aca-check-item,
+[data-theme="dark"] .aura-aca-backup-kpi,
+[data-theme="dark"] .aura-aca-media-preview,
+html.wp-dark-mode-active .aura-aca-modal-header,
+html.wp-dark-mode-active .aura-aca-modal-footer,
+html.wp-dark-mode-active .aura-aca-modal-tabs,
+html.wp-dark-mode-active .aura-aca-section-card__head,
+html.wp-dark-mode-active .aura-aca-lesson-item,
+html.wp-dark-mode-active .aura-aca-form-section,
+html.wp-dark-mode-active .aura-aca-check-item,
+html.wp-dark-mode-active .aura-aca-backup-kpi,
+html.wp-dark-mode-active .aura-aca-media-preview,
+.aura-dark-mode .aura-aca-modal-header,
+.aura-dark-mode .aura-aca-modal-footer,
+.aura-dark-mode .aura-aca-modal-tabs,
+.aura-dark-mode .aura-aca-section-card__head,
+.aura-dark-mode .aura-aca-lesson-item,
+.aura-dark-mode .aura-aca-form-section,
+.aura-dark-mode .aura-aca-check-item,
+.aura-dark-mode .aura-aca-backup-kpi {
+	background: var(--aura-surface-alt, #1f1d38);
+	border-color: var(--aura-border, rgba(255, 255, 255, 0.1));
+}
+
+[data-theme="dark"] .aura-aca-modal-header h2,
+[data-theme="dark"] .aura-aca-form-field label,
+[data-theme="dark"] .aura-aca-section-card__title,
+[data-theme="dark"] .aura-aca-lesson-item__title,
+[data-theme="dark"] .aura-aca-settings-tab,
+html.wp-dark-mode-active .aura-aca-modal-header h2,
+html.wp-dark-mode-active .aura-aca-form-field label,
+html.wp-dark-mode-active .aura-aca-section-card__title,
+html.wp-dark-mode-active .aura-aca-lesson-item__title,
+html.wp-dark-mode-active .aura-aca-settings-tab,
+.aura-dark-mode .aura-aca-modal-header h2,
+.aura-dark-mode .aura-aca-form-field label,
+.aura-dark-mode .aura-aca-section-card__title,
+.aura-dark-mode .aura-aca-lesson-item__title,
+.aura-dark-mode .aura-aca-settings-tab {
+	color: var(--aura-text, #f0efff);
+}
+
+[data-theme="dark"] .aura-aca-modal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+[data-theme="dark"] .aura-aca-modal select,
+[data-theme="dark"] .aura-aca-modal textarea,
+html.wp-dark-mode-active .aura-aca-modal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+html.wp-dark-mode-active .aura-aca-modal select,
+html.wp-dark-mode-active .aura-aca-modal textarea,
+.aura-dark-mode .aura-aca-modal input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.aura-dark-mode .aura-aca-modal select,
+.aura-dark-mode .aura-aca-modal textarea {
+	background: #131226;
+	color: #f0efff;
+	border-color: rgba(255, 255, 255, 0.14);
+}
+
+[data-theme="dark"] .aura-aca-action-btn,
+html.wp-dark-mode-active .aura-aca-action-btn,
+.aura-dark-mode .aura-aca-action-btn {
+	background: #1f1d38;
+	border-color: rgba(255, 255, 255, 0.14);
+	color: #e2e8f0;
+}
+
+[data-theme="dark"] .aura-aca-action--edit,
+html.wp-dark-mode-active .aura-aca-action--edit {
+	background: rgba(79, 70, 229, 0.22);
+	border-color: rgba(129, 140, 248, 0.35);
+	color: #c7d2fe;
+}
+
+[data-theme="dark"] .aura-aca-action--curriculum,
+html.wp-dark-mode-active .aura-aca-action--curriculum {
+	background: rgba(139, 92, 246, 0.22);
+	border-color: rgba(167, 139, 250, 0.35);
+	color: #ddd6fe;
+}
+
+[data-theme="dark"] .aura-aca-action--view,
+html.wp-dark-mode-active .aura-aca-action--view {
+	background: rgba(37, 99, 235, 0.22);
+	border-color: rgba(96, 165, 250, 0.35);
+	color: #bfdbfe;
+}
+
+[data-theme="dark"] .aura-aca-action--approve,
+html.wp-dark-mode-active .aura-aca-action--approve {
+	background: rgba(16, 185, 129, 0.2);
+	border-color: rgba(52, 211, 153, 0.35);
+	color: #a7f3d0;
+}
+
+[data-theme="dark"] .aura-aca-action--warn,
+html.wp-dark-mode-active .aura-aca-action--warn {
+	background: rgba(245, 158, 11, 0.2);
+	border-color: rgba(251, 191, 36, 0.35);
+	color: #fde68a;
+}
+
+[data-theme="dark"] .aura-aca-action--delete,
+html.wp-dark-mode-active .aura-aca-action--delete {
+	background: rgba(239, 68, 68, 0.2);
+	border-color: rgba(248, 113, 113, 0.35);
+	color: #fecaca;
+}
+
+[data-theme="dark"] .aura-aca-dropzone,
+html.wp-dark-mode-active .aura-aca-dropzone,
+.aura-dark-mode .aura-aca-dropzone {
+	background: rgba(79, 70, 229, 0.16);
+	border-color: rgba(129, 140, 248, 0.4);
+	color: #c7d2fe;
+}
+
+[data-theme="dark"] .aura-aca-progress__track,
+html.wp-dark-mode-active .aura-aca-progress__track {
+	background: rgba(255, 255, 255, 0.12);
+}
+
+/* ── Responsive ───────────────────────────────────────────────────────────── */
+@media (max-width: 1024px) {
+	.aura-aca-charts-row,
+	.aura-aca-charts-row--asymmetric {
+		grid-template-columns: 1fr;
+	}
+
+	.aura-aca-settings-layout {
+		flex-direction: column;
+	}
+
+	.aura-aca-settings-sidebar {
+		width: 100%;
+	}
+}
+
+@media (max-width: 768px) {
+	.aura-aca-form-grid,
+	.aura-aca-form-grid--3,
+	.aura-aca-strow {
+		grid-template-columns: 1fr;
+	}
+}

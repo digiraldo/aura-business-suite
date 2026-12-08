@@ -285,6 +285,31 @@ require_once AURA_PLUGIN_DIR . 'modules/common/class-page-manager.php';
         require_once AURA_PLUGIN_DIR . 'modules/contacts/class-contact-selector.php';
         require_once AURA_PLUGIN_DIR . 'modules/contacts/class-contacts-import-export.php';
         require_once AURA_PLUGIN_DIR . 'modules/contacts/class-contacts-merge.php';
+
+        // ── Módulo de Academia LMS (E-Learning) ───────────────────
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-setup.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-roles.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-audit.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-courses.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-instructors.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-enrollments.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-progress.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-quizzes.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-assignments.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-certificates-bridge.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-financial-bridge.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-notifications.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-reports.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-bundle.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/api/class-academy-rest-courses.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/api/class-academy-rest-player.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/api/class-academy-rest-quizzes.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/api/class-academy-rest-enroll.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/api/class-academy-rest-stats.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/api/class-academy-rest-settings.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/admin/class-academy-admin.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-frontend.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-module.php';
     }
 
     /**
@@ -656,6 +681,9 @@ require_once AURA_PLUGIN_DIR . 'modules/common/class-page-manager.php';
         Aura_Contact_Selector::init();
         Aura_Contacts_Import_Export::init();
         Aura_Contacts_Merge::init();
+
+        // ── Módulo de Academia LMS (E-Learning) ───────────────────
+        Aura_Academy_Module::get_instance();
     }
 
     /**
@@ -679,6 +707,7 @@ require_once AURA_PLUGIN_DIR . 'modules/common/class-page-manager.php';
         Aura_Library_Setup::create_tables();
         Aura_Calendar_Setup::create_tables();
         Aura_Contacts_Setup::create_tables();
+        Aura_Academy_Setup::create_tables();
 
         // Instalar categorías financieras predeterminadas
         $this->install_default_categories();
@@ -688,6 +717,7 @@ require_once AURA_PLUGIN_DIR . 'modules/common/class-page-manager.php';
 
         // Flush rewrite rules para que funcionen los permalinks de CPTs y Validación Documental
         Aura_DocVerify_Setup::register_rewrite_rules();
+        Aura_Academy_Setup::register_rewrite_rules();
         flush_rewrite_rules();
 
         // Agregar opción de versión
@@ -729,6 +759,9 @@ require_once AURA_PLUGIN_DIR . 'modules/common/class-page-manager.php';
 
         // Eliminar cron de sincronización de Google Contacts (Módulo de Contactos)
         wp_clear_scheduled_hook('aura_contacts_sync_cron');
+
+        // Eliminar cron de expiración de matrículas de Academia LMS
+        wp_clear_scheduled_hook('aura_academy_expire_enrollments');
     }
 
     /**

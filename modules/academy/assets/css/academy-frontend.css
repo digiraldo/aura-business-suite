@@ -1,0 +1,1260 @@
+/**
+ * Aura Business Suite — Academia LMS Frontend Styles
+ * Dual-Theme completo (Claro / Oscuro) compatible con aura-design-system.css y aura-frontend-dark-mode.css
+ *
+ * @package AuraBusinessSuite
+ * @subpackage Academy
+ */
+
+/* ── 1. TOKENS SCOPED (.aura-academy-app & .aura-ac-classroom-body) ── */
+.aura-academy-app,
+.aura-ac-classroom-root {
+    --ac-bg:             var(--aura-theme-bg, #f8fafc);
+    --ac-surface:        var(--aura-surface, #ffffff);
+    --ac-surface-alt:    var(--aura-surface-alt, #f8fafc);
+    --ac-surface-hover:  var(--aura-surface-hover, #f1f5f9);
+    --ac-border:         var(--aura-border, #e2e8f0);
+    --ac-border-subtle:  var(--aura-theme-border-subtle, #f1f5f9);
+    --ac-text:           var(--aura-text, #0f172a);
+    --ac-text-secondary: var(--aura-theme-text-secondary, #475569);
+    --ac-text-muted:     var(--aura-text-muted, #64748b);
+    --ac-primary:        var(--aura-indigo, #4f46e5);
+    --ac-primary-hover:  var(--aura-indigo-hover, #4338ca);
+    --ac-primary-bg:     var(--aura-indigo-bg, #eef2ff);
+    --ac-primary-border: var(--aura-indigo-border, #c7d2fe);
+    --ac-emerald:        var(--aura-emerald, #10b981);
+    --ac-emerald-bg:     var(--aura-emerald-bg, #ecfdf5);
+    --ac-emerald-border: var(--aura-emerald-border, #a7f3d0);
+    --ac-emerald-dark:   var(--aura-emerald-dark, #047857);
+    --ac-amber:          var(--aura-amber, #f59e0b);
+    --ac-amber-bg:       var(--aura-amber-bg, #fffbeb);
+    --ac-amber-border:   var(--aura-amber-border, #fde68a);
+    --ac-amber-dark:     var(--aura-amber-dark, #b45309);
+    --ac-red:            var(--aura-red, #ef4444);
+    --ac-red-bg:         var(--aura-red-bg, #fef2f2);
+    --ac-red-border:     var(--aura-red-border, #fecaca);
+    --ac-red-dark:       var(--aura-red-dark, #b91c1c);
+    --ac-blue:           var(--aura-blue, #2563eb);
+    --ac-blue-bg:        var(--aura-blue-bg, #eff6ff);
+    --ac-violet:         var(--aura-violet, #8b5cf6);
+    --ac-shadow-sm:      0 1px 3px rgba(15, 23, 42, 0.06);
+    --ac-shadow-md:      0 6px 20px rgba(15, 23, 42, 0.08);
+    --ac-shadow-lg:      0 16px 40px rgba(15, 23, 42, 0.12);
+    --ac-radius-sm:      8px;
+    --ac-radius-md:      12px;
+    --ac-radius-lg:      16px;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: var(--ac-text);
+    box-sizing: border-box;
+    line-height: 1.55;
+}
+
+.aura-academy-app *,
+.aura-academy-app *::before,
+.aura-academy-app *::after,
+.aura-ac-classroom-root *,
+.aura-ac-classroom-root *::before,
+.aura-ac-classroom-root *::after {
+    box-sizing: border-box;
+}
+
+/* Dark Mode Overrides (compatible con todos los selectores de AURA) */
+:is([data-aura-theme="dark"], [data-theme="dark"], .aura-dark-theme, .aura-dark-mode, html.wp-dark-mode-active) .aura-academy-app,
+:is([data-aura-theme="dark"], [data-theme="dark"], .aura-dark-theme, .aura-dark-mode, html.wp-dark-mode-active) .aura-ac-classroom-root,
+.aura-academy-app:is([data-aura-theme="dark"], [data-theme="dark"], .aura-dark-theme),
+.aura-ac-classroom-root:is([data-aura-theme="dark"], [data-theme="dark"], .aura-dark-theme) {
+    --ac-bg:             #0e121a;
+    --ac-surface:        #162032;
+    --ac-surface-alt:    #1e293b;
+    --ac-surface-hover:  #253349;
+    --ac-border:         #2e3d56;
+    --ac-border-subtle:  #1f2d42;
+    --ac-text:           #f8fafc;
+    --ac-text-secondary: #cbd5e1;
+    --ac-text-muted:     #94a3b8;
+    --ac-primary-bg:     rgba(79, 70, 229, 0.20);
+    --ac-primary-border: rgba(129, 140, 248, 0.40);
+    --ac-emerald-bg:     rgba(16, 185, 129, 0.16);
+    --ac-emerald-border: rgba(16, 185, 129, 0.35);
+    --ac-emerald-dark:   #6ee7b7;
+    --ac-amber-bg:       rgba(245, 158, 11, 0.16);
+    --ac-amber-border:   rgba(245, 158, 11, 0.35);
+    --ac-amber-dark:     #fcd34d;
+    --ac-red-bg:         rgba(239, 68, 68, 0.16);
+    --ac-red-border:     rgba(239, 68, 68, 0.35);
+    --ac-red-dark:       #fca5a5;
+    --ac-blue-bg:        rgba(37, 99, 235, 0.18);
+    --ac-shadow-sm:      0 1px 3px rgba(0, 0, 0, 0.35);
+    --ac-shadow-md:      0 8px 24px rgba(0, 0, 0, 0.45);
+    --ac-shadow-lg:      0 18px 46px rgba(0, 0, 0, 0.60);
+}
+
+/* ── 2. UTILIDADES, BOTONES, BADGES Y CARDS ─────────────────────────── */
+.aura-academy-app {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+}
+
+.aura-ac-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+}
+
+.aura-ac-topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.aura-ac-title {
+    margin: 0;
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 800;
+    color: var(--ac-text);
+    letter-spacing: -0.02em;
+}
+
+.aura-ac-subtitle {
+    margin: 4px 0 0;
+    font-size: 0.95rem;
+    color: var(--ac-text-muted);
+}
+
+.aura-ac-card {
+    background: var(--ac-surface);
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius-lg);
+    box-shadow: var(--ac-shadow-sm);
+    padding: 20px;
+}
+
+.aura-ac-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 10px 18px;
+    border-radius: var(--ac-radius-sm);
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    border: 1px solid transparent;
+    text-decoration: none !important;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+}
+
+.aura-ac-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.aura-ac-btn-sm {
+    padding: 7px 13px;
+    font-size: 0.82rem;
+}
+
+.aura-ac-btn-lg {
+    padding: 13px 22px;
+    font-size: 1rem;
+    width: 100%;
+}
+
+.aura-ac-btn-primary {
+    background: var(--ac-primary);
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(79, 70, 229, 0.28);
+}
+
+.aura-ac-btn-primary:hover:not(:disabled) {
+    background: var(--ac-primary-hover);
+    transform: translateY(-1px);
+}
+
+.aura-ac-btn-emerald {
+    background: var(--ac-emerald);
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.25);
+}
+
+.aura-ac-btn-emerald:hover:not(:disabled) {
+    background: #059669;
+    transform: translateY(-1px);
+}
+
+.aura-ac-btn-secondary {
+    background: var(--ac-surface-alt);
+    color: var(--ac-text) !important;
+    border-color: var(--ac-border);
+}
+
+.aura-ac-btn-secondary:hover:not(:disabled) {
+    background: var(--ac-surface-hover);
+}
+
+.aura-ac-btn-ghost {
+    background: transparent;
+    color: var(--ac-text-secondary) !important;
+    border-color: var(--ac-border);
+}
+
+.aura-ac-btn-ghost:hover:not(:disabled) {
+    background: var(--ac-surface-hover);
+    color: var(--ac-text) !important;
+}
+
+.aura-ac-btn-danger {
+    background: var(--ac-red);
+    color: #ffffff !important;
+}
+
+.aura-ac-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.3;
+    border: 1px solid transparent;
+}
+
+.aura-ac-badge-indigo  { background: var(--ac-primary-bg); color: var(--ac-primary); border-color: var(--ac-primary-border); }
+.aura-ac-badge-emerald { background: var(--ac-emerald-bg); color: var(--ac-emerald-dark); border-color: var(--ac-emerald-border); }
+.aura-ac-badge-amber   { background: var(--ac-amber-bg); color: var(--ac-amber-dark); border-color: var(--ac-amber-border); }
+.aura-ac-badge-red     { background: var(--ac-red-bg); color: var(--ac-red-dark); border-color: var(--ac-red-border); }
+.aura-ac-badge-slate   { background: var(--ac-surface-alt); color: var(--ac-text-secondary); border-color: var(--ac-border); }
+
+:is([data-aura-theme="dark"], [data-theme="dark"], .aura-dark-theme) .aura-ac-badge-indigo {
+    color: #a5b4fc;
+}
+
+.aura-ac-input,
+.aura-ac-select,
+.aura-ac-textarea {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: var(--ac-radius-sm);
+    border: 1px solid var(--ac-border);
+    background: var(--ac-surface);
+    color: var(--ac-text);
+    font-size: 0.9rem;
+    font-family: inherit;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.aura-ac-input:focus,
+.aura-ac-select:focus,
+.aura-ac-textarea:focus {
+    outline: none;
+    border-color: var(--ac-primary);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.18);
+}
+
+.aura-ac-notice {
+    padding: 14px 18px;
+    border-radius: var(--ac-radius-md);
+    border: 1px solid var(--ac-border);
+    background: var(--ac-surface-alt);
+    color: var(--ac-text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.aura-ac-notice--warning { background: var(--ac-amber-bg); border-color: var(--ac-amber-border); color: var(--ac-amber-dark); }
+.aura-ac-notice--success { background: var(--ac-emerald-bg); border-color: var(--ac-emerald-border); color: var(--ac-emerald-dark); }
+.aura-ac-notice--error   { background: var(--ac-red-bg); border-color: var(--ac-red-border); color: var(--ac-red-dark); }
+.aura-ac-notice--info    { background: var(--ac-primary-bg); border-color: var(--ac-primary-border); }
+
+/* Progress Bar */
+.aura-ac-progress-track {
+    width: 100%;
+    height: 8px;
+    border-radius: 9999px;
+    background: var(--ac-surface-alt);
+    border: 1px solid var(--ac-border-subtle);
+    overflow: hidden;
+}
+
+.aura-ac-progress-fill {
+    height: 100%;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, var(--ac-primary), var(--ac-emerald));
+    transition: width 0.35s ease;
+}
+
+/* ── 3. CATÁLOGO DE CURSOS (archive-courses.php) ─────────────────────── */
+.aura-ac-filters-bar {
+    background: var(--ac-surface);
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius-lg);
+    padding: 16px;
+    margin-bottom: 24px;
+    display: grid;
+    grid-template-columns: 2fr repeat(4, minmax(130px, 1fr)) auto;
+    gap: 12px;
+    align-items: center;
+    box-shadow: var(--ac-shadow-sm);
+}
+
+@media (max-width: 1024px) {
+    .aura-ac-filters-bar {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .aura-ac-filters-bar .aura-ac-search-wrap {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 600px) {
+    .aura-ac-filters-bar {
+        grid-template-columns: 1fr;
+    }
+}
+
+.aura-ac-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.aura-ac-search-wrap .dashicons {
+    position: absolute;
+    left: 11px;
+    color: var(--ac-text-muted);
+    pointer-events: none;
+    font-size: 18px;
+}
+
+.aura-ac-search-wrap .aura-ac-input {
+    padding-left: 36px;
+}
+
+.aura-ac-catalog-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    font-size: 0.88rem;
+    color: var(--ac-text-muted);
+}
+
+.aura-ac-catalog-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 22px;
+}
+
+.aura-ac-course-card {
+    background: var(--ac-surface);
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius-lg);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--ac-shadow-sm);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.aura-ac-course-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--ac-shadow-lg);
+    border-color: var(--ac-primary-border);
+}
+
+.aura-ac-course-thumb {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: linear-gradient(135deg, #312e81, #4f46e5);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.aura-ac-course-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.aura-ac-course-thumb-placeholder {
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 46px;
+}
+
+.aura-ac-course-thumb-badges {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    pointer-events: none;
+}
+
+.aura-ac-course-body {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 10px;
+}
+
+.aura-ac-course-category {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ac-primary);
+}
+
+.aura-ac-course-title {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--ac-text);
+    line-height: 1.35;
+}
+
+.aura-ac-course-title a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.aura-ac-course-title a:hover {
+    color: var(--ac-primary);
+}
+
+.aura-ac-course-excerpt {
+    margin: 0;
+    font-size: 0.86rem;
+    color: var(--ac-text-secondary);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.aura-ac-course-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 0.8rem;
+    color: var(--ac-text-muted);
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid var(--ac-border-subtle);
+}
+
+.aura-ac-course-stats span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.aura-ac-course-footer {
+    padding: 14px 18px;
+    border-top: 1px solid var(--ac-border);
+    background: var(--ac-surface-alt);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.aura-ac-price-tag {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--ac-text);
+}
+
+.aura-ac-price-strike {
+    font-size: 0.8rem;
+    color: var(--ac-text-muted);
+    text-decoration: line-through;
+    margin-right: 6px;
+    font-weight: 500;
+}
+
+.aura-ac-pagination {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 28px;
+    flex-wrap: wrap;
+}
+
+/* ── 4. FICHA DE CURSO (single-course.php) ──────────────────────────── */
+.aura-ac-hero {
+    background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #4338ca 100%);
+    color: #ffffff;
+    border-radius: var(--ac-radius-lg);
+    padding: 32px;
+    margin-bottom: 26px;
+    box-shadow: var(--ac-shadow-md);
+}
+
+.aura-ac-hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 16px;
+    font-size: 0.88rem;
+    color: rgba(255, 255, 255, 0.88);
+}
+
+.aura-ac-hero-meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.aura-ac-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.84rem;
+    margin-bottom: 12px;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.aura-ac-breadcrumb a {
+    color: #c7d2fe;
+    text-decoration: none;
+}
+
+.aura-ac-single-layout {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    gap: 26px;
+    align-items: start;
+}
+
+@media (max-width: 960px) {
+    .aura-ac-single-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.aura-ac-single-main {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.aura-ac-single-sidebar {
+    position: sticky;
+    top: 24px;
+}
+
+.aura-ac-sidebar-thumb {
+    aspect-ratio: 16 / 9;
+    border-radius: var(--ac-radius-md);
+    overflow: hidden;
+    margin-bottom: 16px;
+    background: var(--ac-surface-alt);
+}
+
+.aura-ac-sidebar-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.aura-ac-sidebar-features {
+    list-style: none;
+    padding: 0;
+    margin: 16px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 0.88rem;
+    color: var(--ac-text-secondary);
+}
+
+.aura-ac-sidebar-features li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Curriculum Accordion */
+.aura-ac-accordion {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.aura-ac-section-box {
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius-md);
+    overflow: hidden;
+    background: var(--ac-surface);
+}
+
+.aura-ac-section-header {
+    width: 100%;
+    background: var(--ac-surface-alt);
+    border: none;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: pointer;
+    color: var(--ac-text);
+    font-weight: 700;
+    font-size: 0.96rem;
+    text-align: left;
+}
+
+.aura-ac-section-header:hover {
+    background: var(--ac-surface-hover);
+}
+
+.aura-ac-section-lessons {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--ac-border);
+}
+
+.aura-ac-section-box.is-collapsed .aura-ac-section-lessons {
+    display: none;
+}
+
+.aura-ac-lesson-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 18px;
+    border-bottom: 1px solid var(--ac-border-subtle);
+    font-size: 0.9rem;
+}
+
+.aura-ac-lesson-row:last-child {
+    border-bottom: none;
+}
+
+.aura-ac-lesson-row-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ac-text);
+}
+
+.aura-ac-lesson-row-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.8rem;
+    color: var(--ac-text-muted);
+}
+
+/* Instructors & Reviews */
+.aura-ac-instructor-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--ac-border-subtle);
+}
+
+.aura-ac-instructor-item:last-child {
+    border-bottom: none;
+}
+
+.aura-ac-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 9999px;
+    object-fit: cover;
+    background: var(--ac-primary-bg);
+    color: var(--ac-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.aura-ac-review-item {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--ac-border-subtle);
+}
+
+.aura-ac-review-item:last-child {
+    border-bottom: none;
+}
+
+.aura-ac-stars {
+    color: #f59e0b;
+    letter-spacing: 1px;
+}
+
+/* ── 5. AULA VIRTUAL DISTRACTION-FREE (classroom-player.php) ─────────── */
+body.aura-ac-classroom-page {
+    margin: 0;
+    padding: 0;
+    background: var(--aura-theme-bg, #f8fafc);
+}
+
+.aura-ac-rich-content img,
+.aura-ac-rich-content video,
+.aura-ac-rich-content iframe {
+    max-width: 100%;
+    height: auto;
+}
+
+.aura-ac-rich-content,
+#aura-ac-lesson-html {
+    color: var(--ac-text-secondary);
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.aura-ac-attachment-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    margin-bottom: 8px;
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius-sm);
+    background: var(--ac-surface-alt);
+    color: var(--ac-text) !important;
+    text-decoration: none !important;
+}
+
+.aura-ac-attachment-link:hover {
+    border-color: var(--ac-primary);
+}
+
+.aura-ac-quiz-feedback--ok { color: var(--ac-emerald-dark); }
+.aura-ac-quiz-feedback--bad { color: var(--ac-red-dark); }
+
+.aura-ac-quiz-option.is-correct {
+    border-color: var(--ac-emerald);
+    background: var(--ac-emerald-bg);
+}
+
+.aura-ac-quiz-option.is-wrong {
+    border-color: var(--ac-red);
+    background: var(--ac-red-bg);
+}
+
+.aura-ac-ordering-row {
+    grid-template-columns: 1fr auto;
+}
+
+.aura-ac-sb-section {
+    border-bottom: 1px solid var(--ac-border-subtle);
+}
+
+.aura-ac-submission-item {
+    padding: 12px 14px;
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius-md);
+    background: var(--ac-surface-alt);
+    margin-bottom: 10px;
+}
+
+.aura-ac-classroom-root {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--ac-bg);
+}
+
+.aura-ac-player-header {
+    height: 62px;
+    background: var(--ac-surface);
+    border-bottom: 1px solid var(--ac-border);
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+}
+
+.aura-ac-player-header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.aura-ac-player-course-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--ac-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.aura-ac-player-header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.aura-ac-player-progress-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--ac-text-secondary);
+}
+
+.aura-ac-player-progress-pill .aura-ac-progress-track {
+    width: 110px;
+}
+
+.aura-ac-classroom-layout {
+    display: grid;
+    grid-template-columns: 330px 1fr;
+    flex: 1;
+    min-height: calc(100vh - 62px);
+}
+
+.aura-ac-classroom-root.is-sidebar-collapsed .aura-ac-classroom-layout {
+    grid-template-columns: 0 1fr;
+}
+
+.aura-ac-classroom-sidebar {
+    background: var(--ac-surface);
+    border-right: 1px solid var(--ac-border);
+    overflow-y: auto;
+    max-height: calc(100vh - 62px);
+    position: sticky;
+    top: 62px;
+    transition: width 0.2s ease, opacity 0.2s ease;
+}
+
+.aura-ac-classroom-root.is-sidebar-collapsed .aura-ac-classroom-sidebar {
+    overflow: hidden;
+    border-right: none;
+    opacity: 0;
+    pointer-events: none;
+}
+
+@media (max-width: 960px) {
+    .aura-ac-classroom-layout {
+        grid-template-columns: 1fr;
+    }
+    .aura-ac-classroom-sidebar {
+        position: fixed;
+        left: 0;
+        top: 62px;
+        bottom: 0;
+        width: 310px;
+        z-index: 45;
+        box-shadow: var(--ac-shadow-lg);
+        transform: translateX(-100%);
+        transition: transform 0.22s ease;
+    }
+    .aura-ac-classroom-root.is-mobile-sidebar-open .aura-ac-classroom-sidebar {
+        transform: translateX(0);
+        opacity: 1;
+        pointer-events: auto;
+    }
+    .aura-ac-player-progress-pill .aura-ac-progress-track {
+        display: none;
+    }
+}
+
+.aura-ac-sidebar-header {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--ac-border);
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: var(--ac-text);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.aura-ac-sb-section-title {
+    padding: 11px 16px;
+    background: var(--ac-surface-alt);
+    border-bottom: 1px solid var(--ac-border-subtle);
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--ac-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.aura-ac-sb-lesson-btn {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--ac-border-subtle);
+    padding: 11px 16px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: pointer;
+    color: var(--ac-text);
+    font-family: inherit;
+    font-size: 0.88rem;
+    transition: background 0.15s ease;
+}
+
+.aura-ac-sb-lesson-btn:hover:not(:disabled) {
+    background: var(--ac-surface-hover);
+}
+
+.aura-ac-sb-lesson-btn.is-active {
+    background: var(--ac-primary-bg);
+    border-left: 3px solid var(--ac-primary);
+    font-weight: 700;
+}
+
+.aura-ac-sb-lesson-btn.is-completed .aura-ac-sb-status {
+    color: var(--ac-emerald);
+}
+
+.aura-ac-sb-lesson-btn.is-locked {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.aura-ac-sb-lesson-meta {
+    display: block;
+    font-size: 0.76rem;
+    color: var(--ac-text-muted);
+    margin-top: 2px;
+}
+
+.aura-ac-classroom-main {
+    padding: 24px 28px 60px;
+    max-width: 1060px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+@media (max-width: 640px) {
+    .aura-ac-classroom-main {
+        padding: 16px 14px 48px;
+    }
+}
+
+.aura-ac-cert-banner {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(79, 70, 229, 0.12));
+    border: 1.5px solid var(--ac-emerald);
+    border-radius: var(--ac-radius-lg);
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.aura-ac-video-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #090d16;
+    border-radius: var(--ac-radius-lg);
+    overflow: hidden;
+    box-shadow: var(--ac-shadow-md);
+    margin-bottom: 18px;
+}
+
+.aura-ac-video-stage video,
+.aura-ac-video-stage iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.aura-ac-lesson-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 14px 18px;
+    background: var(--ac-surface);
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius-md);
+    margin-bottom: 20px;
+}
+
+.aura-ac-tabs-nav {
+    display: flex;
+    gap: 6px;
+    border-bottom: 1px solid var(--ac-border);
+    margin-bottom: 18px;
+    overflow-x: auto;
+}
+
+.aura-ac-tab-btn {
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 10px 16px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--ac-text-muted);
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.aura-ac-tab-btn:hover {
+    color: var(--ac-text);
+}
+
+.aura-ac-tab-btn.is-active {
+    color: var(--ac-primary);
+    border-bottom-color: var(--ac-primary);
+}
+
+.aura-ac-tab-panel {
+    display: none;
+}
+
+.aura-ac-tab-panel.is-active {
+    display: block;
+}
+
+/* Quiz Runner */
+.aura-ac-quiz-box {
+    background: var(--ac-surface);
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius-lg);
+    padding: 22px;
+}
+
+.aura-ac-quiz-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--ac-border);
+    margin-bottom: 18px;
+}
+
+.aura-ac-quiz-timer {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 9999px;
+    background: var(--ac-amber-bg);
+    color: var(--ac-amber-dark);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.aura-ac-quiz-question {
+    padding: 16px;
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius-md);
+    background: var(--ac-surface-alt);
+    margin-bottom: 16px;
+}
+
+.aura-ac-quiz-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    margin-top: 8px;
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius-sm);
+    background: var(--ac-surface);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.aura-ac-quiz-option:hover {
+    border-color: var(--ac-primary);
+}
+
+.aura-ac-matching-row,
+.aura-ac-ordering-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    align-items: center;
+    margin-top: 8px;
+}
+
+/* Q&A Thread */
+.aura-ac-qna-item {
+    padding: 14px;
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius-md);
+    background: var(--ac-surface);
+    margin-bottom: 12px;
+}
+
+.aura-ac-qna-replies {
+    margin-top: 10px;
+    padding-left: 16px;
+    border-left: 2px solid var(--ac-primary-border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* ── 6. PORTAL LMS TAB (portal-tab-lms.php) ─────────────────────────── */
+.aura-ac-portal-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.aura-ac-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px;
+}
+
+.aura-ac-kpi-card {
+    background: var(--ac-surface);
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius-md);
+    padding: 16px;
+}
+
+.aura-ac-kpi-val {
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: var(--ac-text);
+}
+
+.aura-ac-kpi-lbl {
+    font-size: 0.82rem;
+    color: var(--ac-text-muted);
+}
+
+.aura-ac-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius-md);
+    background: var(--ac-surface);
+}
+
+.aura-ac-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+}
+
+.aura-ac-table th,
+.aura-ac-table td {
+    padding: 11px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--ac-border-subtle);
+}
+
+.aura-ac-table th {
+    background: var(--ac-surface-alt);
+    font-weight: 700;
+    color: var(--ac-text-muted);
+    font-size: 0.78rem;
+    text-transform: uppercase;
+}
+
+/* ── 7. MODALES Y TOASTS ────────────────────────────────────────────── */
+.aura-ac-modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 99999;
+}
+
+.aura-ac-modal-overlay.is-open {
+    display: flex;
+}
+
+.aura-ac-modal {
+    background: var(--ac-surface);
+    color: var(--ac-text);
+    border: 1px solid var(--ac-border);
+    border-radius: var(--ac-radius-lg);
+    max-width: 720px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: var(--ac-shadow-lg);
+    padding: 22px;
+}
+
+.aura-ac-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--ac-border);
+    margin-bottom: 16px;
+}
+
+.aura-ac-toast-container {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 100000;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 360px;
+}
+
+.aura-ac-toast {
+    background: var(--ac-surface);
+    color: var(--ac-text);
+    border: 1px solid var(--ac-border);
+    border-left: 4px solid var(--ac-primary);
+    border-radius: var(--ac-radius-sm);
+    padding: 12px 16px;
+    box-shadow: var(--ac-shadow-lg);
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.aura-ac-toast--success { border-left-color: var(--ac-emerald); }
+.aura-ac-toast--error   { border-left-color: var(--ac-red); }
+.aura-ac-toast--warning { border-left-color: var(--ac-amber); }

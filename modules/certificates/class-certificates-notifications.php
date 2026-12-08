@@ -86,13 +86,8 @@ class Aura_Certificates_Notifications {
             $attachments[] = $data['pdf_path'];
         }
 
-        wp_mail( $data['student_email'], $subject, $body, $headers, $attachments );
-
-        // Si hay integración con Aura_Notifications, también pasa por allí
-        if ( class_exists( 'Aura_Notifications' ) ) {
-            Aura_Notifications::send_email( $data['student_email'], $subject, $body, [
-                'attachments' => $attachments,
-            ] );
+        if ( ! empty( $data['student_email'] ) ) {
+            wp_mail( $data['student_email'], $subject, $body, $headers, $attachments );
         }
     }
 
