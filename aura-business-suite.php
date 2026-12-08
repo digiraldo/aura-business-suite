@@ -301,6 +301,7 @@ require_once AURA_PLUGIN_DIR . 'modules/common/class-page-manager.php';
         require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-notifications.php';
         require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-reports.php';
         require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-bundle.php';
+        require_once AURA_PLUGIN_DIR . 'modules/academy/class-academy-tutor-importer.php';
         require_once AURA_PLUGIN_DIR . 'modules/academy/api/class-academy-rest-courses.php';
         require_once AURA_PLUGIN_DIR . 'modules/academy/api/class-academy-rest-player.php';
         require_once AURA_PLUGIN_DIR . 'modules/academy/api/class-academy-rest-quizzes.php';

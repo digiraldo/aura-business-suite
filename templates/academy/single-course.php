@@ -203,6 +203,41 @@ $type_icons = array(
 				</div>
 			<?php endif; ?>
 
+			<?php
+			$c_settings = is_array( $course->settings ?? null ) ? $course->settings : array();
+			$benefits   = array_values( array_filter( array_map( 'trim', preg_split( '/\r\n|\r|\n/', (string) ( $c_settings['benefits'] ?? '' ) ) ) ) );
+			$reqs_list  = array_values( array_filter( array_map( 'trim', preg_split( '/\r\n|\r|\n/', (string) ( $c_settings['requirements'] ?? '' ) ) ) ) );
+			$audience   = array_values( array_filter( array_map( 'trim', preg_split( '/\r\n|\r|\n/', (string) ( $c_settings['target_audience'] ?? '' ) ) ) ) );
+			if ( ! empty( $benefits ) || ! empty( $reqs_list ) || ! empty( $audience ) ) :
+				?>
+				<div class="aura-ac-card">
+					<?php if ( ! empty( $benefits ) ) : ?>
+						<h2 style="margin-top:0;font-size:1.15rem;"><?php esc_html_e( '¿Qué aprenderás?', 'aura-suite' ); ?></h2>
+						<ul style="margin:0 0 16px;padding-left:18px;display:flex;flex-direction:column;gap:6px;">
+							<?php foreach ( $benefits as $bf ) : ?>
+								<li><?php echo esc_html( $bf ); ?></li>
+							<?php endforeach; ?>
+						</ul>
+					<?php endif; ?>
+					<?php if ( ! empty( $reqs_list ) ) : ?>
+						<h3 style="margin:0 0 8px;font-size:1.05rem;"><?php esc_html_e( 'Requisitos', 'aura-suite' ); ?></h3>
+						<ul style="margin:0 0 16px;padding-left:18px;display:flex;flex-direction:column;gap:4px;">
+							<?php foreach ( $reqs_list as $rq ) : ?>
+								<li><?php echo esc_html( $rq ); ?></li>
+							<?php endforeach; ?>
+						</ul>
+					<?php endif; ?>
+					<?php if ( ! empty( $audience ) ) : ?>
+						<h3 style="margin:0 0 8px;font-size:1.05rem;"><?php esc_html_e( '¿A quién va dirigido?', 'aura-suite' ); ?></h3>
+						<ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;">
+							<?php foreach ( $audience as $au ) : ?>
+								<li><?php echo esc_html( $au ); ?></li>
+							<?php endforeach; ?>
+						</ul>
+					<?php endif; ?>
+				</div>
+			<?php endif; ?>
+
 			<!-- Prerrequisitos -->
 			<?php if ( ! empty( $course->prerequisites ) ) : ?>
 				<div class="aura-ac-card">

@@ -1896,6 +1896,41 @@
 				$( '#aura-aca-settings-spinner' ).removeClass( 'is-active' );
 			} );
 		} );
+
+		$( '#aura-aca-tutor-import-btn' ).on( 'click', function () {
+			var input = document.getElementById( 'aca_tutor_import_file' );
+			if ( ! input || ! input.files || ! input.files.length ) {
+				toast( 'Selecciona un archivo .ZIP o .JSON de Tutor LMS.', 'warning' );
+				return;
+			}
+			var fd = new FormData();
+			fd.append( 'file', input.files[0] );
+			fd.append( 'on_conflict', $( '#aca_tutor_conflict' ).val() || 'update' );
+			fd.append( 'download_media', $( '#aca_tutor_download_media' ).is( ':checked' ) ? '1' : '0' );
+			fd.append( 'import_enrollments', $( '#aca_tutor_import_enrollments' ).is( ':checked' ) ? '1' : '0' );
+
+			var $btn = $( this ).prop( 'disabled', true );
+			$( '#aura-aca-tutor-import-spinner' ).addClass( 'is-active' );
+			$( '#aura-aca-tutor-import-result' ).hide().empty();
+
+			$.ajax( {
+				url: API_BASE + 'import-tutor',
+				method: 'POST',
+				headers: { 'X-WP-Nonce': NONCE },
+				data: fd,
+				processData: false,
+				contentType: false
+			} ).done( function ( res ) {
+				toast( res.message || 'Migración completada.', 'success' );
+				$( '#aura-aca-tutor-import-result' ).text( res.message || 'Migración completada.' ).show();
+				input.value = '';
+			} ).fail( function ( jqXHR ) {
+				toast( extractError( jqXHR ), 'error' );
+			} ).always( function () {
+				$btn.prop( 'disabled', false );
+				$( '#aura-aca-tutor-import-spinner' ).removeClass( 'is-active' );
+			} );
+		} );
 	}
 
 	// ── Arranque según pantalla ──────────────────────────────────────────────

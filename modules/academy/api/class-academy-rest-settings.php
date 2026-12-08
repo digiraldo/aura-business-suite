@@ -73,6 +73,12 @@ class Aura_Academy_Rest_Settings {
 			'callback'            => array( __CLASS__, 'get_financial_categories' ),
 			'permission_callback' => array( __CLASS__, 'can_manage' ),
 		) );
+
+		register_rest_route( $ns, '/academy/import-tutor', array(
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => array( __CLASS__, 'import_tutor' ),
+			'permission_callback' => array( __CLASS__, 'can_manage' ),
+		) );
 	}
 
 	public static function can_manage(): bool {
@@ -161,6 +167,42 @@ class Aura_Academy_Rest_Settings {
 		}
 
 		return new WP_REST_Response( $result, 200 );
+	}
+
+	public static function import_tutor( WP_REST_Request $request ): WP_REST_Response {
+		if ( ! class_exists( 'Aura_Academy_Tutor_Importer' ) ) {
+			return new WP_REST_Response( array( 'message' => __( 'Importador de Tutor LMS no disponible.', 'aura-suite' ) ), 500 );
+		}
+
+		$files   = $request->get_file_params();
+		$params  = $request->get_params();
+		$options = array(
+			'on_conflict'        => sanitize_key( (string) ( $params['on_conflict'] ?? 'update' ) ),
+			'download_media'     => ! array_key_exists( 'download_media', $params ) || ! empty( $params['download_media'] ) && '0' !== (string) $params['download_media'] && 'false' !== (string) $params['download_media'],
+			'import_enrollments' => ! empty( $params['import_enrollments'] ) && '0' !== (string) $params['import_enrollments'] && 'false' !== (string) $params['import_enrollments'],
+		);
+
+		$file = $files['file'] ?? null;
+		if ( ! empty( $file['tmp_name'] ) && file_exists( $file['tmp_name'] ) ) {
+			$res = Aura_Academy_Tutor_Importer::import_from_file( (string) $file['tmp_name'], (string) ( $file['name'] ?? '' ), $options );
+		} else {
+			return new WP_REST_Response( array( 'message' => __( 'Adjunta un paquete .ZIP o archivo .JSON exportado de Tutor LMS.', 'aura-suite' ) ), 400 );
+		}
+
+		if ( is_wp_error( $res ) ) {
+			return new WP_REST_Response( array( 'message' => $res->get_error_message(), 'code' => $res->get_error_code() ), 400 );
+		}
+
+		$msg = sprintf(
+			/* translators: 1: cursos, 2: secciones, 3: lecciones, 4: quizzes */
+			__( 'Migración Tutor LMS completada: %1$d curso(s), %2$d secciones, %3$d lecciones, %4$d quizzes.', 'aura-suite' ),
+			(int) $res['total_courses'],
+			(int) $res['total_sections'],
+			(int) $res['total_lessons'],
+			(int) $res['total_quizzes']
+		);
+
+		return new WP_REST_Response( array_merge( array( 'success' => true, 'message' => $msg ), $res ), 200 );
 	}
 
 	private static function cast( $value, string $type, $default ) {

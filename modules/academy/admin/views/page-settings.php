@@ -377,6 +377,50 @@ if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->prefix . 'aur
 							</a>
 						</div>
 					</div>
+
+					<div class="aura-glass-card aura-aca-stcard" style="margin-top:18px;">
+						<div class="aura-aca-stpanel-header" style="margin-bottom:12px;">
+							<span class="dashicons dashicons-migrate"></span>
+							<div>
+								<h3 style="margin:0;"><?php esc_html_e( 'Importador Directo desde Tutor LMS (.ZIP / .JSON)', 'aura-suite' ); ?></h3>
+								<p style="margin:4px 0 0;"><?php esc_html_e( 'Migra cursos, temas, lecciones, vídeos (YouTube/Vimeo/HTML5/VideoPress), portadas a la Biblioteca de Medios y quizzes desde un paquete exportado de Tutor LMS.', 'aura-suite' ); ?></p>
+							</div>
+						</div>
+						<div class="aura-aca-form-grid">
+							<div class="aura-aca-form-field">
+								<label for="aca_tutor_import_file"><?php esc_html_e( 'Paquete .ZIP o archivo .JSON de curso', 'aura-suite' ); ?></label>
+								<input type="file" id="aca_tutor_import_file" class="form-control" accept=".zip,.json">
+							</div>
+							<div class="aura-aca-form-field">
+								<label for="aca_tutor_conflict"><?php esc_html_e( 'Si el curso ya existe (mismo slug)', 'aura-suite' ); ?></label>
+								<select id="aca_tutor_conflict" class="form-select">
+									<option value="update"><?php esc_html_e( 'Actualizar curso y currículum', 'aura-suite' ); ?></option>
+									<option value="skip"><?php esc_html_e( 'Omitir si ya existe', 'aura-suite' ); ?></option>
+									<option value="duplicate"><?php esc_html_e( 'Crear copia nueva', 'aura-suite' ); ?></option>
+								</select>
+							</div>
+						</div>
+						<div style="display:flex;gap:18px;flex-wrap:wrap;margin:10px 0 14px;">
+							<label class="aura-aca-toggle">
+								<input type="checkbox" id="aca_tutor_download_media" value="1" checked>
+								<span class="aura-aca-toggle__track"></span>
+								<span><?php esc_html_e( 'Descargar e importar imágenes/portadas a Biblioteca de Medios', 'aura-suite' ); ?></span>
+							</label>
+							<label class="aura-aca-toggle">
+								<input type="checkbox" id="aca_tutor_import_enrollments" value="1">
+								<span class="aura-aca-toggle__track"></span>
+								<span><?php esc_html_e( 'Importar también alumnos y avance (enrollments.json)', 'aura-suite' ); ?></span>
+							</label>
+						</div>
+						<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+							<button type="button" id="aura-aca-tutor-import-btn" class="btn btn-indigo btn-shimmer btn-lift">
+								<span class="dashicons dashicons-database-import"></span>
+								<span><?php esc_html_e( 'Importar desde Tutor LMS', 'aura-suite' ); ?></span>
+							</button>
+							<span class="spinner" id="aura-aca-tutor-import-spinner" style="float:none;"></span>
+						</div>
+						<div id="aura-aca-tutor-import-result" class="alert-card alert-success" style="display:none;margin-top:14px;"></div>
+					</div>
 				</div>
 				<?php endif; ?>
 
