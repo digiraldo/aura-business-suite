@@ -117,7 +117,10 @@ $settings_url  = admin_url( 'admin.php?page=aura-vehicles-settings' );
 
             <!-- Operación -->
             <div class="aura-audit-filter-group">
-                <label for="aura-aud-op"><?php esc_html_e( 'Operación', 'aura-suite' ); ?></label>
+                <label for="aura-aud-op" class="aura-veh-label-flex">
+                    <span><?php esc_html_e( 'Operación', 'aura-suite' ); ?></span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Tipo de evento auditado: alta, edición, salida, retorno, fotos o exportación.', 'aura-suite' ); ?>">?</span>
+                </label>
                 <div class="input-group">
                     <span class="input-group-text">⚙️</span>
                     <select id="aura-aud-op" class="form-select">
@@ -135,7 +138,10 @@ $settings_url  = admin_url( 'admin.php?page=aura-vehicles-settings' );
 
             <!-- Usuario -->
             <div class="aura-audit-filter-group">
-                <label for="aura-aud-user"><?php esc_html_e( 'Usuario', 'aura-suite' ); ?></label>
+                <label for="aura-aud-user" class="aura-veh-label-flex">
+                    <span><?php esc_html_e( 'Usuario', 'aura-suite' ); ?></span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Filtra las acciones ejecutadas por un usuario específico de WordPress.', 'aura-suite' ); ?>">?</span>
+                </label>
                 <div class="input-group">
                     <span class="input-group-text">👤</span>
                     <select id="aura-aud-user" class="form-select">
@@ -217,13 +223,38 @@ $settings_url  = admin_url( 'admin.php?page=aura-vehicles-settings' );
             <table class="aura-table table-row-hover-lift widefat" id="aura-aud-table">
                 <thead>
                     <tr>
-                        <th style="width:140px;"><?php esc_html_e( 'Fecha / Hora', 'aura-suite' ); ?></th>
-                        <th style="width:180px;"><?php esc_html_e( 'Operación', 'aura-suite' ); ?></th>
+                        <th style="width:140px;">
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Fecha / Hora', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Marca temporal exacta en que se registró el evento.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
+                        <th style="width:180px;">
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Operación', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Acción realizada dentro del módulo de Vehículos.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
                         <th style="width:140px;"><?php esc_html_e( 'Usuario', 'aura-suite' ); ?></th>
-                        <th style="width:100px;"><?php esc_html_e( 'Entidad', 'aura-suite' ); ?></th>
+                        <th style="width:100px;">
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Entidad', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Objeto afectado (vehículo, salida, mantenimiento, catálogo, reporte).', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
                         <th style="width:60px;"><?php esc_html_e( 'ID', 'aura-suite' ); ?></th>
-                        <th style="width:110px;"><?php esc_html_e( 'IP', 'aura-suite' ); ?></th>
-                        <th><?php esc_html_e( 'Detalles', 'aura-suite' ); ?></th>
+                        <th style="width:110px;">
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'IP', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Dirección IP de origen desde la que se ejecutó la solicitud.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Detalles', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Resumen e inspector JSON completo con los datos anteriores/nuevos.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
                     </tr>
                 </thead>
                 <tbody id="aura-aud-tbody">
@@ -276,7 +307,10 @@ $settings_url  = admin_url( 'admin.php?page=aura-vehicles-settings' );
             <div class="aura-modal-body">
                 <p><?php esc_html_e( 'Se eliminarán permanentemente todos los registros de auditoría anteriores al período indicado.', 'aura-suite' ); ?></p>
                 <div class="aura-audit-filter-group" style="margin:14px 0;">
-                    <label for="aura-aud-cleanup-days"><strong><?php esc_html_e( 'Eliminar registros anteriores a:', 'aura-suite' ); ?></strong></label>
+                    <label for="aura-aud-cleanup-days" class="aura-veh-label-flex">
+                        <strong><?php esc_html_e( 'Eliminar registros anteriores a:', 'aura-suite' ); ?></strong>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'El valor predeterminado proviene de la retención configurada en Configuración > Auditoría.', 'aura-suite' ); ?>">?</span>
+                    </label>
                     <div class="input-group" style="max-width:200px;margin-top:6px;">
                         <input type="number" id="aura-aud-cleanup-days" class="form-control" value="90" min="7" max="3650">
                         <span class="input-group-text"><?php esc_html_e( 'días', 'aura-suite' ); ?></span>

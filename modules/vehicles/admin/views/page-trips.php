@@ -153,14 +153,54 @@ $header_actions[] = array(
             <table id="aura-trips-table" class="aura-table table-row-hover-lift widefat aura-trips-table-structured">
                 <thead>
                     <tr>
-                        <th><?php esc_html_e( 'Vehículo', 'aura-suite' ); ?></th>
-                        <th><?php esc_html_e( 'Tipo', 'aura-suite' ); ?></th>
-                        <th><?php esc_html_e( 'Responsable / Cliente', 'aura-suite' ); ?></th>
-                        <th><?php esc_html_e( 'Destino', 'aura-suite' ); ?></th>
-                        <th><?php esc_html_e( 'Salida', 'aura-suite' ); ?></th>
-                        <th><?php esc_html_e( 'Retorno', 'aura-suite' ); ?></th>
-                        <th><?php esc_html_e( 'KM', 'aura-suite' ); ?></th>
-                        <th><?php esc_html_e( 'Estado', 'aura-suite' ); ?></th>
+                        <th>
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Vehículo', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Placa, marca y modelo del vehículo asignado a la salida.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Tipo', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Modalidad de salida: Renta externa, Encargo, Mantenimiento u Otro.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Responsable / Cliente', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Persona, usuario o cliente responsable del vehículo durante el trayecto.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Destino', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Lugar de destino o descripción resumida del trabajo/mantenimiento.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Salida', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Fecha y hora en que se despachó el vehículo.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Retorno', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Fecha y hora en que regresó o fue cerrado el registro.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'KM', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Kilómetros recorridos calculados entre el odómetro de retorno y salida.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Estado', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Activa (en curso), Retornada (finalizada) o Cancelada.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
                         <th><?php esc_html_e( 'Acciones', 'aura-suite' ); ?></th>
                     </tr>
                 </thead>
@@ -179,10 +219,15 @@ wp_enqueue_script( 'datatables-responsive-js', 'https://cdn.datatables.net/respo
 $module_url = AURA_PLUGIN_URL . 'modules/vehicles/';
 $module_dir = AURA_PLUGIN_DIR . 'modules/vehicles/';
 
+$trips_deps = array( 'jquery', 'aura-ui-core', 'datatables-responsive-js' );
+if ( wp_script_is( 'aura-third-party-selector', 'registered' ) ) {
+    $trips_deps[] = 'aura-third-party-selector';
+}
+
 wp_enqueue_script(
     'aura-veh-trips',
     $module_url . 'assets/js/vehicle-trips.js',
-    array( 'jquery', 'datatables-responsive-js' ),
+    $trips_deps,
     filemtime( $module_dir . 'assets/js/vehicle-trips.js' ),
     true
 );
@@ -262,10 +307,14 @@ $trips_cfg = wp_json_encode( array(
             <div class="aura-veh-form-section-title">
                 <span class="dashicons dashicons-car"></span>
                 <?php esc_html_e( 'Datos de la salida', 'aura-suite' ); ?>
+                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Información base del despacho: vehículo, área que lo utiliza, horario, odómetro y combustible.', 'aura-suite' ); ?>">?</span>
             </div>
             <div class="aura-veh-form-row">
                 <div class="aura-veh-form-col" style="flex:2 1 260px;">
-                    <label for="trip-vehicle-picker-trigger"><strong><?php esc_html_e( 'Vehículo *', 'aura-suite' ); ?></strong></label>
+                    <label for="trip-vehicle-picker-trigger" class="aura-veh-label-flex">
+                        <strong><?php esc_html_e( 'Vehículo *', 'aura-suite' ); ?></strong>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Abre el selector visual con fotografía, placa, último odómetro y color del área principal del vehículo.', 'aura-suite' ); ?>">?</span>
+                    </label>
                     <select id="trip-vehicle_id" name="vehicle_id" required style="display:none;" aria-hidden="true" tabindex="-1">
                         <option value=""><?php esc_html_e( '— Seleccionar —', 'aura-suite' ); ?></option>
                     </select>
@@ -285,8 +334,9 @@ $trips_cfg = wp_json_encode( array(
                     <div id="trip-vehicle-info" class="aura-trips-vehicle-info" style="display:none;"></div>
                 </div>
                 <div class="aura-veh-form-col" style="flex:1 1 220px;">
-                    <label for="trip-area_id">
+                    <label for="trip-area_id" class="aura-veh-label-flex">
                         <strong><?php esc_html_e( 'Área que usa el vehículo', 'aura-suite' ); ?></strong>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Indica qué área solicita o utilizará el vehículo en esta salida (puede ser distinta al área a la que pertenece).', 'aura-suite' ); ?>">?</span>
                     </label>
                     <div class="aura-trips-area-select-wrap">
                         <span id="trip-area-color-dot" class="aura-trips-area-color-dot" style="background-color:#94a3b8;" aria-hidden="true"></span>
@@ -304,11 +354,17 @@ $trips_cfg = wp_json_encode( array(
             </div>
             <div class="aura-veh-form-row">
                 <div class="aura-veh-form-col">
-                    <label for="trip-departure_datetime"><strong><?php esc_html_e( 'Fecha / hora de salida *', 'aura-suite' ); ?></strong></label>
+                    <label for="trip-departure_datetime" class="aura-veh-label-flex">
+                        <strong><?php esc_html_e( 'Fecha / hora de salida *', 'aura-suite' ); ?></strong>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Momento exacto en que el vehículo inicia la salida.', 'aura-suite' ); ?>">?</span>
+                    </label>
                     <input type="datetime-local" id="trip-departure_datetime" name="departure_datetime" required>
                 </div>
                 <div class="aura-veh-form-col">
-                    <label for="trip-departure_odometer"><strong><?php esc_html_e( 'Odómetro salida *', 'aura-suite' ); ?></strong></label>
+                    <label for="trip-departure_odometer" class="aura-veh-label-flex">
+                        <strong><?php esc_html_e( 'Odómetro salida *', 'aura-suite' ); ?></strong>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Se precarga automáticamente con el mayor kilometraje registrado entre el vehículo y su último retorno.', 'aura-suite' ); ?>">?</span>
+                    </label>
                     <div class="aura-trips-input-unit-wrap">
                         <input type="number" id="trip-departure_odometer" name="departure_odometer" min="0" step="1" inputmode="numeric" value="0">
                         <span class="aura-trips-input-unit">km</span>
@@ -316,7 +372,10 @@ $trips_cfg = wp_json_encode( array(
                     <small id="trip-odometer-hint" class="aura-veh-field-hint"><?php esc_html_e( 'Se completará automáticamente con el último kilometraje registrado.', 'aura-suite' ); ?></small>
                 </div>
                 <div class="aura-veh-form-col">
-                    <label for="trip-departure_fuel"><strong><?php esc_html_e( 'Nivel de combustible salida', 'aura-suite' ); ?></strong></label>
+                    <label for="trip-departure_fuel" class="aura-veh-label-flex">
+                        <strong><?php esc_html_e( 'Nivel de combustible salida', 'aura-suite' ); ?></strong>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Nivel aproximado del tanque al entregar el vehículo para compararlo en el check-in.', 'aura-suite' ); ?>">?</span>
+                    </label>
                     <select id="trip-departure_fuel" name="departure_fuel">
                         <option value="0"><?php esc_html_e( 'Vacío', 'aura-suite' ); ?></option>
                         <option value="25"><?php esc_html_e( '1/4', 'aura-suite' ); ?></option>
@@ -346,6 +405,7 @@ $trips_cfg = wp_json_encode( array(
             <div class="aura-veh-form-section-title">
                 <span class="dashicons dashicons-tag"></span>
                 <?php esc_html_e( 'Tipo de salida', 'aura-suite' ); ?>
+                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'El tipo seleccionado determina los campos requeridos y si el QR permite operación pública o solo usuarios con sesión.', 'aura-suite' ); ?>">?</span>
             </div>
             <div class="aura-trips-type-cards">
                 <button type="button" class="aura-trips-type-card" data-type="rental">
@@ -383,12 +443,23 @@ $trips_cfg = wp_json_encode( array(
                 <div class="aura-veh-form-section-title">
                     <span class="dashicons dashicons-businessman"></span>
                     <?php esc_html_e( 'Datos del cliente (Renta)', 'aura-suite' ); ?>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Alquiler externo con tarifa por km. Requiere sesión iniciada al recibir la devolución por QR.', 'aura-suite' ); ?>">?</span>
                 </div>
 
-                <?php if ( class_exists( 'Aura_Contact_Selector' ) ) : ?>
                 <div class="aura-veh-form-row" style="margin-bottom:12px;">
                     <div class="aura-veh-form-col" style="flex:1 1 100%;">
-                        <label><strong><?php esc_html_e( 'Buscar Cliente en Contactos', 'aura-suite' ); ?></strong></label>
+                        <div class="aura-veh-label-with-action">
+                            <label class="aura-veh-label-flex">
+                                <strong><?php esc_html_e( 'Buscar Cliente en Contactos o Terceros', 'aura-suite' ); ?></strong>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Busca rápidamente un contacto CRM o abre el explorador visual de Terceros para autorellenar datos del cliente.', 'aura-suite' ); ?>">?</span>
+                            </label>
+                            <button type="button" id="trip-btn-client-explorer" class="btn btn-glass btn-xs aura-veh-trigger-tp-explorer"
+                                    data-tooltip="<?php esc_attr_e( 'Abrir explorador de Terceros, Clientes o Usuarios para seleccionar', 'aura-suite' ); ?>">
+                                <span class="dashicons dashicons-groups"></span>
+                                <span><?php esc_html_e( 'Explorar Directorio', 'aura-suite' ); ?></span>
+                            </button>
+                        </div>
+                        <?php if ( class_exists( 'Aura_Contact_Selector' ) ) : ?>
                         <?php
                         Aura_Contact_Selector::render( array(
                             'id'          => 'trip-client-contact-selector',
@@ -403,17 +474,23 @@ $trips_cfg = wp_json_encode( array(
                             ),
                         ) );
                         ?>
+                        <?php endif; ?>
                     </div>
                 </div>
-                <?php endif; ?>
 
                 <div class="aura-veh-form-row">
                     <div class="aura-veh-form-col">
-                        <label for="trip-client_name"><strong><?php esc_html_e( 'Cliente *', 'aura-suite' ); ?></strong></label>
+                        <label for="trip-client_name" class="aura-veh-label-flex">
+                            <strong><?php esc_html_e( 'Cliente *', 'aura-suite' ); ?></strong>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Nombre completo o razón social del arrendatario.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <input type="text" id="trip-client_name" name="client_name" class="regular-text" maxlength="150" placeholder="<?php esc_attr_e( 'Nombre del cliente', 'aura-suite' ); ?>">
                     </div>
                     <div class="aura-veh-form-col">
-                        <label for="trip-client_phone"><?php esc_html_e( 'Teléfono', 'aura-suite' ); ?></label>
+                        <label for="trip-client_phone" class="aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Teléfono', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Número de contacto o WhatsApp del cliente durante la renta.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <input type="text" id="trip-client_phone" name="client_phone" class="regular-text" maxlength="20" placeholder="<?php esc_attr_e( 'Ej: +57 300 123 4567', 'aura-suite' ); ?>">
                     </div>
                 </div>
@@ -423,11 +500,17 @@ $trips_cfg = wp_json_encode( array(
                         <input type="email" id="trip-client_email" name="client_email" class="regular-text" maxlength="150">
                     </div>
                     <div class="aura-veh-form-col">
-                        <label for="trip-client_document"><?php esc_html_e( 'Documento', 'aura-suite' ); ?></label>
+                        <label for="trip-client_document" class="aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Documento', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Cédula, NIT o documento de identificación del cliente.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <input type="text" id="trip-client_document" name="client_document" class="regular-text" maxlength="50">
                     </div>
                     <div class="aura-veh-form-col">
-                        <label for="trip-rate_per_km"><?php esc_html_e( 'Tarifa por km', 'aura-suite' ); ?></label>
+                        <label for="trip-rate_per_km" class="aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Tarifa por km', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Valor cobrado por kilómetro recorrido; se precarga desde la tarifa del vehículo o configuración global.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <input type="number" id="trip-rate_per_km" name="rate_per_km" min="0" step="0.01" value="0.00" class="small-text">
                     </div>
                 </div>
@@ -438,12 +521,16 @@ $trips_cfg = wp_json_encode( array(
                 <div class="aura-veh-form-section-title">
                     <span id="trip-section-errand-icon" class="dashicons dashicons-clipboard"></span>
                     <span id="trip-section-errand-title"><?php esc_html_e( 'Datos del encargo', 'aura-suite' ); ?></span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Asigna el conductor o usuario responsable, destino y motivo del desplazamiento.', 'aura-suite' ); ?>">?</span>
                 </div>
 
                 <?php if ( class_exists( 'Aura_Contact_Selector' ) ) : ?>
                 <div class="aura-veh-form-row" style="margin-bottom:12px;">
                     <div class="aura-veh-form-col" style="flex:1 1 100%;">
-                        <label><strong><?php esc_html_e( 'Buscar Responsable / Conductor en Contactos', 'aura-suite' ); ?></strong></label>
+                        <label class="aura-veh-label-flex">
+                            <strong><?php esc_html_e( 'Buscar Responsable / Conductor en Contactos', 'aura-suite' ); ?></strong>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Selecciona un contacto registrado para completar automáticamente su nombre y usuario asociado.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <?php
                         Aura_Contact_Selector::render( array(
                             'id'          => 'trip-responsible-contact-selector',
@@ -461,25 +548,44 @@ $trips_cfg = wp_json_encode( array(
 
                 <div class="aura-veh-form-row">
                     <div class="aura-veh-form-col">
-                        <label for="trip-responsible_name"><strong><?php esc_html_e( 'Responsable *', 'aura-suite' ); ?></strong></label>
+                        <label for="trip-responsible_name" class="aura-veh-label-flex">
+                            <strong><?php esc_html_e( 'Responsable *', 'aura-suite' ); ?></strong>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Nombre de la persona a cargo del vehículo durante este encargo o salida.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <input type="text" id="trip-responsible_name" name="responsible_name" class="regular-text" maxlength="150" placeholder="<?php esc_attr_e( 'Nombre del responsable', 'aura-suite' ); ?>">
                     </div>
                     <div class="aura-veh-form-col">
-                        <label for="trip-assigned_to"><?php esc_html_e( 'Usuario asignado', 'aura-suite' ); ?></label>
-                        <select id="trip-assigned_to" name="assigned_to">
-                            <option value="0"><?php esc_html_e( '— Sin asignar —', 'aura-suite' ); ?></option>
-                        </select>
+                        <label for="trip-assigned_to" class="aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Usuario asignado', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Usuario de WordPress asignado a la salida. Usa el botón Explorar Usuarios para buscar por rol, área o nombre.', 'aura-suite' ); ?>">?</span>
+                        </label>
+                        <div class="input-group aura-veh-user-input-group">
+                            <select id="trip-assigned_to" name="assigned_to" class="form-select">
+                                <option value="0"><?php esc_html_e( '— Sin asignar —', 'aura-suite' ); ?></option>
+                            </select>
+                            <button type="button" id="trip-btn-user-explorer" class="btn btn-glass aura-veh-trigger-user-explorer"
+                                    data-tooltip="<?php esc_attr_e( 'Abrir explorador visual de usuarios con filtros por rol y área', 'aura-suite' ); ?>">
+                                <span class="dashicons dashicons-admin-users"></span>
+                                <span><?php esc_html_e( 'Explorar', 'aura-suite' ); ?></span>
+                            </button>
+                        </div>
                     </div>
                 </div>
                 <div class="aura-veh-form-row">
                     <div class="aura-veh-form-col">
-                        <label for="trip-destination"><?php esc_html_e( 'Destino', 'aura-suite' ); ?></label>
+                        <label for="trip-destination" class="aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Destino', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Destinos parametrizados globalmente y por el área seleccionada arriba.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <select id="trip-destination" name="destination" class="regular-text">
                             <option value=""><?php esc_html_e( '— Seleccionar destino —', 'aura-suite' ); ?></option>
                         </select>
                     </div>
                     <div class="aura-veh-form-col">
-                        <label for="trip-purpose"><?php esc_html_e( 'Propósito', 'aura-suite' ); ?></label>
+                        <label for="trip-purpose" class="aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Propósito', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Motivo operativo de la salida cargado desde Catálogos.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <select id="trip-purpose" name="purpose" class="regular-text">
                             <option value=""><?php esc_html_e( '— Seleccionar propósito —', 'aura-suite' ); ?></option>
                         </select>
@@ -487,7 +593,10 @@ $trips_cfg = wp_json_encode( array(
                 </div>
                 <div class="aura-veh-form-row">
                     <div class="aura-veh-form-col" style="flex:1 1 100%;">
-                        <label for="trip-trip_description"><?php esc_html_e( 'Descripción', 'aura-suite' ); ?></label>
+                        <label for="trip-trip_description" class="aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Descripción', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Observaciones o instrucciones adicionales de ruta.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <textarea id="trip-trip_description" name="trip_description" rows="2" class="large-text"></textarea>
                     </div>
                 </div>
@@ -498,12 +607,23 @@ $trips_cfg = wp_json_encode( array(
                 <div class="aura-veh-form-section-title">
                     <span class="dashicons dashicons-admin-tools"></span>
                     <?php esc_html_e( 'Datos de mantenimiento', 'aura-suite' ); ?>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Registra el ingreso a taller, prioridad y costo estimado. El vehículo pasa a estado En Mantenimiento.', 'aura-suite' ); ?>">?</span>
                 </div>
 
-                <?php if ( class_exists( 'Aura_Contact_Selector' ) ) : ?>
                 <div class="aura-veh-form-row" style="margin-bottom:12px;">
                     <div class="aura-veh-form-col" style="flex:1 1 100%;">
-                        <label><strong><?php esc_html_e( 'Buscar Proveedor / Taller en Contactos', 'aura-suite' ); ?></strong></label>
+                        <div class="aura-veh-label-with-action">
+                            <label class="aura-veh-label-flex">
+                                <strong><?php esc_html_e( 'Buscar Proveedor / Taller en Contactos o Terceros', 'aura-suite' ); ?></strong>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Busca el taller en Contactos CRM o ábrelo desde el Explorador de Terceros.', 'aura-suite' ); ?>">?</span>
+                            </label>
+                            <button type="button" id="trip-btn-provider-explorer" class="btn btn-glass btn-xs aura-veh-trigger-provider-explorer"
+                                    data-tooltip="<?php esc_attr_e( 'Abrir explorador de empresas y proveedores en Terceros', 'aura-suite' ); ?>">
+                                <span class="dashicons dashicons-building"></span>
+                                <span><?php esc_html_e( 'Explorar Proveedores', 'aura-suite' ); ?></span>
+                            </button>
+                        </div>
+                        <?php if ( class_exists( 'Aura_Contact_Selector' ) ) : ?>
                         <?php
                         Aura_Contact_Selector::render( array(
                             'id'          => 'trip-provider-contact-selector',
@@ -516,13 +636,16 @@ $trips_cfg = wp_json_encode( array(
                             ),
                         ) );
                         ?>
+                        <?php endif; ?>
                     </div>
                 </div>
-                <?php endif; ?>
 
                 <div class="aura-veh-form-row">
                     <div class="aura-veh-form-col">
-                        <label for="trip-maint_subtype"><?php esc_html_e( 'Subtipo', 'aura-suite' ); ?></label>
+                        <label for="trip-maint_subtype" class="aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Subtipo', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Preventivo (rutina programada), Correctivo (falla/reparación) o Inspección.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <select id="trip-maint_subtype" name="maint_subtype">
                             <option value="preventive"><?php esc_html_e( 'Preventivo', 'aura-suite' ); ?></option>
                             <option value="corrective"><?php esc_html_e( 'Correctivo', 'aura-suite' ); ?></option>
@@ -530,7 +653,10 @@ $trips_cfg = wp_json_encode( array(
                         </select>
                     </div>
                     <div class="aura-veh-form-col">
-                        <label for="trip-maint_priority"><?php esc_html_e( 'Prioridad', 'aura-suite' ); ?></label>
+                        <label for="trip-maint_priority" class="aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Prioridad', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Nivel de urgencia operativa de la intervención en taller.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <select id="trip-maint_priority" name="maint_priority">
                             <option value="low"><?php esc_html_e( 'Baja', 'aura-suite' ); ?></option>
                             <option value="medium" selected><?php esc_html_e( 'Media', 'aura-suite' ); ?></option>
@@ -539,7 +665,10 @@ $trips_cfg = wp_json_encode( array(
                         </select>
                     </div>
                     <div class="aura-veh-form-col">
-                        <label for="trip-maint_estimated_cost"><?php esc_html_e( 'Costo estimado', 'aura-suite' ); ?></label>
+                        <label for="trip-maint_estimated_cost" class="aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Costo estimado', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Presupuesto referencial antes de liquidar el costo real en el check-in.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <input type="number" id="trip-maint_estimated_cost" name="maint_estimated_cost" min="0" step="0.01" value="0.00" class="small-text">
                     </div>
                 </div>
@@ -555,7 +684,10 @@ $trips_cfg = wp_json_encode( array(
                 </div>
                 <div class="aura-veh-form-row">
                     <div class="aura-veh-form-col" style="flex:1 1 100%;">
-                        <label for="trip-maint_description"><strong><?php esc_html_e( 'Descripción del trabajo *', 'aura-suite' ); ?></strong></label>
+                        <label for="trip-maint_description" class="aura-veh-label-flex">
+                            <strong><?php esc_html_e( 'Descripción del trabajo *', 'aura-suite' ); ?></strong>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Detalla los trabajos solicitados, repuestos o diagnóstico requerido.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <textarea id="trip-maint_description" name="maint_description" rows="2" class="large-text"></textarea>
                     </div>
                 </div>
@@ -597,15 +729,24 @@ $trips_cfg = wp_json_encode( array(
 
             <div class="aura-veh-form-row">
                 <div class="aura-veh-form-col">
-                    <label for="checkin-return_datetime"><strong><?php esc_html_e( 'Fecha / hora de retorno *', 'aura-suite' ); ?></strong></label>
+                    <label for="checkin-return_datetime" class="aura-veh-label-flex">
+                        <strong><?php esc_html_e( 'Fecha / hora de retorno *', 'aura-suite' ); ?></strong>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Fecha y hora en que regresa el vehículo y se cierra la salida.', 'aura-suite' ); ?>">?</span>
+                    </label>
                     <input type="datetime-local" id="checkin-return_datetime" name="return_datetime" required>
                 </div>
                 <div class="aura-veh-form-col">
-                    <label for="checkin-return_odometer"><strong><?php esc_html_e( 'Odómetro retorno *', 'aura-suite' ); ?></strong></label>
+                    <label for="checkin-return_odometer" class="aura-veh-label-flex">
+                        <strong><?php esc_html_e( 'Odómetro retorno *', 'aura-suite' ); ?></strong>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Kilometraje actual al recibir el vehículo; debe ser mayor o igual al odómetro de salida.', 'aura-suite' ); ?>">?</span>
+                    </label>
                     <input type="number" id="checkin-return_odometer" name="return_odometer" min="0" value="0">
                 </div>
                 <div class="aura-veh-form-col">
-                    <label for="checkin-return_fuel"><strong><?php esc_html_e( 'Nivel de combustible retorno', 'aura-suite' ); ?></strong></label>
+                    <label for="checkin-return_fuel" class="aura-veh-label-flex">
+                        <strong><?php esc_html_e( 'Nivel de combustible retorno', 'aura-suite' ); ?></strong>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Estado actual del combustible al recibir el vehículo.', 'aura-suite' ); ?>">?</span>
+                    </label>
                     <select id="checkin-return_fuel" name="return_fuel">
                         <option value=""><?php esc_html_e( '— Seleccionar —', 'aura-suite' ); ?></option>
                         <option value="0"><?php esc_html_e( 'Vacío', 'aura-suite' ); ?></option>
@@ -631,7 +772,7 @@ $trips_cfg = wp_json_encode( array(
             </div>
 
             <!-- Preview KM + total (para rental) -->
-            <div id="aura-checkin-preview" style="background:#f0f7ff;border:1px solid #2271b1;border-radius:4px;padding:10px 14px;margin:8px 0;display:none;">
+            <div id="aura-checkin-preview" class="alert-card alert-info aura-checkin-preview-card" style="margin:8px 0;display:none;">
                 <strong><?php esc_html_e( 'Preview:', 'aura-suite' ); ?></strong>
                 <?php esc_html_e( 'KM recorridos:', 'aura-suite' ); ?> <span id="preview-km">—</span> &nbsp;|&nbsp;
                 <?php esc_html_e( 'Total:', 'aura-suite' ); ?> <span id="preview-total">—</span>
@@ -641,11 +782,17 @@ $trips_cfg = wp_json_encode( array(
             <div id="checkin-section-rental" style="display:none;">
                 <div class="aura-veh-form-row">
                     <div class="aura-veh-form-col">
-                        <label for="checkin-additional_charges"><?php esc_html_e( 'Cargos adicionales', 'aura-suite' ); ?></label>
+                        <label for="checkin-additional_charges" class="aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Cargos adicionales', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Valores extra facturables en la renta (lavado, combustible faltante, peajes).', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <input type="number" id="checkin-additional_charges" name="additional_charges" min="0" step="0.01" value="0.00" class="small-text">
                     </div>
                     <div class="aura-veh-form-col">
-                        <label for="checkin-discounts"><?php esc_html_e( 'Descuentos', 'aura-suite' ); ?></label>
+                        <label for="checkin-discounts" class="aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Descuentos', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Deducciones aplicadas al total calculado de la renta.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <input type="number" id="checkin-discounts" name="discounts" min="0" step="0.01" value="0.00" class="small-text">
                     </div>
                 </div>
@@ -655,16 +802,17 @@ $trips_cfg = wp_json_encode( array(
             <div id="checkin-section-maintenance" style="display:none;">
                 <div class="aura-veh-form-row">
                     <div class="aura-veh-form-col">
-                        <label for="checkin-maint_actual_cost"><?php esc_html_e( 'Costo real', 'aura-suite' ); ?></label>
+                        <label for="checkin-maint_actual_cost" class="aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Costo real', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Monto final facturado por el taller; si el puente financiero está activo creará un egreso.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <input type="number" id="checkin-maint_actual_cost" name="maint_actual_cost" min="0" step="0.01" value="0.00" class="small-text">
                     </div>
                     <div class="aura-veh-form-col">
-                        <div style="display:flex;align-items:baseline;gap:6px;">
-                            <label for="checkin-next_service_interval_km" style="margin:0;"><strong><?php esc_html_e( 'Próximo servicio por km', 'aura-suite' ); ?></strong></label>
-                            <button type="button" class="aura-tooltip-trigger" style="margin:0;" aria-label="Ayuda">?
-                                <span class="aura-tooltip"><?php esc_html_e( 'Indique cada cuántos km se debe realizar el próximo servicio. Se suma al odómetro de retorno ingresado arriba.', 'aura-suite' ); ?></span>
-                            </button>
-                        </div>
+                        <label for="checkin-next_service_interval_km" class="aura-veh-label-flex">
+                            <strong><?php esc_html_e( 'Próximo servicio por km', 'aura-suite' ); ?></strong>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Indique cada cuántos km se debe realizar el próximo servicio. Se suma al odómetro de retorno ingresado arriba.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <input type="number" id="checkin-next_service_interval_km" name="next_service_interval_km" min="0" step="1" value="0" class="small-text">
                         <!-- Cálculo dinámico de próximo servicio -->
                         <!-- Cálculo dinámico de próximo servicio con tooltip mejorado -->
@@ -705,7 +853,10 @@ $trips_cfg = wp_json_encode( array(
             <!-- Gastos para errand / maintenance / other -->
             <div id="checkin-section-expenses" style="display:none;">
                 <hr>
-                <p class="description"><strong><?php esc_html_e( 'Gastos del viaje', 'aura-suite' ); ?></strong></p>
+                <p class="description aura-veh-label-flex">
+                    <strong><?php esc_html_e( 'Gastos del viaje', 'aura-suite' ); ?></strong>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Registra combustible, peajes o parqueos; si está habilitado el puente financiero se sincronizan como egresos.', 'aura-suite' ); ?>">?</span>
+                </p>
                 <div id="checkin-expenses-lines"></div>
                 <button type="button" id="checkin-add-expense" class="btn btn-secondary btn-sm">
                     + <?php esc_html_e( 'Agregar gasto', 'aura-suite' ); ?>

@@ -144,15 +144,18 @@ $cat_colors = array(
         <?php echo 'destination' !== $type ? 'style="display:none"' : ''; ?>
     >
         <div class="aura-cat-panel-header">
-            <p class="aura-cat-panel-desc">
-                <?php
-                $descriptions = array(
-                    'destination' => __( 'Lista de destinos disponibles para registrar en salidas de tipo Encargo. Las áreas pueden tener sus propios destinos adicionales.', 'aura-suite' ),
-                    'purpose'     => __( 'Propósitos o motivos de viaje para salidas de tipo Encargo. Se ven en el formulario de nueva salida.', 'aura-suite' ),
-                    'expense'     => __( 'Tipos de gastos que pueden registrarse al hacer el check-in de una salida. El total se suma automáticamente.', 'aura-suite' ),
-                );
-                echo esc_html( $descriptions[ $type ] );
-                ?>
+            <p class="aura-cat-panel-desc aura-veh-label-flex">
+                <span>
+                    <?php
+                    $descriptions = array(
+                        'destination' => __( 'Lista de destinos disponibles para registrar en salidas de tipo Encargo. Las áreas pueden tener sus propios destinos adicionales.', 'aura-suite' ),
+                        'purpose'     => __( 'Propósitos o motivos de viaje para salidas de tipo Encargo. Se ven en el formulario de nueva salida.', 'aura-suite' ),
+                        'expense'     => __( 'Tipos de gastos que pueden registrarse al hacer el check-in de una salida. El total se suma automáticamente.', 'aura-suite' ),
+                    );
+                    echo esc_html( $descriptions[ $type ] );
+                    ?>
+                </span>
+                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Arrastra el ícono de orden en cada tarjeta para reorganizar cómo aparecen en los formularios de salida y check-in.', 'aura-suite' ); ?>">?</span>
             </p>
             <?php if ( $can_manage ) : ?>
             <button type="button" class="btn btn-indigo btn-shimmer btn-lift aura-cat-btn-new" data-type="<?php echo esc_attr( $type ); ?>">
@@ -200,8 +203,9 @@ $cat_colors = array(
 
                 <!-- Nombre -->
                 <div class="aura-veh-form-field">
-                    <label for="aura-cat-name">
-                        <?php esc_html_e( 'Nombre', 'aura-suite' ); ?> <span class="required">*</span>
+                    <label for="aura-cat-name" class="aura-veh-label-flex">
+                        <span><?php esc_html_e( 'Nombre', 'aura-suite' ); ?> <span class="required">*</span></span>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Texto corto visible en los selectores de Salidas y Check-in.', 'aura-suite' ); ?>">?</span>
                     </label>
                     <div class="input-group">
                         <span class="input-group-text">🏷️</span>
@@ -237,7 +241,10 @@ $cat_colors = array(
 
                 <!-- Color de acento (Estándar Halo Ring + Active Dot Item 17) -->
                 <div class="aura-veh-form-field">
-                    <label><?php esc_html_e( 'Color de énfasis', 'aura-suite' ); ?></label>
+                    <label class="aura-veh-label-flex">
+                        <span><?php esc_html_e( 'Color de énfasis', 'aura-suite' ); ?></span>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Identificador visual del ítem dentro del catálogo.', 'aura-suite' ); ?>">?</span>
+                    </label>
                     <input type="hidden" id="aura-cat-color" name="color" value="#2271b1">
                     <div class="aura-cat-color-palette">
                         <?php foreach ( $cat_colors as $hex ) : ?>

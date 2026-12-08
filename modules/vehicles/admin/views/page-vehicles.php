@@ -147,13 +147,48 @@ $header_actions[] = array(
             <table id="aura-veh-table" class="aura-table table-row-hover-lift widefat">
                 <thead>
                     <tr>
-                        <th style="width:70px;"><?php esc_html_e( 'Foto', 'aura-suite' ); ?></th>
-                        <th><?php esc_html_e( 'Placa', 'aura-suite' ); ?></th>
-                        <th><?php esc_html_e( 'Vehículo', 'aura-suite' ); ?></th>
-                        <th><?php esc_html_e( 'Estado', 'aura-suite' ); ?></th>
-                        <th><?php esc_html_e( 'Tipo', 'aura-suite' ); ?></th>
-                        <th><?php esc_html_e( 'KM', 'aura-suite' ); ?></th>
-                        <th><?php esc_html_e( 'Áreas', 'aura-suite' ); ?></th>
+                        <th style="width:70px;">
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Foto', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Miniatura principal del vehículo; haz clic para abrir la galería.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Placa', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Matrícula única de identificación vehicular.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Vehículo', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Marca, modelo, año y color registrados en la ficha.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Estado', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Disponible, En uso, Mantenimiento o Fuera de servicio.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Tipo', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Clasificación de carrocería y combustible.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'KM', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Kilometraje acumulado actual y alertas de mantenimiento.', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
+                        <th>
+                            <span class="aura-th-flex">
+                                <?php esc_html_e( 'Áreas', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Áreas a las que pertenece el vehículo (la primera es el área principal).', 'aura-suite' ); ?>">?</span>
+                            </span>
+                        </th>
                         <th><?php esc_html_e( 'Acciones', 'aura-suite' ); ?></th>
                     </tr>
                 </thead>
@@ -345,7 +380,10 @@ $veh_cfg = wp_json_encode( array(
                         <input type="text" id="veh-color" name="color" class="regular-text" placeholder="Blanco" maxlength="30">
                     </div>
                     <div class="aura-veh-form-col">
-                        <label for="veh-vin">VIN</label>
+                        <label for="veh-vin" class="aura-veh-label-flex">
+                            <span>VIN</span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Número de identificación vehicular (17 caracteres alfanuméricos del chasis).', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <input type="text" id="veh-vin" name="vin" class="regular-text" placeholder="17 caracteres" maxlength="17">
                     </div>
                 </div>
@@ -405,15 +443,24 @@ $veh_cfg = wp_json_encode( array(
                 <!-- Fila 4: km / tarifa / estado -->
                 <div class="aura-veh-form-row">
                     <div class="aura-veh-form-col">
-                        <label for="veh-mileage"><?php esc_html_e( 'Kilometraje actual', 'aura-suite' ); ?></label>
+                        <label for="veh-mileage" class="aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Kilometraje actual', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Odómetro base actual; las salidas posteriores usan el valor mayor entre este campo y el último retorno.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <input type="number" id="veh-mileage" name="mileage" class="regular-text" min="0" value="0">
                     </div>
                     <div class="aura-veh-form-col">
-                        <label for="veh-rate_per_km"><?php esc_html_e( 'Tarifa por km', 'aura-suite' ); ?></label>
+                        <label for="veh-rate_per_km" class="aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Tarifa por km', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Tarifa sugerida para salidas tipo Renta de este vehículo. Si es 0 se usará la tarifa global.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <input type="number" id="veh-rate_per_km" name="rate_per_km" class="regular-text" min="0" step="0.01" value="0.00">
                     </div>
                     <div class="aura-veh-form-col">
-                        <label for="veh-status"><?php esc_html_e( 'Estado', 'aura-suite' ); ?></label>
+                        <label for="veh-status" class="aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Estado', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Controla si el vehículo aparece disponible para nuevas salidas o rentas.', 'aura-suite' ); ?>">?</span>
+                        </label>
                         <select id="veh-status" name="status">
                             <option value="available"><?php esc_html_e( 'Disponible', 'aura-suite' ); ?></option>
                             <option value="maintenance"><?php esc_html_e( 'Mantenimiento', 'aura-suite' ); ?></option>
@@ -486,7 +533,10 @@ $veh_cfg = wp_json_encode( array(
 
         <div class="aura-veh-modal-body">
             <input type="hidden" id="aura-veh-areas-vehicle-id" value="">
-            <p class="description"><?php esc_html_e( 'Áreas asignadas actualmente:', 'aura-suite' ); ?></p>
+            <p class="description aura-veh-label-flex">
+                <span><?php esc_html_e( 'Áreas asignadas actualmente:', 'aura-suite' ); ?></span>
+                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'La primera área asignada actúa como Área Principal (define su color de énfasis y etiquetas QR).', 'aura-suite' ); ?>">?</span>
+            </p>
             <div id="aura-veh-current-areas"></div>
 
             <hr>
@@ -567,11 +617,17 @@ $veh_cfg = wp_json_encode( array(
             <input type="hidden" id="aura-veh-transfer-vehicle-id" value="">
             <div class="aura-veh-form-row">
                 <div class="aura-veh-form-col">
-                    <label for="aura-veh-transfer-from"><strong><?php esc_html_e( 'Área origen *', 'aura-suite' ); ?></strong></label>
+                    <label for="aura-veh-transfer-from" class="aura-veh-label-flex">
+                        <strong><?php esc_html_e( 'Área origen *', 'aura-suite' ); ?></strong>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Área actual desde la que se retirará el vehículo al completar la transferencia.', 'aura-suite' ); ?>">?</span>
+                    </label>
                     <select id="aura-veh-transfer-from" class="form-select" style="width:100%;"></select>
                 </div>
                 <div class="aura-veh-form-col">
-                    <label for="aura-veh-transfer-to"><strong><?php esc_html_e( 'Área destino *', 'aura-suite' ); ?></strong></label>
+                    <label for="aura-veh-transfer-to" class="aura-veh-label-flex">
+                        <strong><?php esc_html_e( 'Área destino *', 'aura-suite' ); ?></strong>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Nueva área operativa que asumirá el vehículo.', 'aura-suite' ); ?>">?</span>
+                    </label>
                     <select id="aura-veh-transfer-to" class="form-select" style="width:100%;"></select>
                 </div>
             </div>
@@ -701,6 +757,7 @@ $veh_cfg = wp_json_encode( array(
             <h2 id="aura-veh-modal-qr-title">
                 <span class="dashicons dashicons-share" style="vertical-align:middle;"></span>
                 <?php esc_html_e( 'Código QR', 'aura-suite' ); ?>
+                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Permite imprimir etiquetas en hoja Carta a color para despachar o recibir el vehículo desde el móvil.', 'aura-suite' ); ?>">?</span>
             </h2>
             <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
         </div>

@@ -232,6 +232,32 @@ class Aura_Vehicle_Admin {
             )
         );
 
+        // ── Explorador de Usuarios y Terceros en Salidas ──────────
+        if ( 'aura-vehicles-trips' === $page ) {
+            if ( ! wp_script_is( 'aura-third-party-selector', 'registered' ) && defined( 'AURA_PLUGIN_DIR' ) && file_exists( AURA_PLUGIN_DIR . 'assets/js/third-party-selector.js' ) ) {
+                wp_register_script(
+                    'aura-third-party-selector',
+                    AURA_PLUGIN_URL . 'assets/js/third-party-selector.js',
+                    array( 'jquery', 'jquery-ui-autocomplete' ),
+                    $version . '.' . filemtime( AURA_PLUGIN_DIR . 'assets/js/third-party-selector.js' ),
+                    true
+                );
+            }
+            if ( wp_script_is( 'aura-third-party-selector', 'registered' ) ) {
+                wp_enqueue_script( 'aura-third-party-selector' );
+                if ( ! wp_scripts()->get_data( 'aura-third-party-selector', 'data' ) ) {
+                    wp_localize_script(
+                        'aura-third-party-selector',
+                        'auraCounterpartiesData',
+                        array(
+                            'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+                            'nonce'   => wp_create_nonce( 'aura_search_counterparties_nonce' ),
+                        )
+                    );
+                }
+            }
+        }
+
         // ── Fase 4: Catálogos ─────────────────────────────────────
         if ( 'aura-vehicles-catalogs' === $page ) {
             wp_enqueue_script(

@@ -157,8 +157,9 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
                 </div>
                 <div class="aura-glass-card aura-veh-stcard">
                     <div class="aura-veh-strow">
-                        <label class="aura-veh-strow__label" for="veh_rate_per_km">
-                            <?php esc_html_e( 'Tarifa global por km', 'aura-suite' ); ?>
+                        <label class="aura-veh-strow__label aura-veh-label-flex" for="veh_rate_per_km">
+                            <span><?php esc_html_e( 'Tarifa global por km', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Se aplica por defecto en nuevas rentas cuando el vehículo no tiene una tarifa propia configurada.', 'aura-suite' ); ?>">?</span>
                         </label>
                         <div class="aura-veh-strow__control">
                             <div class="aura-veh-input-affix">
@@ -175,8 +176,9 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
                         </div>
                     </div>
                     <div class="aura-veh-strow">
-                        <label class="aura-veh-strow__label" for="veh_km_interval">
-                            <?php esc_html_e( 'Km entre mantenimientos', 'aura-suite' ); ?>
+                        <label class="aura-veh-strow__label aura-veh-label-flex" for="veh_km_interval">
+                            <span><?php esc_html_e( 'Km entre mantenimientos', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Umbral de kilometraje usado por el monitor diario para disparar alertas preventivas.', 'aura-suite' ); ?>">?</span>
                         </label>
                         <div class="aura-veh-strow__control">
                             <div class="aura-veh-input-affix">
@@ -192,8 +194,9 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
                         </div>
                     </div>
                     <div class="aura-veh-strow">
-                        <div class="aura-veh-strow__label">
-                            <?php esc_html_e( 'Bloquear rental con mantenimiento vencido', 'aura-suite' ); ?>
+                        <div class="aura-veh-strow__label aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Bloquear rental con mantenimiento vencido', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Impide alquilar un vehículo si superó el intervalo de mantenimiento sin registrar revisión.', 'aura-suite' ); ?>">?</span>
                         </div>
                         <div class="aura-veh-strow__control">
                             <label class="aura-veh-toggle">
@@ -221,8 +224,9 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
                 </div>
                 <div class="aura-glass-card aura-veh-stcard">
                     <div class="aura-veh-strow">
-                        <label class="aura-veh-strow__label" for="veh_audit_days">
-                            <?php esc_html_e( 'Retención de logs', 'aura-suite' ); ?>
+                        <label class="aura-veh-strow__label aura-veh-label-flex" for="veh_audit_days">
+                            <span><?php esc_html_e( 'Retención de logs', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Antigüedad sugerida al depurar registros desde la pantalla de Auditoría.', 'aura-suite' ); ?>">?</span>
                         </label>
                         <div class="aura-veh-strow__control">
                             <div class="aura-veh-input-affix">
@@ -255,8 +259,9 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
                 </div>
                 <div class="aura-glass-card aura-veh-stcard">
                     <div class="aura-veh-strow">
-                        <label class="aura-veh-strow__label" for="veh_alert_emails">
-                            <?php esc_html_e( 'Correos adicionales', 'aura-suite' ); ?>
+                        <label class="aura-veh-strow__label aura-veh-label-flex" for="veh_alert_emails">
+                            <span><?php esc_html_e( 'Correos adicionales', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Destinatarios extra que recibirán correos de alertas de mantenimiento junto al personal autorizado.', 'aura-suite' ); ?>">?</span>
                         </label>
                         <div class="aura-veh-strow__control">
                             <textarea id="veh_alert_emails"
@@ -319,7 +324,10 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
 
                 <div class="aura-glass-card aura-veh-stcard">
                     <div class="aura-veh-strow">
-                        <div class="aura-veh-strow__label"><?php esc_html_e( 'Habilitar integración', 'aura-suite' ); ?></div>
+                        <div class="aura-veh-strow__label aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Habilitar integración', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Conecta el cierre de rentas, mantenimientos y gastos con las transacciones pendientes del Módulo Financiero.', 'aura-suite' ); ?>">?</span>
+                        </div>
                         <div class="aura-veh-strow__control">
                             <label class="aura-veh-toggle">
                                 <input type="checkbox"
@@ -333,8 +341,9 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
                         </div>
                     </div>
                     <div class="aura-veh-strow">
-                        <label class="aura-veh-strow__label" for="veh_fin_income_cat">
-                            <?php esc_html_e( 'Categoría de ingreso (rental)', 'aura-suite' ); ?>
+                        <label class="aura-veh-strow__label aura-veh-label-flex" for="veh_fin_income_cat">
+                            <span><?php esc_html_e( 'Categoría de ingreso (rental)', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Categoría contable del Módulo Financiero donde se asentarán los cobros por renta.', 'aura-suite' ); ?>">?</span>
                         </label>
                         <div class="aura-veh-strow__control">
                             <select id="veh_fin_income_cat"
@@ -346,8 +355,9 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
                         </div>
                     </div>
                     <div class="aura-veh-strow">
-                        <label class="aura-veh-strow__label" for="veh_fin_expense_cat">
-                            <?php esc_html_e( 'Categoría de egreso (gastos/mant.)', 'aura-suite' ); ?>
+                        <label class="aura-veh-strow__label aura-veh-label-flex" for="veh_fin_expense_cat">
+                            <span><?php esc_html_e( 'Categoría de egreso (gastos/mant.)', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Categoría contable usada para egresos por taller o gastos operativos de ruta.', 'aura-suite' ); ?>">?</span>
                         </label>
                         <div class="aura-veh-strow__control">
                             <select id="veh_fin_expense_cat"

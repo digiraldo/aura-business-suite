@@ -103,7 +103,10 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
 
             <!-- Período -->
             <div class="aura-rep-filter-group">
-                <label for="aura-rep-period"><?php esc_html_e( 'Período', 'aura-suite' ); ?></label>
+                <label for="aura-rep-period" class="aura-veh-label-flex">
+                    <span><?php esc_html_e( 'Período', 'aura-suite' ); ?></span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Rango de fechas para filtrar los registros del reporte o define un rango personalizado.', 'aura-suite' ); ?>">?</span>
+                </label>
                 <div class="input-group">
                     <span class="input-group-text">📅</span>
                     <select id="aura-rep-period" name="period" class="form-select">
@@ -135,7 +138,10 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
             <?php if ( $can_view_all ) : ?>
             <!-- Área (solo si tiene view_all) -->
             <div class="aura-rep-filter-group">
-                <label for="aura-rep-area"><?php esc_html_e( 'Área', 'aura-suite' ); ?></label>
+                <label for="aura-rep-area" class="aura-veh-label-flex">
+                    <span><?php esc_html_e( 'Área', 'aura-suite' ); ?></span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Filtra el reporte por un área específica o consolida toda la flota.', 'aura-suite' ); ?>">?</span>
+                </label>
                 <div class="input-group">
                     <span class="input-group-text">🗺️</span>
                     <select id="aura-rep-area" name="area_id" class="form-select">
@@ -152,7 +158,10 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
 
             <!-- Vehículo -->
             <div class="aura-rep-filter-group">
-                <label for="aura-rep-vehicle"><?php esc_html_e( 'Vehículo', 'aura-suite' ); ?></label>
+                <label for="aura-rep-vehicle" class="aura-veh-label-flex">
+                    <span><?php esc_html_e( 'Vehículo', 'aura-suite' ); ?></span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Limita el análisis a un vehículo puntual o muestra toda la flota.', 'aura-suite' ); ?>">?</span>
+                </label>
                 <div class="input-group">
                     <span class="input-group-text">🚗</span>
                     <select id="aura-rep-vehicle" name="vehicle_id" class="form-select">
@@ -168,7 +177,10 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
 
             <!-- Tipo de salida (solo visible para trips) -->
             <div class="aura-rep-filter-group" id="aura-rep-trip-type-wrap">
-                <label for="aura-rep-trip-type"><?php esc_html_e( 'Tipo de salida', 'aura-suite' ); ?></label>
+                <label for="aura-rep-trip-type" class="aura-veh-label-flex">
+                    <span><?php esc_html_e( 'Tipo de salida', 'aura-suite' ); ?></span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Aplica solo al reporte de Salidas para filtrar por Alquiler, Encargo, Mantenimiento u Otro.', 'aura-suite' ); ?>">?</span>
+                </label>
                 <div class="input-group">
                     <span class="input-group-text">🏷️</span>
                     <select id="aura-rep-trip-type" name="trip_type" class="form-select">

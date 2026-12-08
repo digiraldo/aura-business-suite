@@ -61,7 +61,7 @@ if ( current_user_can( 'aura_vehicles_reports' ) || current_user_can( 'manage_op
             'title'    => __( 'Dashboard — Flota Vehicular', 'aura-suite' ),
             'subtitle' => __( 'Monitoreo en tiempo real del estado de vehículos, salidas, kilometraje acumulado, ingresos y costos operativos.', 'aura-suite' ),
             'icon'     => 'dashicons-car',
-            'variant'  => 'glass',
+            'variant'  => 'wow-vip',
             'badges'   => array(
                 array(
                     'label'   => __( 'Telemetría Flota en Vivo', 'aura-suite' ),
@@ -82,6 +82,7 @@ if ( current_user_can( 'aura_vehicles_reports' ) || current_user_can( 'manage_op
             <span class="aura-dash-controls-label">
                 <span class="dashicons dashicons-calendar-alt"></span>
                 <?php esc_html_e( 'Período:', 'aura-suite' ); ?>
+                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Define el rango de fechas usado para calcular los KPIs de actividad y las gráficas del período.', 'aura-suite' ); ?>">?</span>
             </span>
             <div class="aura-dash-period-btns aura-quick-date-chips">
                 <button type="button" class="aura-chip-btn aura-dash-period-btn" data-period="7d">
@@ -101,8 +102,8 @@ if ( current_user_can( 'aura_vehicles_reports' ) || current_user_can( 'manage_op
 
         <?php if ( $can_view_all && ! empty( $areas ) ) : ?>
         <div class="aura-dash-area-group">
-            <div class="input-group">
-                <span class="input-group-text" title="<?php esc_attr_e( 'Filtrar por área', 'aura-suite' ); ?>">🗺️</span>
+            <div class="input-group" data-tooltip="<?php esc_attr_e( 'Filtra vehículos, salidas, costos e ingresos por el área asignada o solicitante.', 'aura-suite' ); ?>">
+                <span class="input-group-text">🗺️</span>
                 <select id="aura-dash-area-filter" class="form-select aura-dash-area-select">
                     <option value="0"><?php esc_html_e( '— Todas las áreas —', 'aura-suite' ); ?></option>
                     <?php foreach ( $areas as $area ) : ?>
@@ -111,6 +112,9 @@ if ( current_user_can( 'aura_vehicles_reports' ) || current_user_can( 'manage_op
                     </option>
                     <?php endforeach; ?>
                 </select>
+                <span class="input-group-text">
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Filtra las métricas y gráficas de flota por una área específica o consulta todas en conjunto.', 'aura-suite' ); ?>">?</span>
+                </span>
             </div>
         </div>
         <?php endif; ?>
@@ -137,36 +141,46 @@ if ( current_user_can( 'aura_vehicles_reports' ) || current_user_can( 'manage_op
     <div class="aura-dash-section-title">
         <span class="dashicons dashicons-car"></span>
         <span><?php esc_html_e( 'Estado de Flota', 'aura-suite' ); ?></span>
-        <span class="aura-help-icon" data-tooltip="<?php esc_attr_e( 'Distribución actual en tiempo real de todos los vehículos activos según su disponibilidad.', 'aura-suite' ); ?>">
-            <span class="dashicons dashicons-editor-help"></span>
-        </span>
+        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Distribución actual en tiempo real de todos los vehículos activos según su disponibilidad.', 'aura-suite' ); ?>">?</span>
     </div>
     <div class="aura-stats-grid aura-dash-kpis" id="aura-dash-kpis-fleet">
-        <div class="aura-stat-card income kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-available" data-tooltip="<?php esc_attr_e( 'Vehículos listos para asignar a una salida o renta.', 'aura-suite' ); ?>">
+        <div class="aura-stat-card income kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-available">
             <div class="aura-stat-icon-wrap aura-dash-kpi-icon"><span class="dashicons dashicons-yes-alt"></span></div>
             <div class="aura-stat-body">
-                <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'Disponibles', 'aura-suite' ); ?></span>
+                <span class="aura-stat-label-wrap">
+                    <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'Disponibles', 'aura-suite' ); ?></span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Vehículos operativos listos para asignarse a una nueva salida o renta.', 'aura-suite' ); ?>">?</span>
+                </span>
                 <span class="aura-stat-value aura-dash-kpi-value" id="kpi-available">—</span>
             </div>
         </div>
-        <div class="aura-stat-card capital kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-rented" data-tooltip="<?php esc_attr_e( 'Vehículos actualmente en ruta, encargo o renta activa.', 'aura-suite' ); ?>">
+        <div class="aura-stat-card capital kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-rented">
             <div class="aura-stat-icon-wrap aura-dash-kpi-icon"><span class="dashicons dashicons-car"></span></div>
             <div class="aura-stat-body">
-                <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'En Uso', 'aura-suite' ); ?></span>
+                <span class="aura-stat-label-wrap">
+                    <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'En Uso', 'aura-suite' ); ?></span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Vehículos actualmente asignados a una ruta, encargo o renta activa.', 'aura-suite' ); ?>">?</span>
+                </span>
                 <span class="aura-stat-value aura-dash-kpi-value" id="kpi-rented">—</span>
             </div>
         </div>
-        <div class="aura-stat-card pending kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-maintenance" data-tooltip="<?php esc_attr_e( 'Vehículos ingresados a taller o revisión técnica.', 'aura-suite' ); ?>">
+        <div class="aura-stat-card pending kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-maintenance">
             <div class="aura-stat-icon-wrap aura-dash-kpi-icon"><span class="dashicons dashicons-admin-tools"></span></div>
             <div class="aura-stat-body">
-                <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'En Mantenimiento', 'aura-suite' ); ?></span>
+                <span class="aura-stat-label-wrap">
+                    <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'En Mantenimiento', 'aura-suite' ); ?></span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Vehículos ingresados en taller o con salida de mantenimiento en curso.', 'aura-suite' ); ?>">?</span>
+                </span>
                 <span class="aura-stat-value aura-dash-kpi-value" id="kpi-maintenance">—</span>
             </div>
         </div>
-        <div class="aura-stat-card expense kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-unavailable" data-tooltip="<?php esc_attr_e( 'Vehículos dados de baja o fuera de servicio.', 'aura-suite' ); ?>">
+        <div class="aura-stat-card expense kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-unavailable">
             <div class="aura-stat-icon-wrap aura-dash-kpi-icon"><span class="dashicons dashicons-dismiss"></span></div>
             <div class="aura-stat-body">
-                <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'No Disponibles', 'aura-suite' ); ?></span>
+                <span class="aura-stat-label-wrap">
+                    <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'No Disponibles', 'aura-suite' ); ?></span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Vehículos dados de baja temporal o definitiva fuera de servicio.', 'aura-suite' ); ?>">?</span>
+                </span>
                 <span class="aura-stat-value aura-dash-kpi-value" id="kpi-unavailable">—</span>
             </div>
         </div>
@@ -176,43 +190,56 @@ if ( current_user_can( 'aura_vehicles_reports' ) || current_user_can( 'manage_op
     <div class="aura-dash-section-title">
         <span class="dashicons dashicons-chart-bar"></span>
         <span id="aura-dash-period-label"><?php esc_html_e( 'Actividad del Período', 'aura-suite' ); ?></span>
-        <span class="aura-help-icon" data-tooltip="<?php esc_attr_e( 'Métricas operativas y financieras filtradas según el período y área seleccionados.', 'aura-suite' ); ?>">
-            <span class="dashicons dashicons-editor-help"></span>
-        </span>
+        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Métricas operativas y financieras filtradas según el período y área seleccionados.', 'aura-suite' ); ?>">?</span>
     </div>
     <div class="aura-stats-grid aura-dash-kpis" id="aura-dash-kpis-activity">
-        <div class="aura-stat-card balance kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-active-trips" data-tooltip="<?php esc_attr_e( 'Salidas abiertas pendientes de registro de retorno.', 'aura-suite' ); ?>">
+        <div class="aura-stat-card balance kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-active-trips">
             <div class="aura-stat-icon-wrap aura-dash-kpi-icon"><span class="dashicons dashicons-location-alt"></span></div>
             <div class="aura-stat-body">
-                <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'Salidas Activas', 'aura-suite' ); ?></span>
+                <span class="aura-stat-label-wrap">
+                    <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'Salidas Activas', 'aura-suite' ); ?></span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Salidas actualmente abiertas cuyo retorno aún no ha sido registrado.', 'aura-suite' ); ?>">?</span>
+                </span>
                 <span class="aura-stat-value aura-dash-kpi-value" id="kpi-active-trips">—</span>
             </div>
         </div>
-        <div class="aura-stat-card count kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-trips-today" data-tooltip="<?php esc_attr_e( 'Salidas iniciadas durante el día actual.', 'aura-suite' ); ?>">
+        <div class="aura-stat-card count kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-trips-today">
             <div class="aura-stat-icon-wrap aura-dash-kpi-icon"><span class="dashicons dashicons-calendar-alt"></span></div>
             <div class="aura-stat-body">
-                <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'Salidas Hoy', 'aura-suite' ); ?></span>
+                <span class="aura-stat-label-wrap">
+                    <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'Salidas Hoy', 'aura-suite' ); ?></span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Total de salidas registradas con fecha de despacho del día actual.', 'aura-suite' ); ?>">?</span>
+                </span>
                 <span class="aura-stat-value aura-dash-kpi-value" id="kpi-trips-today">—</span>
             </div>
         </div>
-        <div class="aura-stat-card capital kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-km" data-tooltip="<?php esc_attr_e( 'Kilometraje acumulado en las salidas retornadas del período.', 'aura-suite' ); ?>">
+        <div class="aura-stat-card capital kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-km">
             <div class="aura-stat-icon-wrap aura-dash-kpi-icon"><span class="dashicons dashicons-dashboard"></span></div>
             <div class="aura-stat-body">
-                <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'KM del Período', 'aura-suite' ); ?></span>
+                <span class="aura-stat-label-wrap">
+                    <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'KM del Período', 'aura-suite' ); ?></span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Distancia total recorrida sumando las salidas cerradas dentro del período.', 'aura-suite' ); ?>">?</span>
+                </span>
                 <span class="aura-stat-value aura-dash-kpi-value" id="kpi-km-total">—</span>
             </div>
         </div>
-        <div class="aura-stat-card income kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-income" data-tooltip="<?php esc_attr_e( 'Ingresos facturados por rentas vehiculares en el período.', 'aura-suite' ); ?>">
+        <div class="aura-stat-card income kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-income">
             <div class="aura-stat-icon-wrap aura-dash-kpi-icon"><span class="dashicons dashicons-money-alt"></span></div>
             <div class="aura-stat-body">
-                <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'Ingresos', 'aura-suite' ); ?></span>
+                <span class="aura-stat-label-wrap">
+                    <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'Ingresos', 'aura-suite' ); ?></span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Total facturado por alquileres/rentas vehiculares cerradas en el período.', 'aura-suite' ); ?>">?</span>
+                </span>
                 <span class="aura-stat-value aura-dash-kpi-value" id="kpi-income">—</span>
             </div>
         </div>
-        <div class="aura-stat-card expense kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-costs" data-tooltip="<?php esc_attr_e( 'Suma de gastos operativos y mantenimientos registrados.', 'aura-suite' ); ?>">
+        <div class="aura-stat-card expense kpi-card card-lift aura-dash-kpi-card aura-dash-kpi-costs">
             <div class="aura-stat-icon-wrap aura-dash-kpi-icon"><span class="dashicons dashicons-calculator"></span></div>
             <div class="aura-stat-body">
-                <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'Costos', 'aura-suite' ); ?></span>
+                <span class="aura-stat-label-wrap">
+                    <span class="aura-stat-label aura-dash-kpi-label"><?php esc_html_e( 'Costos', 'aura-suite' ); ?></span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Suma de gastos operativos de viaje y costos reales de mantenimiento en el período.', 'aura-suite' ); ?>">?</span>
+                </span>
                 <span class="aura-stat-value aura-dash-kpi-value" id="kpi-costs">—</span>
             </div>
         </div>
@@ -223,7 +250,10 @@ if ( current_user_can( 'aura_vehicles_reports' ) || current_user_can( 'manage_op
         <div class="aura-glass-card aura-dash-chart-box aura-dash-chart-sm glow-on-hover">
             <div class="aura-dash-chart-header">
                 <span class="dashicons dashicons-chart-pie"></span>
-                <h3><?php esc_html_e( 'Estado de Flota', 'aura-suite' ); ?></h3>
+                <h3>
+                    <?php esc_html_e( 'Estado de Flota', 'aura-suite' ); ?>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Distribución porcentual de vehículos activos por estado operativo actual.', 'aura-suite' ); ?>">?</span>
+                </h3>
             </div>
             <div class="aura-dash-chart-wrap" id="wrap-fleet-status">
                 <canvas id="chart-fleet-status"></canvas>
@@ -232,7 +262,10 @@ if ( current_user_can( 'aura_vehicles_reports' ) || current_user_can( 'manage_op
         <div class="aura-glass-card aura-dash-chart-box aura-dash-chart-lg glow-on-hover">
             <div class="aura-dash-chart-header">
                 <span class="dashicons dashicons-chart-bar"></span>
-                <h3><?php esc_html_e( 'KM por Vehículo (Top 10)', 'aura-suite' ); ?></h3>
+                <h3>
+                    <?php esc_html_e( 'KM por Vehículo (Top 10)', 'aura-suite' ); ?>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Ranking de los 10 vehículos con mayor kilometraje recorrido dentro del período.', 'aura-suite' ); ?>">?</span>
+                </h3>
             </div>
             <div class="aura-dash-chart-wrap" id="wrap-km-by-vehicle">
                 <canvas id="chart-km-by-vehicle"></canvas>
@@ -245,7 +278,10 @@ if ( current_user_can( 'aura_vehicles_reports' ) || current_user_can( 'manage_op
         <div class="aura-glass-card aura-dash-chart-box glow-on-hover">
             <div class="aura-dash-chart-header">
                 <span class="dashicons dashicons-groups"></span>
-                <h3><?php esc_html_e( 'Salidas por Área', 'aura-suite' ); ?></h3>
+                <h3>
+                    <?php esc_html_e( 'Salidas por Área', 'aura-suite' ); ?>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Cantidad de salidas registradas por cada área solicitante en el período seleccionado.', 'aura-suite' ); ?>">?</span>
+                </h3>
             </div>
             <div class="aura-dash-chart-wrap" id="wrap-usage-by-area">
                 <canvas id="chart-usage-by-area"></canvas>
@@ -254,7 +290,10 @@ if ( current_user_can( 'aura_vehicles_reports' ) || current_user_can( 'manage_op
         <div class="aura-glass-card aura-dash-chart-box glow-on-hover">
             <div class="aura-dash-chart-header">
                 <span class="dashicons dashicons-chart-line"></span>
-                <h3><?php esc_html_e( 'Actividad Diaria (Salidas)', 'aura-suite' ); ?></h3>
+                <h3>
+                    <?php esc_html_e( 'Actividad Diaria (Salidas)', 'aura-suite' ); ?>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Evolución diaria del número de salidas vehiculares iniciadas en el rango elegido.', 'aura-suite' ); ?>">?</span>
+                </h3>
             </div>
             <div class="aura-dash-chart-wrap" id="wrap-monthly-activity">
                 <canvas id="chart-monthly-activity"></canvas>
@@ -267,7 +306,10 @@ if ( current_user_can( 'aura_vehicles_reports' ) || current_user_can( 'manage_op
         <div class="aura-glass-card aura-dash-chart-box aura-dash-chart-full glow-on-hover">
             <div class="aura-dash-chart-header">
                 <span class="dashicons dashicons-analytics"></span>
-                <h3><?php esc_html_e( 'Costos vs Ingresos (últimos 6 meses)', 'aura-suite' ); ?></h3>
+                <h3>
+                    <?php esc_html_e( 'Costos vs Ingresos (últimos 6 meses)', 'aura-suite' ); ?>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Comparativa mensual de ingresos por renta frente a gastos de viaje y mantenimiento.', 'aura-suite' ); ?>">?</span>
+                </h3>
             </div>
             <div class="aura-dash-chart-wrap aura-dash-chart-wrap-wide" id="wrap-cost-vs-income">
                 <canvas id="chart-cost-vs-income"></canvas>

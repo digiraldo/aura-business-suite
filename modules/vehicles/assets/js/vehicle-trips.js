@@ -30,6 +30,7 @@
     var _vpickAreaFilter   = '';
     var _vpickSearchTerm   = '';
     var _autoFilledRate    = null;
+    var _autoFilledRespName = null;
     var _loadVehSeq        = 0;
     var _tripCatalogs      = { destination: [], purpose: [] };
 
@@ -769,11 +770,22 @@
         }
     }
 
-    // ── Usuarios dropdown ─────────────────────────────────────
+    // ── Usuarios dropdown y Explorador de Usuarios / Terceros ──
+
+    function ensureAssignedUserOption( userId, label ) {
+        var uid = String( userId || '' );
+        var $sel = $( '#trip-assigned_to' );
+        if ( ! $sel.length || ! uid || uid === '0' ) { return; }
+        if ( ! $sel.find( 'option[value="' + uid + '"]' ).length ) {
+            $sel.append( $( '<option>' ).val( uid ).text( label || ( '#' + uid ) ) );
+        }
+    }
 
     function loadUsersDropdown() {
         var $sel = $( '#trip-assigned_to' );
         if ( ! $sel.length ) { return; }
+        var preservedVal  = String( $sel.val() || '0' );
+        var preservedText = preservedVal !== '0' ? $sel.find( 'option:selected' ).text() : '';
         apiFetch( 'GET', 'vehicles/users-dropdown' )
             .done( function( resp ) {
                 $sel.find( 'option:not(:first)' ).remove();
@@ -781,7 +793,53 @@
                 $.each( users, function( i, u ) {
                     $sel.append( $( '<option>' ).val( u.id ).text( u.name ) );
                 });
+                if ( preservedVal && preservedVal !== '0' ) {
+                    ensureAssignedUserOption( preservedVal, preservedText );
+                    $sel.val( preservedVal );
+                }
             });
+    }
+
+    function applyUserExplorerSelection( item ) {
+        if ( ! item ) { return; }
+        var displayName = item.commercial_name || item.name || item.display_name || '';
+        var isUser = !!( item.is_wp_user || item.party_type === 'user' || item.user_id );
+        var uid = isUser ? String( item.user_id || item.id || '' ) : '';
+
+        if ( uid && uid !== '0' ) {
+            ensureAssignedUserOption( uid, displayName );
+            $( '#trip-assigned_to' ).val( uid ).trigger( 'change' );
+        }
+
+        if ( displayName ) {
+            var $resp = $( '#trip-responsible_name' );
+            var curResp = $.trim( $resp.val() );
+            if ( curResp === '' || ( _autoFilledRespName !== null && curResp === _autoFilledRespName ) ) {
+                $resp.val( displayName ).trigger( 'change' );
+                _autoFilledRespName = displayName;
+            }
+        }
+
+        if ( window.AuraUI && typeof window.AuraUI.showToast === 'function' && displayName ) {
+            window.AuraUI.showToast( sprintf( __( 'Usuario asignado: %s', 'aura-suite' ), displayName ), 'success' );
+        }
+    }
+
+    function applyClientExplorerSelection( item ) {
+        if ( ! item ) { return; }
+        var name = item.commercial_name || item.name || item.display_name || '';
+        if ( name ) { $( '#trip-client_name' ).val( name ).trigger( 'change' ); }
+        if ( item.phone ) { $( '#trip-client_phone' ).val( item.phone ).trigger( 'change' ); }
+        if ( item.email ) { $( '#trip-client_email' ).val( item.email ).trigger( 'change' ); }
+        if ( item.document_id ) { $( '#trip-client_document' ).val( item.document_id ).trigger( 'change' ); }
+    }
+
+    function applyProviderExplorerSelection( item ) {
+        if ( ! item ) { return; }
+        var name = item.commercial_name || item.name || item.display_name || '';
+        if ( name ) { $( '#trip-maint_provider' ).val( name ).trigger( 'change' ); }
+        var contactVal = item.phone || item.email || '';
+        if ( contactVal ) { $( '#trip-maint_contact' ).val( contactVal ).trigger( 'change' ); }
     }
 
     // ── Catálogos de destino / propósito ─────────────────────
@@ -862,7 +920,8 @@
     // ── Modal: Nueva salida ───────────────────────────────────
 
     function resetFormModal() {
-        _autoFilledRate = null;
+        _autoFilledRate     = null;
+        _autoFilledRespName = null;
         _vehiclesList   = [];
         _vehiclesMap    = {};
         $( '#aura-trips-form-id' ).val( '' );
@@ -989,6 +1048,9 @@
                 $( '#trip-rate_per_km' ).val( trip.rate_per_km || '0.00' );
 
                 $( '#trip-responsible_name' ).val( trip.responsible_name || '' );
+                if ( trip.assigned_to && String( trip.assigned_to ) !== '0' ) {
+                    ensureAssignedUserOption( trip.assigned_to, trip.assigned_to_name || trip.responsible_name || ( '#' + trip.assigned_to ) );
+                }
                 $( '#trip-assigned_to' ).val( String( trip.assigned_to || 0 ) );
                 $( '#trip-trip_description' ).val( trip.trip_description || '' );
 
@@ -1017,6 +1079,54 @@
 
     $( document ).on( 'click', '#trip-vehicle-picker-trigger', function() {
         openVehiclePickerModal();
+    } );
+
+    $( document ).on( 'click', '.aura-veh-trigger-user-explorer', function( e ) {
+        e.preventDefault();
+        e.stopPropagation();
+        if ( typeof window.AuraThirdPartySelector === 'undefined' ) {
+            showNotice( __( 'El explorador de usuarios no está disponible en esta página.', 'aura-suite' ), 'error' );
+            return;
+        }
+        window.AuraThirdPartySelector.openExplorer( {
+            defaultTab:    'employee',
+            allowUsers:    true,
+            modalTitle:    __( 'Explorar Usuarios y Conductores', 'aura-suite' ),
+            modalSubtitle: __( 'Filtra por rol o área y selecciona el usuario asignado a la salida.', 'aura-suite' ),
+            onSelect:      applyUserExplorerSelection
+        } );
+    } );
+
+    $( document ).on( 'click', '.aura-veh-trigger-tp-explorer', function( e ) {
+        e.preventDefault();
+        e.stopPropagation();
+        if ( typeof window.AuraThirdPartySelector === 'undefined' ) {
+            showNotice( __( 'El explorador de terceros no está disponible en esta página.', 'aura-suite' ), 'error' );
+            return;
+        }
+        window.AuraThirdPartySelector.openExplorer( {
+            defaultTab:    'all',
+            allowUsers:    true,
+            modalTitle:    __( 'Explorar Clientes y Terceros', 'aura-suite' ),
+            modalSubtitle: __( 'Selecciona una empresa, persona o usuario del directorio para completar los datos de renta.', 'aura-suite' ),
+            onSelect:      applyClientExplorerSelection
+        } );
+    } );
+
+    $( document ).on( 'click', '.aura-veh-trigger-provider-explorer', function( e ) {
+        e.preventDefault();
+        e.stopPropagation();
+        if ( typeof window.AuraThirdPartySelector === 'undefined' ) {
+            showNotice( __( 'El explorador de terceros no está disponible en esta página.', 'aura-suite' ), 'error' );
+            return;
+        }
+        window.AuraThirdPartySelector.openExplorer( {
+            defaultTab:    'all',
+            allowUsers:    false,
+            modalTitle:    __( 'Explorar Talleres y Proveedores', 'aura-suite' ),
+            modalSubtitle: __( 'Selecciona un proveedor del directorio para completar los datos del mantenimiento.', 'aura-suite' ),
+            onSelect:      applyProviderExplorerSelection
+        } );
     } );
 
     $( document ).on( 'click', '.aura-trips-vpick-card', function() {
@@ -1604,9 +1714,13 @@
         closeAllModals();
     } );
 
-    // Tecla Escape: primero cierra modal secundario si está abierto
+    // Tecla Escape: primero cierra explorador o modal secundario si está abierto
     $( document ).on( 'keydown', function( e ) {
         if ( e.key === 'Escape' ) {
+            if ( $( '#aura-tp-explorer-modal:visible' ).length ) {
+                $( '#aura-tp-explorer-modal' ).hide();
+                return;
+            }
             var $nestedOpen = $( '.aura-veh-modal[data-nested-modal="true"]' ).filter( function() {
                 return $( this ).css( 'display' ) !== 'none';
             } ).last();
