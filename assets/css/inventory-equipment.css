@@ -942,3 +942,74 @@
     border-color: #f59e0b;
     color: #fbbf24;
 }
+
+/* ── Explorador Universal Usuarios/Terceros (#aura-tp-explorer-modal) ── */
+#aura-tp-explorer-modal {
+    z-index: 1002000 !important;
+    padding: 16px !important;
+    box-sizing: border-box !important;
+}
+
+#aura-tp-explorer-modal .aura-tp-modal-dialog {
+    max-height: min(92vh, 840px) !important;
+    height: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    margin: auto !important;
+}
+
+#aura-tp-explorer-modal .aura-tp-modal-header,
+#aura-tp-explorer-modal .aura-tp-modal-filters-bar {
+    flex: 0 0 auto !important;
+}
+
+#aura-tp-explorer-modal #aura-tp-explorer-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+}
+
+#aura-tp-explorer-modal .aura-tp-modal-footer {
+    flex: 0 0 auto !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    padding: 12px 24px !important;
+    border-top: 1px solid var(--aura-border, #e2e8f0) !important;
+    background: var(--aura-surface, #ffffff) !important;
+    z-index: 2 !important;
+}
+
+:is([data-theme="dark"], .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], .aura-dark-mode, body.aura-dark-mode) #aura-tp-explorer-modal .aura-tp-modal-dialog {
+    background: #1a192e !important;
+    border-color: rgba(255, 255, 255, .14) !important;
+    color: #f0efff !important;
+}
+
+:is([data-theme="dark"], .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], .aura-dark-mode, body.aura-dark-mode) #aura-tp-explorer-modal .aura-tp-modal-header,
+:is([data-theme="dark"], .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], .aura-dark-mode, body.aura-dark-mode) #aura-tp-explorer-modal .aura-tp-modal-filters-bar,
+:is([data-theme="dark"], .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], .aura-dark-mode, body.aura-dark-mode) #aura-tp-explorer-modal .aura-tp-modal-footer,
+:is([data-theme="dark"], .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], .aura-dark-mode, body.aura-dark-mode) #aura-tp-explorer-modal div[style*="background:#fff"],
+:is([data-theme="dark"], .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], .aura-dark-mode, body.aura-dark-mode) #aura-tp-explorer-modal div[style*="background:#f8fafc"] {
+    background: #131226 !important;
+    border-color: rgba(255, 255, 255, .10) !important;
+}
+
+:is([data-theme="dark"], .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], .aura-dark-mode, body.aura-dark-mode) #aura-tp-modal-title,
+:is([data-theme="dark"], .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], .aura-dark-mode, body.aura-dark-mode) #aura-tp-explorer-modal .aura-tp-explorer-card strong {
+    color: #f8fafc !important;
+}
+
+:is([data-theme="dark"], .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], .aura-dark-mode, body.aura-dark-mode) #aura-tp-explorer-search,
+:is([data-theme="dark"], .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], .aura-dark-mode, body.aura-dark-mode) #aura-tp-sort,
+:is([data-theme="dark"], .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], .aura-dark-mode, body.aura-dark-mode) #aura-tp-explorer-modal select,
+:is([data-theme="dark"], .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], .aura-dark-mode, body.aura-dark-mode) #aura-tp-explorer-modal .aura-tab-btn,
+:is([data-theme="dark"], .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], .aura-dark-mode, body.aura-dark-mode) #aura-tp-explorer-modal .aura-role-pill,
+:is([data-theme="dark"], .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], .aura-dark-mode, body.aura-dark-mode) #aura-tp-explorer-modal .aura-tp-explorer-card,
+:is([data-theme="dark"], .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], .aura-dark-mode, body.aura-dark-mode) #aura-tp-explorer-modal .aura-tp-modal-footer .button {
+    background: #1f1d38 !important;
+    border-color: rgba(255, 255, 255, .14) !important;
+    color: #f0efff !important;
+}

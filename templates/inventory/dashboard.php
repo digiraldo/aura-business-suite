@@ -254,7 +254,10 @@ $can_maint = current_user_can( 'aura_inventory_maintenance_view' ) || current_us
     <!-- ═══ Accesos rápidos ═══════════════════════════════════════════════ -->
     <div class="aura-glass-card aura-dash-section-card aura-inv-quick-links">
         <div class="aura-dash-section-header">
-            <h3><?php esc_html_e( 'Accesos Rápidos de Inventario', 'aura-suite' ); ?></h3>
+            <h3>
+                <?php esc_html_e( 'Accesos Rápidos de Inventario', 'aura-suite' ); ?>
+                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Atajos directos a las operaciones principales del módulo de inventario', 'aura-suite' ); ?>">?</span>
+            </h3>
         </div>
         <div class="aura-inv-quick-grid">
             <a href="<?php echo esc_url( admin_url( 'admin.php?page=aura-inventory-equipment' ) ); ?>" class="btn btn-glass btn-lift aura-inv-quick-btn" data-tooltip="<?php esc_attr_e( 'Explorar catálogo completo de activos y herramientas', 'aura-suite' ); ?>">

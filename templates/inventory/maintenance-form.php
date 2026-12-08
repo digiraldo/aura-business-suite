@@ -157,10 +157,15 @@ if ( ! wp_style_is( 'aura-inventory-maintenance', 'enqueued' ) && ! wp_style_is(
 }
 if ( ! wp_script_is( 'aura-inventory-maintenance', 'enqueued' ) ) {
     $js_path = AURA_PLUGIN_DIR . 'assets/js/inventory-maintenance.js';
+    $maint_fallback_deps = [ 'jquery', 'aura-ui-core' ];
+    if ( wp_script_is( 'aura-third-party-selector', 'registered' ) ) {
+        wp_enqueue_script( 'aura-third-party-selector' );
+        $maint_fallback_deps[] = 'aura-third-party-selector';
+    }
     wp_enqueue_script(
         'aura-inventory-maintenance',
         AURA_PLUGIN_URL . 'assets/js/inventory-maintenance.js',
-        [ 'jquery', 'aura-ui-core' ],
+        $maint_fallback_deps,
         file_exists( $js_path ) ? filemtime( $js_path ) : AURA_VERSION,
         true
     );
@@ -229,7 +234,7 @@ if ( ! wp_script_is( 'aura-inventory-maintenance', 'enqueued' ) ) {
                         <div class="aura-inv-card-body">
                             <table class="form-table aura-inv-form-table">
                                 <tr>
-                                    <th><label for="maint_equipment_id"><?php _e( 'Equipo', 'aura-suite' ); ?> <span class="required">*</span></label></th>
+                                    <th><label for="maint_equipment_id"><?php _e( 'Equipo', 'aura-suite' ); ?> <span class="required">*</span> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Selecciona del listado agrupado por urgencia o usa el Catálogo Visual con fotografía y búsqueda en vivo.', 'aura-suite' ); ?>">?</span></label></th>
                                     <td>
                                         <div class="aura-equip-select-row">
                                             <select id="maint_equipment_id" name="equipment_id" class="form-select" style="flex:1;min-width:260px;" required>
@@ -359,7 +364,7 @@ if ( ! wp_script_is( 'aura-inventory-maintenance', 'enqueued' ) ) {
                                     <td><input type="date" id="maint_date" name="maintenance_date" class="form-control" value="<?php echo $v( 'maintenance_date', date( 'Y-m-d' ) ); ?>" required style="max-width:240px;"></td>
                                 </tr>
                                 <tr>
-                                    <th><label for="maint_hours"><?php _e( 'Horas del equipo al momento', 'aura-suite' ); ?></label></th>
+                                    <th><label for="maint_hours"><?php _e( 'Horas del equipo al momento', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Horómetro registrado al realizar el servicio para recalcular el próximo mantenimiento por horas.', 'aura-suite' ); ?>">?</span></label></th>
                                     <td>
                                         <div class="input-group aura-inv-compact-group">
                                             <input type="number" id="maint_hours" name="equipment_hours" value="<?php echo $v('equipment_hours'); ?>" step="0.1" min="0" class="form-control">
@@ -369,7 +374,7 @@ if ( ! wp_script_is( 'aura-inventory-maintenance', 'enqueued' ) ) {
                                     </td>
                                 </tr>
                                 <tr>
-                                    <th><label for="maint_type"><?php _e( 'Tipo de mantenimiento', 'aura-suite' ); ?></label></th>
+                                    <th><label for="maint_type"><?php _e( 'Tipo de mantenimiento', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Clasificación técnica usada en reportes de eficiencia preventiva vs correctiva.', 'aura-suite' ); ?>">?</span></label></th>
                                     <td>
                                         <select id="maint_type" name="type" class="form-select" style="max-width:300px;">
                                             <?php
@@ -480,7 +485,7 @@ if ( ! wp_script_is( 'aura-inventory-maintenance', 'enqueued' ) ) {
                         <div class="aura-inv-card-body">
                             <table class="form-table aura-inv-form-table">
                                 <tr>
-                                    <th><?php _e( 'Realizado por', 'aura-suite' ); ?></th>
+                                    <th><?php _e( 'Realizado por', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Define si la intervención fue hecha por un técnico interno o por un taller/proveedor externo.', 'aura-suite' ); ?>">?</span></th>
                                     <td class="aura-inv-radio-row">
                                         <label><input type="radio" name="performed_by" value="internal" <?php checked( $is_internal ); ?>> <?php _e( 'Personal interno', 'aura-suite' ); ?></label>
                                         <label><input type="radio" name="performed_by" value="external" <?php checked( ! $is_internal ); ?>> <?php _e( 'Taller / empresa externa', 'aura-suite' ); ?></label>
@@ -491,7 +496,7 @@ if ( ! wp_script_is( 'aura-inventory-maintenance', 'enqueued' ) ) {
                             <div id="maint_internal_fields" <?php echo $is_internal ? '' : 'style="display:none;"'; ?>>
                                 <table class="form-table aura-inv-form-table">
                                     <tr>
-                                        <th><label for="maint_technician"><?php _e( 'Técnico responsable', 'aura-suite' ); ?></label></th>
+                                        <th><label for="maint_technician"><?php _e( 'Técnico responsable', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Usuario WordPress interno encargado; puedes abrir el Explorador para filtrar por rol o área.', 'aura-suite' ); ?>">?</span></label></th>
                                         <td>
                                             <div class="input-group" style="max-width:460px;">
                                                 <select id="maint_technician" name="internal_technician" class="form-select">
@@ -518,15 +523,26 @@ if ( ! wp_script_is( 'aura-inventory-maintenance', 'enqueued' ) ) {
                             <div id="maint_external_fields" <?php echo $is_internal ? 'style="display:none;"' : ''; ?>>
                                 <table class="form-table aura-inv-form-table">
                                     <tr>
-                                        <th><label for="maint_workshop"><?php _e( 'Nombre del taller', 'aura-suite' ); ?></label></th>
-                                        <td><input type="text" id="maint_workshop" name="workshop_name" value="<?php echo $v('workshop_name'); ?>" class="form-control"></td>
+                                        <th><label for="maint_workshop"><?php _e( 'Nombre del taller', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Selecciona una empresa/taller del Directorio de Terceros o escribe manualmente el nombre del proveedor.', 'aura-suite' ); ?>">?</span></label></th>
+                                        <td>
+                                            <div class="input-group" style="max-width:520px;">
+                                                <input type="text" id="maint_workshop" name="workshop_name" value="<?php echo $v('workshop_name'); ?>" class="form-control" autocomplete="off" placeholder="<?php esc_attr_e( 'Buscar o escribir taller / proveedor…', 'aura-suite' ); ?>">
+                                                <button type="button"
+                                                        id="aura-maint-btn-workshop-explorer"
+                                                        class="btn btn-glass"
+                                                        data-tooltip="<?php esc_attr_e( 'Explorar empresas, tiendas y proveedores en el Directorio de Terceros', 'aura-suite' ); ?>">
+                                                    <span class="dashicons dashicons-groups"></span>
+                                                    <?php _e( 'Explorar Terceros', 'aura-suite' ); ?>
+                                                </button>
+                                            </div>
+                                        </td>
                                     </tr>
                                     <tr>
                                         <th><label for="maint_invoice_number"><?php _e( 'N° de factura', 'aura-suite' ); ?></label></th>
                                         <td><input type="text" id="maint_invoice_number" name="invoice_number" value="<?php echo $v('invoice_number'); ?>" class="form-control" style="max-width:260px;"></td>
                                     </tr>
                                     <tr>
-                                        <th><label for="maint_workshop_invoice"><?php _e( 'URL / adjunto factura', 'aura-suite' ); ?></label></th>
+                                        <th><label for="maint_workshop_invoice"><?php _e( 'URL / adjunto factura', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Pega un enlace externo (ej. Drive) o sube la factura usando Media Library.', 'aura-suite' ); ?>">?</span></label></th>
                                         <td>
                                             <div class="input-group">
                                                 <input type="url" id="maint_workshop_invoice" name="workshop_invoice"
@@ -550,7 +566,7 @@ if ( ! wp_script_is( 'aura-inventory-maintenance', 'enqueued' ) ) {
                         <div class="aura-inv-card-body">
                             <table class="form-table aura-inv-form-table">
                                 <tr>
-                                    <th><?php _e( 'Estado resultante', 'aura-suite' ); ?></th>
+                                    <th><?php _e( 'Estado resultante', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Actualiza automáticamente la disponibilidad operativa del equipo en el inventario.', 'aura-suite' ); ?>">?</span></th>
                                     <td>
                                         <div class="aura-maint-ps-group">
                                             <?php
@@ -618,7 +634,7 @@ if ( ! wp_script_is( 'aura-inventory-maintenance', 'enqueued' ) ) {
                     <?php if ( ! $is_edit && ! empty( $finance_cats ) ) : ?>
                     <div class="aura-glass-card aura-inv-form-card" id="maint_finance_box">
                         <div class="aura-inv-card-header">
-                            <h2><span class="dashicons dashicons-bank"></span> <?php _e( 'Registrar en Finanzas', 'aura-suite' ); ?></h2>
+                            <h2><span class="dashicons dashicons-bank"></span> <?php _e( 'Registrar en Finanzas', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Genera automáticamente un egreso en el módulo Financiero vinculado a este mantenimiento cuando el total sea mayor a 0.', 'aura-suite' ); ?>">?</span></h2>
                         </div>
                         <div class="aura-inv-card-body">
                             <label class="aura-inv-check-label">

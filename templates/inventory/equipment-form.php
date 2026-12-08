@@ -134,7 +134,7 @@ $page_title            = $is_edit ? __( 'Editar Equipo', 'aura-suite' ) : __( 'R
                                 <td><input type="text" id="inv_serial" name="serial_number" value="<?php echo $v('serial_number'); ?>" class="form-control"></td>
                             </tr>
                             <tr>
-                                <th><label for="inv_code"><?php _e( 'Código interno', 'aura-suite' ); ?></label></th>
+                                <th><label for="inv_code"><?php _e( 'Código interno', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Código institucional correlativo generado según el prefijo configurado en Ajustes o subcódigo de componente hijo.', 'aura-suite' ); ?>">?</span></label></th>
                                 <td>
                                     <div class="input-group">
                                         <input type="text"
@@ -181,7 +181,7 @@ $page_title            = $is_edit ? __( 'Editar Equipo', 'aura-suite' ) : __( 'R
                                 </td>
                             </tr>
                             <tr>
-                                <th><label for="inv_category"><?php _e( 'Categoría', 'aura-suite' ); ?></label></th>
+                                <th><label for="inv_category"><?php _e( 'Categoría', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Al elegir una categoría con programa activo se pre-cargan los intervalos predeterminados de mantenimiento.', 'aura-suite' ); ?>">?</span></label></th>
                                 <td>
                                     <select id="inv_category" name="category" class="form-select">
                                         <option value=""><?php _e( '— Seleccionar —', 'aura-suite' ); ?></option>
@@ -219,7 +219,7 @@ $page_title            = $is_edit ? __( 'Editar Equipo', 'aura-suite' ) : __( 'R
                                 <td><textarea id="inv_description" name="description" rows="3" class="form-control"><?php echo esc_textarea( wp_unslash( $equipment->description ?? '' ) ); ?></textarea></td>
                             </tr>
                             <tr>
-                                <th><label for="inv_accessories"><?php _e( 'Accesorios incluidos', 'aura-suite' ); ?></label></th>
+                                <th><label for="inv_accessories"><?php _e( 'Accesorios incluidos', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Lista de dotación o piezas incluidas (ej. baterías, cargadores, estuche) mostrada en la ficha y préstamos.', 'aura-suite' ); ?>">?</span></label></th>
                                 <td>
                                     <textarea id="inv_accessories" name="accessories" rows="4" class="form-control"
                                         placeholder="<?php esc_attr_e( 'Ej:\nCargador rápido 20V\n2 Baterías 4Ah\nEstuche de transporte', 'aura-suite' ); ?>"><?php echo esc_textarea( wp_unslash( $equipment->accessories ?? '' ) ); ?></textarea>
@@ -264,7 +264,7 @@ $page_title            = $is_edit ? __( 'Editar Equipo', 'aura-suite' ) : __( 'R
                                 </td>
                             </tr>
                             <tr>
-                                <th><label for="inv_supplier"><?php _e( 'Proveedor', 'aura-suite' ); ?></label></th>
+                                <th><label for="inv_supplier"><?php _e( 'Proveedor', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Vincula el equipo a un proveedor registrado en Terceros mediante autocompletado o el botón Explorar.', 'aura-suite' ); ?>">?</span></label></th>
                                 <td>
                                     <?php $sup_tp_id = intval( $v( 'supplier_third_party_id', 0 ) ); ?>
                                     <input type="hidden" id="inv_supplier_third_party_id" name="supplier_third_party_id" value="<?php echo esc_attr( $sup_tp_id ?: '' ); ?>">
@@ -288,7 +288,7 @@ $page_title            = $is_edit ? __( 'Editar Equipo', 'aura-suite' ) : __( 'R
                                 </td>
                             </tr>
                             <tr>
-                                <th><label for="inv_warranty_date"><?php _e( 'Vencimiento de garantía', 'aura-suite' ); ?></label></th>
+                                <th><label for="inv_warranty_date"><?php _e( 'Vencimiento de garantía', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Fecha límite de cobertura de garantía del fabricante o vendedor.', 'aura-suite' ); ?>">?</span></label></th>
                                 <td><input type="date" id="inv_warranty_date" name="warranty_date" value="<?php echo $v('warranty_date'); ?>" data-allow-future="1" class="form-control"></td>
                             </tr>
                         </table>
@@ -306,7 +306,7 @@ $page_title            = $is_edit ? __( 'Editar Equipo', 'aura-suite' ) : __( 'R
                     <div class="aura-inv-card-body">
                         <table class="form-table aura-inv-form-table">
                             <tr>
-                                <th><?php _e( '¿Requiere mantenimiento?', 'aura-suite' ); ?></th>
+                                <th><?php _e( '¿Requiere mantenimiento?', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Habilita el cálculo automático de próximo servicio por tiempo, horas de uso o ambos y sus alertas.', 'aura-suite' ); ?>">?</span></th>
                                 <td>
                                     <label class="aura-inv-check-label">
                                         <input type="checkbox" id="inv_requires_maintenance" name="requires_maintenance" value="1" <?php echo $checked('requires_maintenance'); ?>>
@@ -363,6 +363,7 @@ $page_title            = $is_edit ? __( 'Editar Equipo', 'aura-suite' ) : __( 'R
                                     <label for="inv_maintenance_instructions">
                                         <span class="dashicons dashicons-clipboard"></span>
                                         <?php _e( 'Instrucciones de mantenimiento', 'aura-suite' ); ?>
+                                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Procedimiento estándar mostrado al técnico cuando registra un nuevo mantenimiento.', 'aura-suite' ); ?>">?</span>
                                     </label>
                                 </th>
                                 <td>
@@ -502,7 +503,7 @@ $page_title            = $is_edit ? __( 'Editar Equipo', 'aura-suite' ) : __( 'R
                         }
                         ?>
                         <div class="aura-inv-sidebar-field">
-                            <label for="inv_responsible_display"><?php _e( 'Responsable', 'aura-suite' ); ?></label>
+                            <label for="inv_responsible_display"><?php _e( 'Responsable', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Usuario interno o tercero externo custodio del equipo; recibirá alertas de mantenimiento por correo.', 'aura-suite' ); ?>">?</span></label>
                             <input type="hidden" id="inv_responsible_user_id" name="responsible_user_id" value="<?php echo esc_attr( $resp_user_id ?: '' ); ?>">
                             <input type="hidden" id="inv_responsible_third_party_id" name="responsible_third_party_id" value="<?php echo esc_attr( $resp_tp_id ?: '' ); ?>">
                             <div class="input-group" style="margin-top:6px;">
@@ -556,7 +557,7 @@ $page_title            = $is_edit ? __( 'Editar Equipo', 'aura-suite' ) : __( 'R
                     </div>
                     <div class="aura-inv-card-body">
                         <div class="aura-inv-sidebar-field">
-                            <label for="inv_parent_equipment"><?php _e( 'Equipo padre', 'aura-suite' ); ?></label>
+                            <label for="inv_parent_equipment"><?php _e( 'Equipo padre', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Si este ítem pertenece a un equipo principal, al elegir padre se sugerirá un subcódigo automático (-01, -02…).', 'aura-suite' ); ?>">?</span></label>
                             <select id="inv_parent_equipment" name="parent_equipment_id" class="form-select" style="margin-top:6px;">
                                 <option value=""><?php _e( '— Equipo independiente —', 'aura-suite' ); ?></option>
                                 <?php foreach ( $all_equipment_for_parent as $peq ) :

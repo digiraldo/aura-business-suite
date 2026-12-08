@@ -2421,7 +2421,9 @@ require_once AURA_PLUGIN_DIR . 'modules/common/class-page-manager.php';
         }
 
         // ── Assets Inventario — Reportes ─────────────────────────────────────────
-        if ($hook === 'inventario_page_aura-inventory-reports') {
+        $is_reports_page = in_array($hook, ['inventario_page_aura-inventory-reports', 'aura-inventory_page_aura-inventory-reports'], true)
+            || (isset($_GET['page']) && $_GET['page'] === 'aura-inventory-reports');
+        if ($is_reports_page) {
             wp_enqueue_style(
                 'aura-inventory-dashboard',
                 AURA_PLUGIN_URL . 'assets/css/inventory-dashboard.css',
@@ -2431,7 +2433,9 @@ require_once AURA_PLUGIN_DIR . 'modules/common/class-page-manager.php';
         }
 
         // ── Assets Inventario — Configuración ─────────────────────────
-        if ($hook === 'inventario_page_aura-inventory-settings') {
+        $is_settings_page = in_array($hook, ['inventario_page_aura-inventory-settings', 'aura-inventory_page_aura-inventory-settings'], true)
+            || (isset($_GET['page']) && $_GET['page'] === 'aura-inventory-settings');
+        if ($is_settings_page) {
             wp_enqueue_style(
                 'aura-inventory-settings',
                 AURA_PLUGIN_URL . 'assets/css/inventory-settings.css',

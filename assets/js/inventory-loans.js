@@ -450,6 +450,12 @@
             window.__auraLoansCaptureEscBound = true;
             window.addEventListener('keydown', function (e) {
                 if (e.key !== 'Escape') return;
+                if ($('#aura-tp-explorer-modal').is(':visible')) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    $('#aura-tp-explorer-modal').hide();
+                    return;
+                }
                 if ($('#aura-inv-contact-picker-modal').is(':visible')) {
                     e.preventDefault();
                     e.stopImmediatePropagation();
@@ -667,6 +673,26 @@
                 defaultTab: 'all',
                 allowUsers: true,
                 onSelect: applyThirdPartyOrUserBorrower
+            });
+        });
+
+        // Botón "Explorar" en modal Editar Préstamo (#js-modal-edit-loan)
+        $(document).on('click', '.aura-inv-trigger-edit-tp-explorer', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof window.AuraThirdPartySelector === 'undefined') {
+                notifyToast(__('El explorador de terceros y usuarios no está disponible en esta página.', 'aura-suite'), 'error');
+                return;
+            }
+            window.AuraThirdPartySelector.openExplorer({
+                defaultTab: 'all',
+                allowUsers: true,
+                onSelect: function (item) {
+                    if (!item) return;
+                    var name = item.commercial_name || item.name || item.display_name || '';
+                    if (name) $('#el-borrowed-name').val(name);
+                    if (item.phone) $('#el-borrowed-phone').val(item.phone);
+                }
             });
         });
 

@@ -487,12 +487,14 @@ $header_actions[] = [
                         <div class="aura-loan-field-group">
                             <label for="co-loan-date" class="aura-loan-label required">
                                 <?php _e( 'Fecha de salida', 'aura-suite' ); ?> <span class="aura-loan-required">*</span>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Fecha en la que se entrega físicamente el equipo al prestatario.', 'aura-suite' ); ?>">?</span>
                             </label>
                             <input type="date" id="co-loan-date" name="loan_date" class="form-control" value="<?php echo esc_attr( $today ); ?>" required>
                         </div>
                         <div class="aura-loan-field-group">
                             <label for="co-expected-return" class="aura-loan-label required">
                                 <?php _e( 'Devolución esperada', 'aura-suite' ); ?> <span class="aura-loan-required">*</span>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Fecha acordada de retorno; si vence sin devolución, el préstamo pasa a estado Vencido.', 'aura-suite' ); ?>">?</span>
                             </label>
                             <input type="date" id="co-expected-return" name="expected_return_date" class="form-control" value="<?php echo esc_attr( $default_return ); ?>" min="<?php echo esc_attr( $today ); ?>" required>
                         </div>
@@ -510,6 +512,7 @@ $header_actions[] = [
                         <div class="aura-loan-field-group" style="margin-bottom:0;">
                             <label class="aura-loan-label">
                                 <?php _e( 'Estado del equipo al salir', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Condición física registrada al entregar el activo para compararla al retorno.', 'aura-suite' ); ?>">?</span>
                             </label>
                             <div class="aura-loan-radio-group">
                                 <?php
@@ -672,12 +675,14 @@ $header_actions[] = [
                     <div class="aura-loan-field-group">
                         <label for="ci-return-date" class="aura-loan-label required">
                             <?php _e( 'Fecha de devolución real', 'aura-suite' ); ?> <span class="aura-loan-required">*</span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Día efectivo en que el equipo retorna a inventario.', 'aura-suite' ); ?>">?</span>
                         </label>
                         <input type="date" id="ci-return-date" name="actual_return_date" class="form-control" value="<?php echo esc_attr( $today ); ?>" required>
                     </div>
                     <div class="aura-loan-field-group">
                         <label for="ci-hours" class="aura-loan-label">
                             <?php _e( 'Horas de uso (opcional)', 'aura-suite' ); ?>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Si se ingresa, suma estas horas al horómetro acumulado del equipo para alertas de mantenimiento.', 'aura-suite' ); ?>">?</span>
                         </label>
                         <input type="number" id="ci-hours" name="hours_used" class="form-control" min="0" step="0.5" placeholder="0.0">
                     </div>
@@ -686,6 +691,7 @@ $header_actions[] = [
                 <div class="aura-loan-field-group">
                     <label class="aura-loan-label required">
                         <?php _e( 'Estado del equipo al regresar', 'aura-suite' ); ?> <span class="aura-loan-required">*</span>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Si se marca Dañado se enviará alerta automática de incidencia al administrador.', 'aura-suite' ); ?>">?</span>
                     </label>
                     <div class="aura-loan-radio-group">
                         <?php
@@ -711,6 +717,7 @@ $header_actions[] = [
                     <label class="aura-loan-checkbox-label">
                         <input type="checkbox" id="ci-req-maint" name="requires_maintenance_after" value="1">
                         <span><?php _e( '¿El equipo requiere mantenimiento después del uso?', 'aura-suite' ); ?></span>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Marca esta casilla para enviar el equipo directamente a estado Mantenimiento al procesar la devolución.', 'aura-suite' ); ?>">?</span>
                     </label>
                     <p class="description" style="margin:4px 0 0;">
                         <?php _e( 'Si está marcado, el equipo pasará a estado "Mantenimiento" al procesarse la devolución.', 'aura-suite' ); ?>
@@ -817,9 +824,17 @@ $header_actions[] = [
                 <div class="aura-loan-field-group">
                     <label for="el-borrowed-name" class="aura-loan-label">
                         <?php _e( 'Nombre del prestatario (externo)', 'aura-suite' ); ?>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Escribe manualmente o selecciona un Usuario/Tercero del directorio para actualizar nombre y teléfono.', 'aura-suite' ); ?>">?</span>
                     </label>
-                    <input type="text" id="el-borrowed-name" name="borrowed_to_name" class="form-control"
-                           placeholder="<?php esc_attr_e( 'Dejar vacío si es usuario del sistema', 'aura-suite' ); ?>">
+                    <div class="input-group">
+                        <input type="text" id="el-borrowed-name" name="borrowed_to_name" class="form-control"
+                               placeholder="<?php esc_attr_e( 'Dejar vacío si es usuario del sistema', 'aura-suite' ); ?>">
+                        <button type="button" id="aura-inv-btn-edit-tp-explorer" class="btn btn-glass aura-inv-trigger-edit-tp-explorer"
+                                data-tooltip="<?php esc_attr_e( 'Explorar Usuarios del sistema o Directorio de Terceros', 'aura-suite' ); ?>">
+                            <span class="dashicons dashicons-groups"></span>
+                            <?php _e( 'Explorar', 'aura-suite' ); ?>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="aura-loan-fields-2col">

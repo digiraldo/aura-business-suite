@@ -377,8 +377,14 @@
                 self.closeDetailModal();
             });
             $(document).on('keydown.auraMaintDetail', function (e) {
-                if (e.key === 'Escape' && $('#aura-maint-detail-modal').is(':visible')) {
-                    self.closeDetailModal();
+                if (e.key === 'Escape') {
+                    if ($('#aura-tp-explorer-modal').is(':visible')) {
+                        $('#aura-tp-explorer-modal').hide();
+                        return;
+                    }
+                    if ($('#aura-maint-detail-modal').is(':visible')) {
+                        self.closeDetailModal();
+                    }
                 }
             });
         },
@@ -618,6 +624,35 @@
                     }
                 });
             });
+
+            // Selector de Terceros / Talleres para Mantenimiento Externo
+            if (typeof window.AuraThirdPartySelector !== 'undefined' && $('#maint_workshop').length) {
+                window.AuraThirdPartySelector.attach({
+                    input: '#maint_workshop',
+                    allowUsers: false,
+                    onSelect: function (item) {
+                        if (!item) return;
+                        var name = item.commercial_name || item.name || item.display_name || '';
+                        if (name) $('#maint_workshop').val(name);
+                    }
+                });
+            }
+
+            $('#aura-maint-btn-workshop-explorer').on('click', function () {
+                if (typeof window.AuraThirdPartySelector === 'undefined') {
+                    self.showNotice(__('El explorador de terceros no está disponible en esta página.', 'aura-suite'), 'error');
+                    return;
+                }
+                window.AuraThirdPartySelector.openExplorer({
+                    defaultTab: 'all',
+                    allowUsers: false,
+                    onSelect: function (item) {
+                        if (!item) return;
+                        var name = item.commercial_name || item.name || item.display_name || '';
+                        if (name) $('#maint_workshop').val(name);
+                    }
+                });
+            });
         },
 
         initEquipmentCatalogPicker: function () {
@@ -655,8 +690,14 @@
             bindTwoPhaseBackdropGuard('#aura-equip-picker-modal', closePicker);
 
             $(document).on('keydown.auraEquipPicker', function (e) {
-                if (e.key === 'Escape' && $modal.is(':visible')) {
-                    closePicker();
+                if (e.key === 'Escape') {
+                    if ($('#aura-tp-explorer-modal').is(':visible')) {
+                        $('#aura-tp-explorer-modal').hide();
+                        return;
+                    }
+                    if ($modal.is(':visible')) {
+                        closePicker();
+                    }
                 }
             });
 

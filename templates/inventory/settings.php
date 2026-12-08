@@ -311,6 +311,7 @@ if ( ! wp_script_is( 'aura-inventory-settings', 'enqueued' ) ) {
                         <div class="aura-inv-field">
                             <label for="cat-name" class="aura-inv-label">
                                 <?php _e( 'Nombre', 'aura-suite' ); ?> <span class="required">*</span>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Nombre visible de la categoría en el catálogo y filtros.', 'aura-suite' ); ?>">?</span>
                             </label>
                             <input type="text" id="cat-name" name="name" class="form-control"
                                    placeholder="<?php esc_attr_e( 'Ej: Equipos de Construcción', 'aura-suite' ); ?>" required>
@@ -319,6 +320,7 @@ if ( ! wp_script_is( 'aura-inventory-settings', 'enqueued' ) ) {
                         <div class="aura-inv-field">
                             <label for="cat-slug" class="aura-inv-label">
                                 <?php _e( 'Slug (identificador)', 'aura-suite' ); ?>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Clave interna sin espacios usada al vincular equipos; se autogenera si la dejas vacía.', 'aura-suite' ); ?>">?</span>
                             </label>
                             <input type="text" id="cat-slug" name="slug" class="form-control"
                                    placeholder="<?php esc_attr_e( 'auto-generado si se deja vacío', 'aura-suite' ); ?>">
@@ -339,7 +341,7 @@ if ( ! wp_script_is( 'aura-inventory-settings', 'enqueued' ) ) {
 
                         <div class="aura-inv-form-grid" style="margin-top:10px;">
                             <div class="aura-inv-field">
-                                <label for="cat-interval-type" class="aura-inv-label"><?php _e( 'Tipo de intervalo', 'aura-suite' ); ?></label>
+                                <label for="cat-interval-type" class="aura-inv-label"><?php _e( 'Tipo de intervalo', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Criterio automático de programación: calendario en meses, horas de uso, ambos o manual.', 'aura-suite' ); ?>">?</span></label>
                                 <select id="cat-interval-type" name="interval_type" class="form-select">
                                     <?php foreach ( $interval_labels as $val => $lbl ) : ?>
                                         <option value="<?php echo esc_attr( $val ); ?>"><?php echo esc_html( $lbl ); ?></option>
@@ -391,7 +393,7 @@ if ( ! wp_script_is( 'aura-inventory-settings', 'enqueued' ) ) {
                 <form id="js-form-settings" novalidate>
                     <table class="form-table aura-inv-settings-table" role="presentation">
                         <tr>
-                            <th scope="row"><label for="set-code-prefix"><?php _e( 'Iniciales / Prefijo de códigos internos', 'aura-suite' ); ?></label></th>
+                            <th scope="row"><label for="set-code-prefix"><?php _e( 'Iniciales / Prefijo de códigos internos', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Prefijo y longitud numérica usados al sugerir códigos correlativos al crear un equipo nuevo.', 'aura-suite' ); ?>">?</span></label></th>
                             <td>
                                 <div class="aura-inv-code-cfg-row">
                                     <div class="input-group aura-inv-compact-group">
@@ -431,7 +433,7 @@ if ( ! wp_script_is( 'aura-inventory-settings', 'enqueued' ) ) {
                             </td>
                         </tr>
                         <tr>
-                            <th scope="row"><label for="set-alert-days"><?php _e( 'Días de aviso para mantenimiento', 'aura-suite' ); ?></label></th>
+                            <th scope="row"><label for="set-alert-days"><?php _e( 'Días de aviso para mantenimiento', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Anticipación predeterminada para semáforos y correos de mantenimiento próximo.', 'aura-suite' ); ?>">?</span></label></th>
                             <td>
                                 <div class="input-group aura-inv-compact-group">
                                     <input type="number" id="set-alert-days" name="alert_days_before" class="form-control"
@@ -442,7 +444,7 @@ if ( ! wp_script_is( 'aura-inventory-settings', 'enqueued' ) ) {
                             </td>
                         </tr>
                         <tr>
-                            <th scope="row"><label for="set-loan-max"><?php _e( 'Días máximos de préstamo', 'aura-suite' ); ?></label></th>
+                            <th scope="row"><label for="set-loan-max"><?php _e( 'Días máximos de préstamo', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Plazo sugerido por defecto al registrar un préstamo en el selector de devolución esperada.', 'aura-suite' ); ?>">?</span></label></th>
                             <td>
                                 <div class="input-group aura-inv-compact-group">
                                     <input type="number" id="set-loan-max" name="loan_max_days" class="form-control"
@@ -463,7 +465,7 @@ if ( ! wp_script_is( 'aura-inventory-settings', 'enqueued' ) ) {
                             </td>
                         </tr>
                         <tr>
-                            <th scope="row"><?php _e( 'Moneda y Formato (ISO 4217)', 'aura-suite' ); ?></th>
+                            <th scope="row"><?php _e( 'Moneda y Formato (ISO 4217)', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'La moneda se hereda de los Ajustes Globales de Finanzas para consistencia en reportes y costos.', 'aura-suite' ); ?>">?</span></th>
                             <td>
                                 <div class="aura-inv-currency-link-card">
                                     <div>
@@ -507,7 +509,7 @@ if ( ! wp_script_is( 'aura-inventory-settings', 'enqueued' ) ) {
                 <form id="js-form-notifications" novalidate>
                     <table class="form-table aura-inv-settings-table" role="presentation">
                         <tr>
-                            <th scope="row"><?php _e( 'Alertas de mantenimiento', 'aura-suite' ); ?></th>
+                            <th scope="row"><?php _e( 'Alertas de mantenimiento', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Activa el envío automático de correos diarios cuando existan equipos próximos o vencidos.', 'aura-suite' ); ?>">?</span></th>
                             <td>
                                 <label class="aura-inv-check-label">
                                     <input type="checkbox" name="email_alerts" id="set-email-alerts" value="1" <?php checked( $settings['email_alerts'] ); ?>>
@@ -700,7 +702,7 @@ if ( ! wp_script_is( 'aura-inventory-settings', 'enqueued' ) ) {
                 <form id="js-form-finanzas" novalidate>
                     <table class="form-table aura-inv-settings-table" role="presentation">
                         <tr>
-                            <th scope="row"><label for="set-finance-cat"><?php _e( 'Categoría de gasto por defecto', 'aura-suite' ); ?></label></th>
+                            <th scope="row"><label for="set-finance-cat"><?php _e( 'Categoría de gasto por defecto', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Categoría de egresos contables preseleccionada al crear mantenimientos con costo mayor a 0.', 'aura-suite' ); ?>">?</span></label></th>
                             <td>
                                 <div class="input-group" style="max-width:460px;">
                                     <select id="set-finance-cat" name="finance_category_id" class="form-select">
@@ -721,7 +723,7 @@ if ( ! wp_script_is( 'aura-inventory-settings', 'enqueued' ) ) {
                             </td>
                         </tr>
                         <tr>
-                            <th scope="row"><label for="set-auto-approve"><?php _e( 'Estado de la transacción creada', 'aura-suite' ); ?></label></th>
+                            <th scope="row"><label for="set-auto-approve"><?php _e( 'Estado de la transacción creada', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Determina si el gasto creado en Finanzas entra aprobado de inmediato o en cola pendiente.', 'aura-suite' ); ?>">?</span></label></th>
                             <td>
                                 <select id="set-auto-approve" name="auto_approve_transactions" class="form-select" style="max-width:340px;">
                                     <option value="approved" <?php selected( $settings['auto_approve_transactions'], 'approved' ); ?>><?php _e( 'Aprobada automáticamente', 'aura-suite' ); ?></option>
@@ -821,7 +823,7 @@ if ( ! wp_script_is( 'aura-inventory-settings', 'enqueued' ) ) {
                 </div>
 
                 <div class="aura-inv-field" style="margin-bottom:14px;">
-                    <label for="edit-cat-interval-type" class="aura-inv-label"><?php _e( 'Intervalo de mantenimiento', 'aura-suite' ); ?></label>
+                    <label for="edit-cat-interval-type" class="aura-inv-label"><?php _e( 'Intervalo de mantenimiento', 'aura-suite' ); ?> <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Define si la rutina se programa por calendario en meses, horómetro o ambos.', 'aura-suite' ); ?>">?</span></label>
                     <select id="edit-cat-interval-type" name="interval_type" class="form-select">
                         <option value="none"><?php _e( 'Sin programa de mantenimiento', 'aura-suite' ); ?></option>
                         <option value="time"><?php _e( 'Por tiempo (meses)', 'aura-suite' ); ?></option>

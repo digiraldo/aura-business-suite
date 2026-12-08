@@ -430,8 +430,14 @@
                 self.closeDetailModal();
             });
             $(document).on('keydown.auraInvModal', function (e) {
-                if (e.key === 'Escape' && $('#aura-inv-detail-modal').hasClass('active')) {
-                    self.closeDetailModal();
+                if (e.key === 'Escape') {
+                    if ($('#aura-tp-explorer-modal').is(':visible')) {
+                        $('#aura-tp-explorer-modal').hide();
+                        return;
+                    }
+                    if ($('#aura-inv-detail-modal').hasClass('active')) {
+                        self.closeDetailModal();
+                    }
                 }
             });
         },
@@ -1092,8 +1098,14 @@
                 self.closeCropModal();
             });
             $(document).on('keydown.aura-crop', function (e) {
-                if (e.key === 'Escape' && ($('#aura-crop-modal').hasClass('active') || $('#aura-crop-modal').is(':visible'))) {
-                    self.closeCropModal();
+                if (e.key === 'Escape') {
+                    if ($('#aura-tp-explorer-modal').is(':visible')) {
+                        $('#aura-tp-explorer-modal').hide();
+                        return;
+                    }
+                    if ($('#aura-crop-modal').hasClass('active') || $('#aura-crop-modal').is(':visible')) {
+                        self.closeCropModal();
+                    }
                 }
             });
         },
