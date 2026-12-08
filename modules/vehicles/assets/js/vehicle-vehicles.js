@@ -1320,7 +1320,10 @@
         var imgSrc      = $img.attr( 'src' );
         var printQrSrc  = imgSrc;
         var url         = _qrUrl;
-        var siteName    = document.title.replace( /[–—].*/, '' ).trim() || 'AURA';
+        var siteName    = document.title
+            .replace( /^.*?[‹<]\s*/, '' )
+            .replace( /\s*[–—].*/, '' )
+            .trim() || 'AURA';
 
         // Preparar QR en alta resolución (1024×1024px) para impresión nítida en todas las etiquetas
         var qrCanvasEl = $( '#aura-veh-qr-canvas canvas' ).first().get( 0 );
@@ -1407,12 +1410,15 @@
 
         function buildKeyFob() {
             return '<div class="lbl-key">' +
-                '<div class="lbl-key-top">' +
+                '<div class="lbl-key-rail">' +
                     '<span class="lbl-hole lbl-hole--sm"></span>' +
+                '</div>' +
+                '<div class="lbl-key-info">' +
                     '<span class="lbl-key-plate">' + safePlate + '</span>' +
+                    '<span class="lbl-key-model">' + safeModel + '</span>' +
+                    '<span class="lbl-key-site">' + safeSite + '</span>' +
                 '</div>' +
                 '<div class="lbl-key-qr"><img src="' + safeQr + '" alt="QR"></div>' +
-                '<div class="lbl-key-foot">' + safeSite + '</div>' +
             '</div>';
         }
 
@@ -1460,6 +1466,26 @@
                 '--c1:#1d4ed8;--c2:#0284c7;--c3:#06b6d4;--c-dark:#0f172a;' +
                 '--c-soft:#eff6ff;--c-border:#bfdbfe;--c-foot:#f8fafc;--c-badge:#fde68a;--c-badge-txt:#0f172a;' +
             '}' +
+            'body[data-theme="crimson"]{' +
+                '--c1:#be123c;--c2:#ea580c;--c3:#f43f5e;--c-dark:#4c0519;' +
+                '--c-soft:#fff1f2;--c-border:#fecdd3;--c-foot:#fff5f5;--c-badge:#fef08a;--c-badge-txt:#4c0519;' +
+            '}' +
+            'body[data-theme="amber"]{' +
+                '--c1:#b45309;--c2:#d97706;--c3:#f59e0b;--c-dark:#451a03;' +
+                '--c-soft:#fffbeb;--c-border:#fde68a;--c-foot:#fefce8;--c-badge:#1e293b;--c-badge-txt:#fef08a;' +
+            '}' +
+            'body[data-theme="slate"]{' +
+                '--c1:#1e293b;--c2:#475569;--c3:#64748b;--c-dark:#020617;' +
+                '--c-soft:#f1f5f9;--c-border:#cbd5e1;--c-foot:#f8fafc;--c-badge:#facc15;--c-badge-txt:#0f172a;' +
+            '}' +
+            'body[data-theme="royal"]{' +
+                '--c1:#6d28d9;--c2:#db2777;--c3:#a855f7;--c-dark:#3b0764;' +
+                '--c-soft:#faf5ff;--c-border:#e9d5ff;--c-foot:#fdf4ff;--c-badge:#fef08a;--c-badge-txt:#3b0764;' +
+            '}' +
+            'body[data-theme="forest"]{' +
+                '--c1:#15803d;--c2:#047857;--c3:#22c55e;--c-dark:#052e16;' +
+                '--c-soft:#f0fdf4;--c-border:#bbf7d0;--c-foot:#f7fee7;--c-badge:#fef08a;--c-badge-txt:#052e16;' +
+            '}' +
 
             'body{font-family:"Inter","Segoe UI",Arial,sans-serif;background:linear-gradient(180deg,#e2e8f0 0%,#cbd5e1 100%);' +
                 'display:flex;flex-direction:column;align-items:center;padding:16px 12px 24px;min-height:100vh;color:#0f172a;}' +
@@ -1470,15 +1496,21 @@
                 'box-shadow:0 10px 28px rgba(15,23,42,.24);}' +
             '.print-toolbar h1{font-size:14px;font-weight:700;margin-right:auto;}' +
             '.tb-group{display:flex;align-items:center;gap:6px;font-size:12px;color:#cbd5e1;}' +
+            '.tb-swatches{display:flex;align-items:center;gap:5px;}' +
+            '.swatch-btn{width:20px;height:20px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer;padding:0;transition:transform .15s,border-color .15s;}' +
+            '.swatch-btn:hover{transform:scale(1.12);}' +
+            '.swatch-btn.is-active{border-color:#fff;box-shadow:0 0 0 2px #0f172a,0 0 0 4px #fff;}' +
+            '.tb-color-picker{width:24px;height:22px;padding:0;border:1px solid #475569;border-radius:6px;background:transparent;cursor:pointer;}' +
             '.tb-select{background:#1e293b;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer;}' +
-            '.print-btn{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border:none;padding:8px 16px;border-radius:999px;' +
-                'font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;box-shadow:0 4px 12px rgba(79,70,229,.35);}' +
+            '.tb-check{display:flex;align-items:center;gap:4px;font-size:11.5px;color:#cbd5e1;cursor:pointer;}' +
+            '.print-btn{background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;border:none;padding:8px 16px;border-radius:999px;' +
+                'font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;box-shadow:0 4px 12px rgba(15,23,42,.35);}' +
             '.print-btn:hover{filter:brightness(1.08);}' +
             '.print-btn svg{width:15px;height:15px;fill:currentColor;}' +
 
             /* ── Hoja Tamaño Carta (215.9mm × 279.4mm) ─────── */
             '.page{background:#fff;width:215.9mm;min-height:267mm;max-width:100%;padding:6mm 7mm;' +
-                'border-radius:10px;box-shadow:0 12px 36px rgba(15,23,42,.18);display:flex;flex-direction:column;gap:4mm;}' +
+                'border-radius:10px;box-shadow:0 12px 36px rgba(15,23,42,.18);display:flex;flex-direction:column;gap:3.5mm;}' +
 
             '.sheet-banner{display:flex;justify-content:space-between;align-items:center;padding:5px 10px;' +
                 'background:var(--c-soft);border:1px solid var(--c-border);border-radius:8px;font-size:10px;color:#334155;}' +
@@ -1490,8 +1522,9 @@
             '.sec-label::after{content:"";flex:1;height:1px;border-top:1px dashed #cbd5e1;}' +
 
             '.row-2{display:flex;justify-content:space-between;gap:5mm;flex-wrap:wrap;}' +
-            '.row-4{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;align-items:stretch;}' +
+            '.row-4{display:grid;grid-template-columns:repeat(4,1fr);gap:2.5mm;align-items:stretch;}' +
             '.row-mix{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;align-items:stretch;}' +
+            '.hide-urls .lbl-url{display:none!important;}' +
 
             '.lbl-qr-frame{background:#fff;padding:4px;border-radius:8px;border:1px solid var(--c-border);box-shadow:0 2px 6px rgba(15,23,42,.08);display:inline-flex;align-items:center;justify-content:center;}' +
             '.lbl-qr-frame img,.lbl-sticker-qr img,.lbl-key-qr img{display:block;image-rendering:crisp-edges;image-rendering:pixelated;}' +
@@ -1534,13 +1567,17 @@
             '.lbl-sticker-foot strong{font-size:8.2px;color:#0f172a;}' +
             '.lbl-sticker-foot span{font-size:6.7px;color:#475569;}' +
 
-            /* ── Tipo 4: Mini Etiqueta Llavero ──────────────── */
-            '.lbl-key{border:1.5px dashed var(--c1);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;align-items:center;background:#fff;break-inside:avoid;}' +
-            '.lbl-key-top{width:100%;background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;padding:4px 6px;display:flex;align-items:center;justify-content:center;gap:5px;}' +
-            '.lbl-key-plate{font-family:"Courier New",monospace;font-size:10.5px;font-weight:900;letter-spacing:.6px;}' +
-            '.lbl-key-qr{padding:5px;background:#fff;}' +
-            '.lbl-key-qr img{width:64px;height:64px;}' +
-            '.lbl-key-foot{width:100%;background:var(--c-soft);border-top:1px solid var(--c-border);text-align:center;font-size:6.5px;font-weight:700;color:var(--c-dark);padding:2px 4px;}' +
+            /* ── Tipo 4: Mini Etiqueta Llavero HORIZONTAL ultra-compacta ── */
+            '.lbl-key{border:1px dashed var(--c1);border-radius:6px;overflow:hidden;display:flex;flex-direction:row;align-items:stretch;' +
+                'background:#fff;break-inside:avoid;height:20.5mm;min-height:20.5mm;max-height:20.5mm;padding:0;}' +
+            '.lbl-key-rail{width:5.2mm;min-width:5.2mm;background:linear-gradient(180deg,var(--c1) 0%,var(--c2) 100%);' +
+                'display:flex;align-items:center;justify-content:center;padding:1px;}' +
+            '.lbl-key-info{flex:1;min-width:0;padding:2px 3px 2px 4px;display:flex;flex-direction:column;justify-content:center;gap:1px;background:#fff;}' +
+            '.lbl-key-plate{font-family:"Courier New",monospace;font-size:10px;font-weight:900;letter-spacing:.4px;color:var(--c-dark);line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+            '.lbl-key-model{font-size:7px;font-weight:700;color:#334155;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+            '.lbl-key-site{font-size:5.6px;font-weight:600;color:var(--c1);line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+            '.lbl-key-qr{padding:1.5px 2px;background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;}' +
+            '.lbl-key-qr img{width:17.5mm;height:17.5mm;display:block;}' +
 
             /* ── Tipo 5: Ficha Panorámica Visera / Carpeta ──── */
             '.lbl-visor{width:100%;border:1.5px solid var(--c-dark);border-radius:10px;overflow:hidden;display:flex;align-items:stretch;background:linear-gradient(125deg,var(--c-dark) 0%,var(--c1) 58%,var(--c2) 100%);color:#fff;break-inside:avoid;}' +
@@ -1567,21 +1604,28 @@
 
             '<div class="print-toolbar">' +
                 '<h1>' + escHtml( sprintf( __( 'Etiquetas QR Carta · %s', 'aura-suite' ), plate ) ) + '</h1>' +
-                '<label class="tb-group">' + escHtml( __( 'Color:', 'aura-suite' ) ) +
-                    '<select class="tb-select" onchange="document.body.setAttribute(\'data-theme\',this.value)">' +
-                        '<option value="indigo">' + escHtml( __( 'Índigo / Violeta (Aura)', 'aura-suite' ) ) + '</option>' +
-                        '<option value="emerald">' + escHtml( __( 'Esmeralda / Teal', 'aura-suite' ) ) + '</option>' +
-                        '<option value="ocean">' + escHtml( __( 'Azul Ejecutivo', 'aura-suite' ) ) + '</option>' +
-                    '</select>' +
-                '</label>' +
+                '<div class="tb-group">' + escHtml( __( 'Color:', 'aura-suite' ) ) +
+                    '<div class="tb-swatches" id="swatch-bar">' +
+                        '<button type="button" class="swatch-btn is-active" data-theme="indigo"  title="Índigo / Violeta"  style="background:linear-gradient(135deg,#4f46e5,#7c3aed)" onclick="setTheme(\'indigo\',this)"></button>' +
+                        '<button type="button" class="swatch-btn" data-theme="emerald" title="Esmeralda / Teal"  style="background:linear-gradient(135deg,#059669,#0d9488)" onclick="setTheme(\'emerald\',this)"></button>' +
+                        '<button type="button" class="swatch-btn" data-theme="ocean"   title="Azul Ejecutivo"    style="background:linear-gradient(135deg,#1d4ed8,#0284c7)" onclick="setTheme(\'ocean\',this)"></button>' +
+                        '<button type="button" class="swatch-btn" data-theme="crimson" title="Carmesí / Coral"   style="background:linear-gradient(135deg,#be123c,#ea580c)" onclick="setTheme(\'crimson\',this)"></button>' +
+                        '<button type="button" class="swatch-btn" data-theme="amber"   title="Ámbar Flota"      style="background:linear-gradient(135deg,#b45309,#d97706)" onclick="setTheme(\'amber\',this)"></button>' +
+                        '<button type="button" class="swatch-btn" data-theme="royal"   title="Púrpura / Magenta" style="background:linear-gradient(135deg,#6d28d9,#db2777)" onclick="setTheme(\'royal\',this)"></button>' +
+                        '<button type="button" class="swatch-btn" data-theme="forest"  title="Verde Bosque"      style="background:linear-gradient(135deg,#15803d,#047857)" onclick="setTheme(\'forest\',this)"></button>' +
+                        '<button type="button" class="swatch-btn" data-theme="slate"   title="Grafito / Mate"    style="background:linear-gradient(135deg,#1e293b,#475569)" onclick="setTheme(\'slate\',this)"></button>' +
+                    '</div>' +
+                    '<input type="color" class="tb-color-picker" value="#4f46e5" title="' + escHtml( __( 'Color personalizado', 'aura-suite' ) ) + '" oninput="setCustomColor(this.value)">' +
+                '</div>' +
                 '<label class="tb-group">' + escHtml( __( 'Diseño:', 'aura-suite' ) ) +
                     '<select class="tb-select" id="layout-mode" onchange="switchLayout(this.value)">' +
                         '<option value="all">' + escHtml( __( 'Hoja Mixta Completa (Carta)', 'aura-suite' ) ) + '</option>' +
                         '<option value="cards">' + escHtml( __( 'Solo Tablero / Guantera (6×)', 'aura-suite' ) ) + '</option>' +
                         '<option value="hangs">' + escHtml( __( 'Solo Colgantes y Stickers (8×)', 'aura-suite' ) ) + '</option>' +
-                        '<option value="keys">' + escHtml( __( 'Solo Mini Llaveros (12×)', 'aura-suite' ) ) + '</option>' +
+                        '<option value="keys">' + escHtml( __( 'Solo Mini Llaveros Horiz. (24×)', 'aura-suite' ) ) + '</option>' +
                     '</select>' +
                 '</label>' +
+                '<label class="tb-check"><input type="checkbox" checked onchange="document.body.classList.toggle(\'hide-urls\',!this.checked)"> ' + escHtml( __( 'URL', 'aura-suite' ) ) + '</label>' +
                 '<button class="print-btn" onclick="window.print()">' +
                     '<svg viewBox="0 0 24 24"><path d="M6 9V2h12v7H6zm-1 3h14a1 1 0 0 1 1 1v5h-3v3H7v-3H4v-5a1 1 0 0 1 1-1zm11 6v-3H8v3h8z"/></svg>' +
                     escHtml( __( 'Imprimir Carta', 'aura-suite' ) ) +
@@ -1629,11 +1673,9 @@
                 '</div>' +
 
                 '<div id="preset-keys" class="is-hidden">' +
-                    '<div class="sec-label">✂ ' + escHtml( __( 'Mini Etiquetas para Llaveros (12 unidades en hoja Carta)', 'aura-suite' ) ) + '</div>' +
-                    '<div class="row-4" style="row-gap:5mm;margin-top:2mm;">' +
-                        buildKeyFob() + buildKeyFob() + buildKeyFob() + buildKeyFob() +
-                        buildKeyFob() + buildKeyFob() + buildKeyFob() + buildKeyFob() +
-                        buildKeyFob() + buildKeyFob() + buildKeyFob() + buildKeyFob() +
+                    '<div class="sec-label">✂ ' + escHtml( __( 'Mini Etiquetas Horizontales para Llaveros (24 unidades compactas en hoja Carta)', 'aura-suite' ) ) + '</div>' +
+                    '<div class="row-4" style="row-gap:2.5mm;margin-top:2mm;">' +
+                        new Array( 25 ).join( buildKeyFob() ) +
                     '</div>' +
                 '</div>' +
             '</div>' +
@@ -1645,7 +1687,28 @@
                         'if(el){el.classList.toggle("is-hidden",k!==mode);}' +
                     '});' +
                 '}' +
-                'window.onload=function(){setTimeout(function(){window.print();},250);};' +
+                'function clearCustomThemeVars(){' +
+                    '["--c1","--c2","--c3","--c-dark","--c-soft","--c-border","--c-foot"].forEach(function(v){' +
+                        'document.body.style.removeProperty(v);' +
+                    '});' +
+                '}' +
+                'function setTheme(theme,btn){' +
+                    'clearCustomThemeVars();' +
+                    'document.body.setAttribute("data-theme",theme);' +
+                    'document.querySelectorAll(".swatch-btn").forEach(function(b){b.classList.remove("is-active");});' +
+                    'if(btn){btn.classList.add("is-active");}' +
+                '}' +
+                'function setCustomColor(hex){' +
+                    'document.querySelectorAll(".swatch-btn").forEach(function(b){b.classList.remove("is-active");});' +
+                    'document.body.setAttribute("data-theme","custom");' +
+                    'document.body.style.setProperty("--c1",hex);' +
+                    'document.body.style.setProperty("--c2",hex);' +
+                    'document.body.style.setProperty("--c3",hex);' +
+                    'document.body.style.setProperty("--c-dark",hex);' +
+                    'document.body.style.setProperty("--c-soft","#f8fafc");' +
+                    'document.body.style.setProperty("--c-border","#cbd5e1");' +
+                    'document.body.style.setProperty("--c-foot","#f8fafc");' +
+                '}' +
             '<\/script>' +
             '</body></html>'
         );
