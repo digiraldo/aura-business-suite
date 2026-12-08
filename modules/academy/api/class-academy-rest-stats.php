@@ -285,7 +285,12 @@ class Aura_Academy_Rest_Stats {
 				) ?: array();
 
 				return new WP_REST_Response( array(
-					'labels'   => array_map( fn( $r ) => mb_strimwidth( (string) $r->title, 0, 28, '…' ), $rows ),
+					'labels'   => array_map(
+						fn( $r ) => function_exists( 'mb_strimwidth' )
+							? mb_strimwidth( (string) $r->title, 0, 28, '…', 'UTF-8' )
+							: substr( (string) $r->title, 0, 28 ),
+						$rows
+					),
 					'datasets' => array(
 						array(
 							'label'           => __( 'Alumnos', 'aura-suite' ),
@@ -422,6 +427,9 @@ class Aura_Academy_Rest_Stats {
 		$to  = gmdate( 'Y-m-d 23:59:59', $now );
 
 		switch ( $period ) {
+			case 'all':
+				$from = '2000-01-01 00:00:00';
+				break;
 			case '7d':
 				$from = gmdate( 'Y-m-d 00:00:00', strtotime( '-6 days', $now ) );
 				break;

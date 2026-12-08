@@ -878,7 +878,7 @@ class Aura_Financial_Transactions {
         }
         
         // Validar módulo relacionado
-        $valid_modules = array('inventory', 'students', 'library', 'vehicles', 'forms');
+        $valid_modules = array('inventory', 'students', 'library', 'vehicles', 'forms', 'academy');
         if (!in_array($args['related_module'], $valid_modules)) {
             if ( defined('WP_DEBUG') && WP_DEBUG ) {
                 error_log("AURA Finance: Módulo relacionado inválido: {$args['related_module']}");
@@ -973,7 +973,7 @@ class Aura_Financial_Transactions {
             recipient_payer VARCHAR(255),
             receipt_file VARCHAR(255),
             tags VARCHAR(500),
-            related_module ENUM('inventory', 'library', 'vehicles', 'forms', 'students') NULL COMMENT 'Módulo que generó transacción',
+            related_module ENUM('inventory', 'library', 'vehicles', 'forms', 'students', 'academy') NULL COMMENT 'Módulo que generó transacción',
             related_item_id BIGINT UNSIGNED NULL COMMENT 'ID del item en módulo relacionado',
             related_action VARCHAR(50) NULL COMMENT 'Acción: purchase, maintenance, rental, loan, payment, enrollment',
             created_by BIGINT UNSIGNED NOT NULL,

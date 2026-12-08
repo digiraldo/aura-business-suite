@@ -470,11 +470,11 @@ class Aura_Academy_Reports {
 		fputs( $output, "\xEF\xBB\xBF" );
 
 		if ( ! empty( $headers ) ) {
-			fputcsv( $output, $headers );
+			fputcsv( $output, $headers, ',', '"', '\\' );
 		}
 
 		foreach ( $rows as $row ) {
-			fputcsv( $output, array_values( (array) $row ) );
+			fputcsv( $output, array_values( (array) $row ), ',', '"', '\\' );
 		}
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose

@@ -2711,6 +2711,7 @@ class Aura_Financial_Transactions_List extends Aura_List_Table {
                             'vehicles'  => __( '🚗 Vehículos / Flota', 'aura-suite' ),
                             'forms'     => __( '📝 Formularios', 'aura-suite' ),
                             'students'  => __( '🎓 Estudiantes', 'aura-suite' ),
+                            'academy'   => __( '🎓 Academia LMS', 'aura-suite' ),
                         );
                         $mod_label = $mod_names[ $item->related_module ] ?? ucfirst( $item->related_module );
                         $mod_detail = ! empty( $item->related_item_id ) ? ' (ID #' . intval( $item->related_item_id ) . ')' : '';

@@ -58,6 +58,8 @@ class Aura_Academy_Financial_Bridge {
 			return;
 		}
 
+		self::ensure_academy_enum_supported();
+
 		if ( ! $order ) {
 			$order = Aura_Academy_Enrollments::get_order( $order_id );
 		}
@@ -81,9 +83,9 @@ class Aura_Academy_Financial_Bridge {
 		$currency     = strtoupper( sanitize_text_field( (string) ( $course->currency ?: get_option( 'aura_academy_default_currency', 'USD' ) ) ) );
 		$tx_date      = substr( (string) ( $order->paid_at ?: current_time( 'mysql' ) ), 0, 10 );
 
-		// 1. Registrar ingreso de matrícula.
+		// 1. Registrar ingreso de matrícula (idempotente por orden y acción).
 		$income_cat = (int) get_option( self::OPT_INCOME_CAT, 0 );
-		if ( $income_cat > 0 ) {
+		if ( $income_cat > 0 && ! self::transaction_exists( $order_id, 'order_paid' ) ) {
 			$desc = sprintf(
 				/* translators: 1: ID orden, 2: curso, 3: alumno */
 				__( 'Academia LMS — Orden #%1$d (%2$s) — %3$s', 'aura-suite' ),
@@ -119,7 +121,11 @@ class Aura_Academy_Financial_Bridge {
 					continue;
 				}
 
-				$inst_uid  = (int) ( $comm['user_id'] ?? 0 );
+				$inst_uid = (int) ( $comm['user_id'] ?? 0 );
+				if ( self::transaction_exists( $order_id, 'instructor_commission', $inst_uid ) ) {
+					continue;
+				}
+
 				$inst_name = (string) ( $comm['display_name'] ?? '' );
 				$desc_exp  = sprintf(
 					/* translators: 1: instructor, 2: curso, 3: ID orden */
@@ -178,6 +184,57 @@ class Aura_Academy_Financial_Bridge {
 			$out[ (int) $row->id ] = (string) $row->name;
 		}
 		return $out;
+	}
+
+	/**
+	 * Garantiza que el ENUM `related_module` de Finanzas acepte `'academy'` en instalaciones existentes.
+	 */
+	public static function ensure_academy_enum_supported(): void {
+		static $checked = false;
+		if ( $checked ) {
+			return;
+		}
+		$checked = true;
+
+		global $wpdb;
+		$table = $wpdb->prefix . 'aura_finance_transactions';
+		$col   = $wpdb->get_row( "SHOW COLUMNS FROM `{$table}` LIKE 'related_module'" );
+		if ( $col && isset( $col->Type ) && false === strpos( (string) $col->Type, "'academy'" ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange
+			$wpdb->query(
+				"ALTER TABLE `{$table}` MODIFY COLUMN `related_module` ENUM('inventory','library','vehicles','forms','students','academy') NULL COMMENT 'Módulo que generó transacción'"
+			);
+		}
+	}
+
+	/**
+	 * Verifica si ya existe una transacción registrada para evitar duplicados por reintentos.
+	 */
+	private static function transaction_exists( int $order_id, string $related_action, int $related_user_id = 0 ): bool {
+		global $wpdb;
+
+		if ( $order_id <= 0 ) {
+			return false;
+		}
+
+		$table   = $wpdb->prefix . 'aura_finance_transactions';
+		$columns = $wpdb->get_col( "DESCRIBE `{$table}`", 0 ) ?: array();
+		$col_map = array_flip( $columns );
+
+		if ( $related_user_id > 0 && isset( $col_map['related_user_id'] ) ) {
+			return (bool) $wpdb->get_var( $wpdb->prepare(
+				"SELECT id FROM `{$table}` WHERE related_module IN ('academy', '') AND related_item_id = %d AND related_action = %s AND related_user_id = %d LIMIT 1",
+				$order_id,
+				$related_action,
+				$related_user_id
+			) );
+		}
+
+		return (bool) $wpdb->get_var( $wpdb->prepare(
+			"SELECT id FROM `{$table}` WHERE related_module IN ('academy', '') AND related_item_id = %d AND related_action = %s LIMIT 1",
+			$order_id,
+			$related_action
+		) );
 	}
 
 	/**

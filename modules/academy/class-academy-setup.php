@@ -437,6 +437,10 @@ class Aura_Academy_Setup {
 		dbDelta( $sql_coupons );
 		dbDelta( $sql_audit );
 
+		if ( class_exists( 'Aura_Academy_Financial_Bridge' ) && Aura_Academy_Financial_Bridge::is_financial_active() ) {
+			Aura_Academy_Financial_Bridge::ensure_academy_enum_supported();
+		}
+
 		update_option( self::DB_VERSION_OPTION, self::DB_VERSION );
 	}
 }
