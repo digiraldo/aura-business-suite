@@ -229,6 +229,8 @@ $veh_cfg = wp_json_encode( array(
     'apiBase'   => rest_url( 'aura/v1/' ),
     'nonce'     => wp_create_nonce( 'wp_rest' ),
     'ajaxurl'   => admin_url( 'admin-ajax.php' ),
+    'tripsUrl'  => admin_url( 'admin.php?page=aura-vehicles-trips' ),
+    'currency'  => function_exists( 'aura_get_currency_symbol' ) ? aura_get_currency_symbol() : '$',
     'qrIconUrl' => AURA_PLUGIN_URL . 'assets/images/qr.svg',
     'vehNonce'  => wp_create_nonce( 'aura_vehicles_nonce' ),
     'canCreate' => $can_create,
@@ -291,6 +293,7 @@ $veh_cfg = wp_json_encode( array(
                 <span class="dashicons dashicons-visibility" style="vertical-align:middle;"></span>
                 <?php esc_html_e( 'Detalle del Vehículo', 'aura-suite' ); ?>
             </h2>
+            <div id="aura-veh-view-header-actions" class="aura-veh-view-header-actions"></div>
             <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
         </div>
 

@@ -133,6 +133,32 @@
 
     // �??�?? DataTables �??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??�??
 
+    function escAttr( str ) {
+        return String( str === null || str === undefined ? '' : str )
+            .replace( /&/g, '&amp;' )
+            .replace( /</g, '&lt;' )
+            .replace( />/g, '&gt;' )
+            .replace( /"/g, '&quot;' )
+            .replace( /'/g, '&#39;' );
+    }
+
+    function buildAuditTipCard( row ) {
+        var opLabel = OP_LABELS[ row.operation ] || row.operation || '—';
+        return '<div class="aura-tip-card">'
+            + '<div class="aura-tip-card-header">'
+            +   '<div class="aura-tip-info">'
+            +     '<div class="aura-tip-title">' + escHtml( opLabel ) + '</div>'
+            +     '<div class="aura-tip-subtitle">' + escHtml( formatDate( row.created_at ) ) + '</div>'
+            +   '</div>'
+            + '</div>'
+            + '<div class="aura-tip-card-body">'
+            +   '<div class="aura-tip-row"><span>👤 ' + escHtml( __( 'Usuario:', 'aura-suite' ) ) + '</span><strong>' + escHtml( row.user_name || __( '(sistema)', 'aura-suite' ) ) + '</strong></div>'
+            +   '<div class="aura-tip-row"><span>🗂️ ' + escHtml( __( 'Entidad:', 'aura-suite' ) ) + '</span><strong>' + escHtml( ( row.entity_type || '—' ) + ( row.entity_id ? ' #' + row.entity_id : '' ) ) + '</strong></div>'
+            +   '<div class="aura-tip-row"><span>🌐 IP:</span><strong>' + escHtml( row.ip_address || '—' ) + '</strong></div>'
+            + '</div>'
+            + '</div>';
+    }
+
     function initTable() {
         _table = $( '#aura-aud-table' ).DataTable( {
             data:      [],
@@ -147,13 +173,17 @@
                 {
                     data:              'operation',
                     responsivePriority: 1,
-                    render:            function ( val ) { return getBadge( val ); }
+                    render:            function ( val, type, row ) {
+                        if ( type !== 'display' ) { return val || ''; }
+                        return '<span class="aura-tooltip-trigger" data-aura-tooltip="' + escAttr( buildAuditTipCard( row ) ) + '">' + getBadge( val ) + '</span>';
+                    }
                 },
                 {
                     data:              'user_name',
                     responsivePriority: 3,
-                    render:            function ( val ) {
-                        return '<span style="font-size:12px;">' + escHtml( val || __( '(sistema)', 'aura-suite' ) ) + '</span>';
+                    render:            function ( val, type, row ) {
+                        if ( type !== 'display' ) { return val || ''; }
+                        return '<span class="aura-tooltip-trigger" style="font-size:12px;" data-aura-tooltip="' + escAttr( buildAuditTipCard( row ) ) + '">' + escHtml( val || __( '(sistema)', 'aura-suite' ) ) + '</span>';
                     }
                 },
                 {

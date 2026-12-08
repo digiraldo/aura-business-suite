@@ -236,6 +236,7 @@ wp_enqueue_script(
 $trips_cfg = wp_json_encode( array(
     'apiBase'    => rest_url( 'aura/v1/' ),
     'nonce'      => wp_create_nonce( 'wp_rest' ),
+    'currency'   => function_exists( 'aura_get_currency_symbol' ) ? aura_get_currency_symbol() : '$',
     'currentUid' => get_current_user_id(),
     'canCreate'  => $can_create,
     'canEditAll' => $can_edit_all,
@@ -947,10 +948,13 @@ $trips_cfg = wp_json_encode( array(
 ══════════════════════════════════════════════════════════════ -->
 <div id="aura-trips-modal-detail" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-trips-detail-title">
     <div class="aura-veh-modal-overlay"></div>
-    <div class="aura-veh-modal-content aura-veh-modal-large">
+    <div class="aura-veh-modal-content aura-veh-modal-large aura-veh-view-modal-content">
 
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-trips-detail-title"><?php esc_html_e( 'Detalle de Salida', 'aura-suite' ); ?></h2>
+        <div class="aura-veh-modal-header aura-veh-view-header">
+            <h2 id="aura-trips-detail-title">
+                <span class="dashicons dashicons-visibility" style="vertical-align:middle;"></span>
+                <?php esc_html_e( 'Detalle de Salida', 'aura-suite' ); ?>
+            </h2>
             <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
         </div>
 

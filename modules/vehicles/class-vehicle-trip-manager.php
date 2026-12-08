@@ -541,6 +541,9 @@ class Aura_Vehicle_Trip_Manager {
 
         $trip = $wpdb->get_row( $wpdb->prepare(
             "SELECT t.*, v.plate, v.brand, v.model,
+                    v.photo AS vehicle_photo, v.year AS vehicle_year, v.color AS vehicle_color, v.type AS vehicle_type,
+                    v.fuel_type AS vehicle_fuel_type, v.transmission AS vehicle_transmission,
+                    a.name AS area_name, a.color AS area_color,
                     u.display_name AS created_by_name,
                     au.display_name AS assigned_to_name,
                     c.avatar_url AS contact_avatar,
@@ -548,6 +551,7 @@ class Aura_Vehicle_Trip_Manager {
                     COALESCE(NULLIF(TRIM(CONCAT(COALESCE(c.first_name, ''), ' ', COALESCE(c.last_name, ''))), ''), c.organization) AS contact_master_name
              FROM {$wpdb->prefix}" . self::TABLE . " t
              LEFT JOIN {$wpdb->prefix}aura_vehicles v ON v.id = t.vehicle_id
+             LEFT JOIN {$wpdb->prefix}aura_areas a    ON a.id = t.area_id
              LEFT JOIN {$wpdb->users} u  ON u.ID  = t.created_by
              LEFT JOIN {$wpdb->users} au ON au.ID = t.assigned_to
              LEFT JOIN {$wpdb->prefix}aura_contacts c ON c.id = t.contact_id
@@ -633,6 +637,9 @@ class Aura_Vehicle_Trip_Manager {
         $sort_dir = 'asc' === strtolower( $filters['sort_dir'] ?? '' ) ? 'ASC' : 'DESC';
 
         $list_sql = "SELECT t.*, v.plate, v.brand, v.model,
+                            v.photo AS vehicle_photo, v.year AS vehicle_year, v.color AS vehicle_color, v.type AS vehicle_type,
+                            v.fuel_type AS vehicle_fuel_type, v.transmission AS vehicle_transmission,
+                            a.name AS area_name, a.color AS area_color,
                             u.display_name AS created_by_name,
                             au.display_name AS assigned_to_name,
                             c.avatar_url AS contact_avatar,
@@ -640,6 +647,7 @@ class Aura_Vehicle_Trip_Manager {
                             COALESCE(NULLIF(TRIM(CONCAT(COALESCE(c.first_name, ''), ' ', COALESCE(c.last_name, ''))), ''), c.organization) AS contact_master_name
                      FROM {$table} t
                      LEFT JOIN {$wpdb->prefix}aura_vehicles v ON v.id = t.vehicle_id
+                     LEFT JOIN {$wpdb->prefix}aura_areas a    ON a.id = t.area_id
                      LEFT JOIN {$wpdb->users} u  ON u.ID = t.created_by
                      LEFT JOIN {$wpdb->users} au ON au.ID = t.assigned_to
                      LEFT JOIN {$wpdb->prefix}aura_contacts c ON c.id = t.contact_id
@@ -790,6 +798,14 @@ class Aura_Vehicle_Trip_Manager {
                 $decoded = json_decode( $row[ $field ], true );
                 $row[ $field ] = ( JSON_ERROR_NONE === json_last_error() ) ? $decoded : array();
             }
+        }
+        if ( ! empty( $row['vehicle_photo'] ) && function_exists( 'aura_get_equipment_photo_urls' ) ) {
+            $crop_urls = aura_get_equipment_photo_urls( $row['vehicle_photo'] );
+            $row['vehicle_photo_url']       = $crop_urls['full'] ?? '';
+            $row['vehicle_photo_thumb_url'] = $crop_urls['thumb'] ?? '';
+        } else {
+            $row['vehicle_photo_url']       = '';
+            $row['vehicle_photo_thumb_url'] = '';
         }
         return $row;
     }
