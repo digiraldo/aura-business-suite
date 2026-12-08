@@ -6047,3 +6047,210 @@ html[data-wp-dark-mode-scheme="dark"] #aura-tp-explorer-modal .aura-tp-explorer-
     background: rgba(245, 158, 11, .18);
     color: #fcd34d;
 }
+
+/* ── Mantenimientos: modalidad antecedente + salto de odómetro ───────── */
+.aura-trips-maint-mode-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 10px;
+}
+
+.aura-trips-maint-mode-pill {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--aura-border, #cbd5e1);
+    background: var(--aura-surface-soft, #f8fafc);
+    cursor: pointer;
+    transition: border-color .15s ease, background .15s ease;
+}
+
+.aura-trips-maint-mode-pill input[type="radio"] {
+    margin-top: 3px;
+}
+
+.aura-trips-maint-mode-pill .dashicons {
+    color: var(--primary, #4f46e5);
+    margin-top: 2px;
+}
+
+.aura-trips-maint-mode-pill strong,
+.aura-trips-maint-mode-pill small {
+    display: block;
+}
+
+.aura-trips-maint-mode-pill small {
+    color: var(--aura-text-muted, #64748b);
+    margin-top: 2px;
+    line-height: 1.35;
+}
+
+.aura-trips-maint-mode-pill.is-active {
+    border-color: var(--primary, #4f46e5);
+    background: rgba(79, 70, 229, .08);
+}
+
+.aura-trips-maint-historical-box {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px dashed rgba(16, 185, 129, .45);
+    background: rgba(16, 185, 129, .05);
+}
+
+.aura-trips-maint-historical-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    margin-bottom: 10px;
+    color: #047857;
+}
+
+.aura-trips-odometer-gap-box {
+    margin-top: 10px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(245, 158, 11, .45);
+    background: rgba(245, 158, 11, .08);
+}
+
+.aura-trips-odometer-gap-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.aura-trips-odometer-gap-head .dashicons {
+    color: #d97706;
+    margin-top: 2px;
+}
+
+.aura-trips-odometer-gap-head p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    color: var(--aura-text-muted, #475569);
+}
+
+.aura-trips-odometer-gap-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.aura-trips-gap-radio {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .75);
+    border: 1px solid rgba(148, 163, 184, .35);
+    cursor: pointer;
+}
+
+.aura-trips-gap-radio strong,
+.aura-trips-gap-radio small {
+    display: block;
+}
+
+.aura-trips-gap-radio small {
+    color: var(--aura-text-muted, #64748b);
+    margin-top: 2px;
+}
+
+.aura-trips-gap-label-wrap {
+    margin-top: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* ── Propiedad y visibilidad granular (ACL) ─────────────────────────── */
+.aura-veh-visibility-hint {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: rgba(245, 158, 11, .10);
+    border: 1px solid rgba(245, 158, 11, .35);
+    font-size: 12.5px;
+}
+
+.aura-veh-acl-checklist {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 140px;
+    overflow-y: auto;
+    padding: 8px;
+    border-radius: 8px;
+    border: 1px solid var(--aura-border, #e2e8f0);
+    background: var(--aura-surface-soft, #f8fafc);
+}
+
+.aura-veh-acl-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.aura-veh-user-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    margin: 3px;
+    border-radius: 14px;
+    background: rgba(79, 70, 229, .12);
+    color: #3730a3;
+    font-size: 12.5px;
+    font-weight: 500;
+}
+
+.aura-veh-user-tag button {
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    font-size: 15px;
+    line-height: 1;
+    padding: 0 2px;
+}
+
+.aura-veh-vis-badge.is-personal {
+    background: rgba(245, 158, 11, .18);
+    color: #92400e;
+    border: 1px solid rgba(245, 158, 11, .35);
+}
+
+.aura-veh-vis-badge.is-restricted {
+    background: rgba(99, 102, 241, .15);
+    color: #3730a3;
+    border: 1px solid rgba(99, 102, 241, .3);
+}
+
+:is([data-theme="dark"], .aura-dark-mode, .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], body.admin-color-midnight, body.admin-color-coffee) .aura-trips-maint-mode-pill,
+:is([data-theme="dark"], .aura-dark-mode, .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], body.admin-color-midnight, body.admin-color-coffee) .aura-trips-gap-radio,
+:is([data-theme="dark"], .aura-dark-mode, .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], body.admin-color-midnight, body.admin-color-coffee) .aura-veh-acl-checklist,
+:is([data-theme="dark"], .aura-dark-mode, .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], body.admin-color-midnight, body.admin-color-coffee) .aura-veh-acl-chip {
+    background: #141328;
+    border-color: rgba(255, 255, 255, .14);
+}
+
+:is([data-theme="dark"], .aura-dark-mode, .wp-dark-mode-active, html[data-wp-dark-mode-scheme="dark"], body.admin-color-midnight, body.admin-color-coffee) .aura-veh-user-tag {
+    background: rgba(99, 102, 241, .25);
+    color: #c7d2fe;
+}
+

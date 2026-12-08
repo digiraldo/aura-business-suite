@@ -94,10 +94,9 @@ class Aura_Vehicle_Rest_Stats {
     // ─────────────────────────────────────────────────────────────────
 
     public static function can_view() {
-        return current_user_can( 'aura_vehicles_view_all' )
+        return Aura_Vehicle_Manager::user_has_any_vehicle_access()
             || current_user_can( 'aura_vehicles_exits_create' )
-            || current_user_can( 'aura_vehicles_reports' )
-            || current_user_can( 'manage_options' );
+            || current_user_can( 'aura_vehicles_reports' );
     }
 
     // ─────────────────────────────────────────────────────────────────
@@ -133,61 +132,45 @@ class Aura_Vehicle_Rest_Stats {
     }
 
     /**
-     * Cláusula WHERE de área para vehículos.
-     * Devuelve cadena SQL segura con prefijo AND (o vacía si no aplica).
+     * Cláusula WHERE de visibilidad y área para vehículos.
+     * Devuelve cadena SQL segura con prefijo AND.
      *
-     * @param  int $forced_area  0 = auto-detect por usuario.
+     * @param  int $forced_area  0 = auto-detect por usuario/ACL.
      * @return string
      */
     private static function vehicle_area_where( $forced_area = 0 ) {
         global $wpdb;
 
         $forced_area = (int) $forced_area;
+        $vis_sql     = 'AND (' . Aura_Vehicle_Manager::get_visibility_where_sql( 'v' ) . ')';
 
         if ( $forced_area > 0 ) {
-            return $wpdb->prepare(
+            return $vis_sql . ' ' . $wpdb->prepare(
                 "AND v.id IN (SELECT vehicle_id FROM {$wpdb->prefix}aura_vehicle_area WHERE area_id = %d)",
                 $forced_area
             );
         }
 
-        if ( ! current_user_can( 'aura_vehicles_view_all' ) && ! current_user_can( 'manage_options' ) ) {
-            $uid = (int) get_current_user_id();
-            return "AND v.id IN (
-                SELECT va.vehicle_id
-                FROM {$wpdb->prefix}aura_vehicle_area va
-                INNER JOIN {$wpdb->prefix}aura_area_users au ON au.area_id = va.area_id
-                WHERE au.user_id = {$uid}
-            )";
-        }
-
-        return '';
+        return $vis_sql;
     }
 
     /**
-     * Cláusula WHERE de área para trips.
-     * Devuelve cadena SQL segura con prefijo AND (o vacía si no aplica).
+     * Cláusula WHERE de visibilidad y área para trips (requiere JOIN con `aura_vehicles v`).
      *
-     * @param  int $forced_area  0 = auto-detect por usuario.
+     * @param  int $forced_area  0 = auto-detect por usuario/ACL.
      * @return string
      */
     private static function trip_area_where( $forced_area = 0 ) {
         global $wpdb;
 
         $forced_area = (int) $forced_area;
+        $vis_sql     = '(' . Aura_Vehicle_Manager::get_visibility_where_sql( 'v' ) . ')';
 
         if ( $forced_area > 0 ) {
-            return $wpdb->prepare( 'AND t.area_id = %d', $forced_area );
+            return $wpdb->prepare( 't.area_id = %d', $forced_area ) . ' AND ' . $vis_sql;
         }
 
-        if ( ! current_user_can( 'aura_vehicles_view_all' ) && ! current_user_can( 'manage_options' ) ) {
-            $uid = (int) get_current_user_id();
-            return "(t.area_id IN (
-                    SELECT area_id FROM {$wpdb->prefix}aura_area_users WHERE user_id = {$uid}
-                ) OR t.created_by = {$uid})";
-        }
-
-        return '';
+        return $vis_sql;
     }
 
     // ─────────────────────────────────────────────────────────────────
@@ -230,6 +213,7 @@ class Aura_Vehicle_Rest_Stats {
         $active_trips = (int) $wpdb->get_var(
             "SELECT COUNT(*)
              FROM {$wpdb->prefix}aura_vehicle_trips t
+             INNER JOIN {$wpdb->prefix}aura_vehicles v ON v.id = t.vehicle_id AND v.active = 1
              WHERE t.deleted = 0 AND t.status = 'active' {$trip_area_sql}"
         );
 
@@ -240,6 +224,7 @@ class Aura_Vehicle_Rest_Stats {
             $wpdb->prepare(
                 "SELECT COUNT(*)
                  FROM {$wpdb->prefix}aura_vehicle_trips t
+                 INNER JOIN {$wpdb->prefix}aura_vehicles v ON v.id = t.vehicle_id AND v.active = 1
                  WHERE t.deleted = 0
                    AND t.departure_datetime BETWEEN %s AND %s
                    {$trip_area_sql}",
@@ -251,6 +236,7 @@ class Aura_Vehicle_Rest_Stats {
         // ── 4. Métricas del período (solo salidas retornadas) ──────
         $base_sql = $wpdb->prepare(
             "FROM {$wpdb->prefix}aura_vehicle_trips t
+             INNER JOIN {$wpdb->prefix}aura_vehicles v ON v.id = t.vehicle_id AND v.active = 1
              WHERE t.deleted = 0
                AND t.status = 'returned'
                AND t.departure_datetime BETWEEN %s AND %s
@@ -341,7 +327,7 @@ class Aura_Vehicle_Rest_Stats {
                         "SELECT CONCAT(v.brand, ' ', v.model, ' (', v.plate, ')') AS label,
                                 COALESCE(SUM(t.km_traveled), 0) AS km
                          FROM {$wpdb->prefix}aura_vehicle_trips t
-                         INNER JOIN {$wpdb->prefix}aura_vehicles v ON v.id = t.vehicle_id
+                         INNER JOIN {$wpdb->prefix}aura_vehicles v ON v.id = t.vehicle_id AND v.active = 1
                          WHERE t.deleted = 0
                            AND t.status = 'returned'
                            AND t.departure_datetime BETWEEN %s AND %s
@@ -366,6 +352,7 @@ class Aura_Vehicle_Rest_Stats {
                     $wpdb->prepare(
                         "SELECT COALESCE(a.name, 'Sin área') AS label, COUNT(*) AS cnt
                          FROM {$wpdb->prefix}aura_vehicle_trips t
+                         INNER JOIN {$wpdb->prefix}aura_vehicles v ON v.id = t.vehicle_id AND v.active = 1
                          LEFT JOIN {$wpdb->prefix}aura_areas a ON a.id = t.area_id
                          WHERE t.deleted = 0
                            AND t.departure_datetime BETWEEN %s AND %s
@@ -390,6 +377,7 @@ class Aura_Vehicle_Rest_Stats {
                     $wpdb->prepare(
                         "SELECT DATE(t.departure_datetime) AS day, COUNT(*) AS cnt
                          FROM {$wpdb->prefix}aura_vehicle_trips t
+                         INNER JOIN {$wpdb->prefix}aura_vehicles v ON v.id = t.vehicle_id AND v.active = 1
                          WHERE t.deleted = 0
                            AND t.departure_datetime BETWEEN %s AND %s
                            {$trip_area_sql}
@@ -419,6 +407,7 @@ class Aura_Vehicle_Rest_Stats {
                                 COALESCE(SUM(CASE WHEN t.trip_type = 'rental' THEN t.total_amount ELSE 0 END), 0) AS income,
                                 COALESCE(SUM(t.maint_actual_cost + t.total_expenses), 0) AS costs
                          FROM {$wpdb->prefix}aura_vehicle_trips t
+                         INNER JOIN {$wpdb->prefix}aura_vehicles v ON v.id = t.vehicle_id AND v.active = 1
                          WHERE t.deleted = 0
                            AND t.status = 'returned'
                            AND t.departure_datetime >= %s

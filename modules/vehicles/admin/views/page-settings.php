@@ -26,6 +26,14 @@ $use_gdrive       = (bool) get_option( 'aura_vehicles_use_google_drive', true );
 $gdrive_folder    = sanitize_text_field( get_option( 'aura_vehicles_drive_folder_name', 'Vehículos' ) );
 $gdrive_status    = class_exists( 'Aura_Vehicle_Document_Manager' ) ? Aura_Vehicle_Document_Manager::get_drive_status() : array( 'ready' => false, 'settings_url' => admin_url( 'admin.php?page=aura-settings&tab=gdrive' ) );
 
+// Visibilidad granular y saltos de odómetro
+$admin_bypass_restricted = (bool) get_option( 'aura_vehicles_admin_bypass_restricted', true );
+$maint_gap_default_mode  = sanitize_key( (string) get_option( 'aura_vehicles_maint_gap_default_mode', 'direct_adjust' ) );
+if ( ! in_array( $maint_gap_default_mode, array( 'direct_adjust', 'auto_prior_trip' ), true ) ) {
+    $maint_gap_default_mode = 'direct_adjust';
+}
+$maint_gap_default_label = sanitize_text_field( (string) get_option( 'aura_vehicles_maint_gap_default_label', __( 'Uso previo sin registrar (previo a mantenimiento)', 'aura-suite' ) ) );
+
 // Fase 10 — integración financiera
 $fin_enabled      = (bool) get_option( 'aura_vehicles_fin_integration_enabled', false );
 $fin_income_cat   = (int) get_option( 'aura_vehicles_fin_income_category_id', 0 );
@@ -278,6 +286,63 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
                                    value="<?php echo esc_attr( $gdrive_folder ); ?>"
                                    placeholder="Vehículos">
                             <p class="description"><?php esc_html_e( 'Estructura en Drive: [Carpeta]/[Año]/[Mes]/PLACA_archivo. Predeterminado: Vehículos.', 'aura-suite' ); ?></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tarjeta: Mantenimientos, Odómetro y Visibilidad Privada -->
+                <div class="aura-glass-card aura-veh-stcard" style="margin-top:18px;">
+                    <h3 class="aura-veh-stcard__title" style="margin-top:0;display:flex;align-items:center;gap:8px;">
+                        <span class="dashicons dashicons-shield"></span>
+                        <?php esc_html_e( 'Odómetro en Mantenimientos y Visibilidad Granular', 'aura-suite' ); ?>
+                    </h3>
+                    <div class="aura-veh-strow">
+                        <label class="aura-veh-strow__label aura-veh-label-flex" for="veh_maint_gap_default_mode">
+                            <span><?php esc_html_e( 'Salto de odómetro predeterminado', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Opción preseleccionada cuando un mantenimiento tiene un kilometraje superior al último registrado sin salidas intermedias.', 'aura-suite' ); ?>">?</span>
+                        </label>
+                        <div class="aura-veh-strow__control">
+                            <select id="veh_maint_gap_default_mode" name="aura_vehicles_maint_gap_default_mode" class="regular-text">
+                                <option value="direct_adjust" <?php selected( $maint_gap_default_mode, 'direct_adjust' ); ?>>
+                                    <?php esc_html_e( 'Ajustar odómetro directamente (sin crear viajes artificiales — Recomendado)', 'aura-suite' ); ?>
+                                </option>
+                                <option value="auto_prior_trip" <?php selected( $maint_gap_default_mode, 'auto_prior_trip' ); ?>>
+                                    <?php esc_html_e( 'Generar registro previo predeterminado (Salida cerrada "Otro")', 'aura-suite' ); ?>
+                                </option>
+                            </select>
+                            <p class="description"><?php esc_html_e( 'El operador podrá confirmar o cambiar esta opción directamente en el modal de mantenimiento.', 'aura-suite' ); ?></p>
+                        </div>
+                    </div>
+                    <div class="aura-veh-strow">
+                        <label class="aura-veh-strow__label aura-veh-label-flex" for="veh_maint_gap_default_label">
+                            <span><?php esc_html_e( 'Etiqueta del registro previo', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Descripción predeterminada cuando se elige generar una salida previa automática para cuadrar el odómetro.', 'aura-suite' ); ?>">?</span>
+                        </label>
+                        <div class="aura-veh-strow__control">
+                            <input type="text"
+                                   id="veh_maint_gap_default_label"
+                                   name="aura_vehicles_maint_gap_default_label"
+                                   class="regular-text"
+                                   maxlength="180"
+                                   value="<?php echo esc_attr( $maint_gap_default_label ); ?>"
+                                   placeholder="<?php esc_attr_e( 'Uso previo sin registrar (previo a mantenimiento)', 'aura-suite' ); ?>">
+                        </div>
+                    </div>
+                    <div class="aura-veh-strow">
+                        <div class="aura-veh-strow__label aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Super Admin ve vehículos privados', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Permite a usuarios con permiso manage_options ver todos los vehículos personales/restringidos para soporte o respaldo. Desactívalo si prefieres ocultar los vehículos privados en tu vista diaria.', 'aura-suite' ); ?>">?</span>
+                        </div>
+                        <div class="aura-veh-strow__control">
+                            <label class="aura-veh-toggle">
+                                <input type="checkbox"
+                                       id="veh_admin_bypass_restricted"
+                                       name="aura_vehicles_admin_bypass_restricted"
+                                       value="1"
+                                       <?php checked( $admin_bypass_restricted ); ?>>
+                                <span class="aura-veh-toggle__track"></span>
+                                <span class="aura-veh-toggle__label"><?php esc_html_e( 'Permitir a Super Administradores (manage_options) ver vehículos personales o de acceso restringido.', 'aura-suite' ); ?></span>
+                            </label>
                         </div>
                     </div>
                 </div>
@@ -568,7 +633,7 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
                         <span class="dashicons dashicons-info" style="font-size:20px; color:var(--primary, #2563eb); flex-shrink:0;"></span>
                         <div style="font-size:13px; line-height:1.5;">
                             <strong><?php esc_html_e( 'Incluye en el paquete .ZIP:', 'aura-suite' ); ?></strong>
-                            <?php esc_html_e( 'Vehículos (con QR, VIN y bajas), áreas asignadas, historial completo de salidas/mantenimientos, catálogos, bitácora de auditoría, parámetros de configuración, fotos principales (Media Library) y galerías físicas.', 'aura-suite' ); ?>
+                            <?php esc_html_e( 'Vehículos (con QR, VIN, bajas, propiedad y visibilidad), áreas y usuarios autorizados (ACL), historial completo de salidas/mantenimientos con ajustes de odómetro, comprobantes/expediente, catálogos, auditoría, parámetros de configuración y galerías físicas.', 'aura-suite' ); ?>
                         </div>
                     </div>
 

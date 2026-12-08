@@ -35,6 +35,10 @@ class Aura_Vehicle_Rest_Settings {
         // Expediente Digital / Google Drive
         'aura_vehicles_use_google_drive'        => array( 'type' => 'bool',    'default' => true ),
         'aura_vehicles_drive_folder_name'       => array( 'type' => 'string',  'default' => 'Vehículos' ),
+        // Visibilidad granular y saltos de odómetro en mantenimientos
+        'aura_vehicles_admin_bypass_restricted' => array( 'type' => 'bool',    'default' => true ),
+        'aura_vehicles_maint_gap_default_mode'  => array( 'type' => 'string',  'default' => 'direct_adjust' ),
+        'aura_vehicles_maint_gap_default_label' => array( 'type' => 'string',  'default' => 'Uso previo sin registrar (previo a mantenimiento)' ),
     );
 
     // ------------------------------------------------------------------
@@ -257,6 +261,16 @@ class Aura_Vehicle_Rest_Settings {
             // Expediente Digital / Google Drive
             'aura_vehicles_use_google_drive'         => array( 'type' => 'boolean' ),
             'aura_vehicles_drive_folder_name'        => array( 'type' => 'string',  'sanitize_callback' => 'sanitize_text_field' ),
+            // Visibilidad granular y saltos de odómetro en mantenimientos
+            'aura_vehicles_admin_bypass_restricted'  => array( 'type' => 'boolean' ),
+            'aura_vehicles_maint_gap_default_mode'   => array(
+                'type'              => 'string',
+                'sanitize_callback' => function ( $v ) {
+                    $v = sanitize_key( (string) $v );
+                    return in_array( $v, array( 'direct_adjust', 'auto_prior_trip' ), true ) ? $v : 'direct_adjust';
+                },
+            ),
+            'aura_vehicles_maint_gap_default_label'  => array( 'type' => 'string',  'sanitize_callback' => 'sanitize_text_field' ),
         );
     }
 }

@@ -12,8 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 // Verificar acceso mínimo
 if ( ! current_user_can( 'aura_vehicles_exits_create' )
-    && ! current_user_can( 'aura_vehicles_view_all' )
-    && ! current_user_can( 'manage_options' ) ) {
+    && ! Aura_Vehicle_Manager::user_has_any_vehicle_access() ) {
     wp_die( esc_html__( 'No tienes permisos para ver esta página.', 'aura-suite' ) );
 }
 
@@ -31,25 +30,13 @@ $areas = $wpdb->get_results(
     "SELECT id, name, color FROM {$wpdb->prefix}aura_areas WHERE status = 'active' ORDER BY name ASC"
 ) ?: array();
 
-$req_vehicle_id = absint( $_GET['vehicle_id'] ?? 0 );
-$veh_where_sql  = 'v.active = 1';
-$veh_params     = array();
-if ( ! current_user_can( 'aura_vehicles_view_all' ) && ! current_user_can( 'manage_options' ) ) {
-    $veh_where_sql .= " AND v.id IN (
-        SELECT va.vehicle_id
-        FROM {$wpdb->prefix}aura_vehicle_area va
-        INNER JOIN {$wpdb->prefix}aura_area_users au ON au.area_id = va.area_id
-        WHERE au.user_id = %d
-    )";
-    $veh_params[] = get_current_user_id();
-}
-$veh_filter_sql = "SELECT v.id, v.plate, v.brand, v.model, v.year, v.status, v.mileage
+$req_vehicle_id  = absint( $_GET['vehicle_id'] ?? 0 );
+$vis_where_sql   = Aura_Vehicle_Manager::get_visibility_where_sql( 'v' );
+$veh_filter_sql  = "SELECT v.id, v.plate, v.brand, v.model, v.year, v.status, v.mileage
                    FROM {$wpdb->prefix}aura_vehicles v
-                   WHERE {$veh_where_sql}
+                   WHERE v.active = 1 AND ({$vis_where_sql})
                    ORDER BY v.brand ASC, v.model ASC, v.plate ASC";
-$filter_vehicles = empty( $veh_params )
-    ? ( $wpdb->get_results( $veh_filter_sql ) ?: array() )
-    : ( $wpdb->get_results( $wpdb->prepare( $veh_filter_sql, ...$veh_params ) ) ?: array() );
+$filter_vehicles = $wpdb->get_results( $veh_filter_sql ) ?: array();
 
 if ( class_exists( 'Aura_Contact_Selector' ) ) {
     Aura_Contact_Selector::enqueue_assets();
@@ -281,6 +268,8 @@ $trips_cfg = wp_json_encode( array(
     'canEdit'    => ( current_user_can( 'aura_vehicles_edit' ) || current_user_can( 'manage_options' ) ),
     'driveStatus'=> class_exists( 'Aura_Vehicle_Document_Manager' ) ? Aura_Vehicle_Document_Manager::get_drive_status() : array( 'ready' => false ),
     'docCategories' => class_exists( 'Aura_Vehicle_Document_Manager' ) ? Aura_Vehicle_Document_Manager::get_categories() : array(),
+    'maintGapDefaultMode'  => get_option( 'aura_vehicles_maint_gap_default_mode', 'direct_adjust' ),
+    'maintGapDefaultLabel' => get_option( 'aura_vehicles_maint_gap_default_label', __( 'Uso previo sin registrar (previo a mantenimiento)', 'aura-suite' ) ),
     'txt'        => array(
         'loading'          => __( 'Cargando…', 'aura-suite' ),
         'no_results'       => __( 'No se encontraron salidas.', 'aura-suite' ),
@@ -409,6 +398,35 @@ $trips_cfg = wp_json_encode( array(
                         <span class="aura-trips-input-unit">km</span>
                     </div>
                     <small id="trip-odometer-hint" class="aura-veh-field-hint"><?php esc_html_e( 'Se completará automáticamente con el último kilometraje registrado.', 'aura-suite' ); ?></small>
+                    <div id="trip-odometer-gap-box" class="aura-trips-odometer-gap-box" style="display:none;">
+                        <div class="aura-trips-odometer-gap-head">
+                            <span class="dashicons dashicons-warning"></span>
+                            <div>
+                                <strong><?php esc_html_e( 'Salto de odómetro detectado', 'aura-suite' ); ?></strong>
+                                <p id="trip-gap-summary"></p>
+                            </div>
+                        </div>
+                        <div class="aura-trips-odometer-gap-options">
+                            <label class="aura-trips-gap-radio">
+                                <input type="radio" name="odometer_gap_mode" value="direct_adjust" checked>
+                                <div>
+                                    <strong><?php esc_html_e( 'Ajustar odómetro directamente al mantenimiento (Recomendado)', 'aura-suite' ); ?></strong>
+                                    <small><?php esc_html_e( 'Actualiza el odómetro del vehículo sin crear viajes artificiales que alteren tus estadísticas de rutas.', 'aura-suite' ); ?></small>
+                                </div>
+                            </label>
+                            <label class="aura-trips-gap-radio">
+                                <input type="radio" name="odometer_gap_mode" value="auto_prior_trip">
+                                <div>
+                                    <strong><?php esc_html_e( 'Generar registro previo predeterminado', 'aura-suite' ); ?></strong>
+                                    <small><?php esc_html_e( 'Crea automáticamente una salida cerrada de tipo "Otro" cubriendo los kilómetros intermedios.', 'aura-suite' ); ?></small>
+                                </div>
+                            </label>
+                            <div id="trip-gap-label-wrap" class="aura-trips-gap-label-wrap" style="display:none;">
+                                <label for="trip-odometer_gap_label"><?php esc_html_e( 'Etiqueta del registro previo:', 'aura-suite' ); ?></label>
+                                <input type="text" id="trip-odometer_gap_label" maxlength="200" class="regular-text">
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <div class="aura-veh-form-col">
                     <label for="trip-departure_fuel" class="aura-veh-label-flex">
@@ -646,7 +664,35 @@ $trips_cfg = wp_json_encode( array(
                 <div class="aura-veh-form-section-title">
                     <span class="dashicons dashicons-admin-tools"></span>
                     <?php esc_html_e( 'Datos de mantenimiento', 'aura-suite' ); ?>
-                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Registra el ingreso a taller, prioridad y costo estimado. El vehículo pasa a estado En Mantenimiento.', 'aura-suite' ); ?>">?</span>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Registra un ingreso activo a taller o un antecedente ya concluido con su costo real y comprobantes.', 'aura-suite' ); ?>">?</span>
+                </div>
+
+                <!-- Modalidad: Salida activa vs Antecedente histórico -->
+                <div class="aura-veh-form-row" style="margin-bottom:14px;">
+                    <div class="aura-veh-form-col" style="flex:1 1 100%;">
+                        <label class="aura-veh-label-flex">
+                            <strong><?php esc_html_e( 'Modalidad de registro', 'aura-suite' ); ?></strong>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Elige "Antecedente / Ya realizado" para cargar mantenimientos pasados o hechos sin registrar salidas previas.', 'aura-suite' ); ?>">?</span>
+                        </label>
+                        <div class="aura-trips-maint-mode-group">
+                            <label class="aura-trips-maint-mode-pill is-active">
+                                <input type="radio" name="maint_record_mode" value="active" checked>
+                                <span class="dashicons dashicons-hammer"></span>
+                                <div>
+                                    <strong><?php esc_html_e( 'Salida activa a taller', 'aura-suite' ); ?></strong>
+                                    <small><?php esc_html_e( 'El vehículo ingresa hoy a taller y queda En Mantenimiento hasta el Check-in.', 'aura-suite' ); ?></small>
+                                </div>
+                            </label>
+                            <label class="aura-trips-maint-mode-pill">
+                                <input type="radio" name="maint_record_mode" value="historical">
+                                <span class="dashicons dashicons-backup"></span>
+                                <div>
+                                    <strong><?php esc_html_e( 'Antecedente / Ya realizado', 'aura-suite' ); ?></strong>
+                                    <small><?php esc_html_e( 'Registra el mantenimiento cerrado con fecha, costo real y próximo servicio sin cambiar disponibilidad.', 'aura-suite' ); ?></small>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="aura-veh-form-row" style="margin-bottom:12px;">
@@ -728,6 +774,38 @@ $trips_cfg = wp_json_encode( array(
                             <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Detalla los trabajos solicitados, repuestos o diagnóstico requerido.', 'aura-suite' ); ?>">?</span>
                         </label>
                         <textarea id="trip-maint_description" name="maint_description" rows="2" class="large-text"></textarea>
+                    </div>
+                </div>
+
+                <!-- Campos exclusivos cuando Modalidad = Antecedente / Ya realizado -->
+                <div id="trip-maint-historical-fields" class="aura-trips-maint-historical-box" style="display:none;">
+                    <div class="aura-trips-maint-historical-title">
+                        <span class="dashicons dashicons-yes-alt"></span>
+                        <?php esc_html_e( 'Liquidación y Cierre del Antecedente', 'aura-suite' ); ?>
+                    </div>
+                    <div class="aura-veh-form-row">
+                        <div class="aura-veh-form-col">
+                            <label for="trip-return_datetime"><?php esc_html_e( 'Fecha / hora de finalización', 'aura-suite' ); ?></label>
+                            <input type="datetime-local" id="trip-return_datetime" name="return_datetime">
+                        </div>
+                        <div class="aura-veh-form-col">
+                            <label for="trip-return_odometer"><?php esc_html_e( 'Odómetro al finalizar (km)', 'aura-suite' ); ?></label>
+                            <input type="number" id="trip-return_odometer" name="return_odometer" min="0" step="1" inputmode="numeric" placeholder="<?php esc_attr_e( 'Igual o mayor al ingreso', 'aura-suite' ); ?>">
+                        </div>
+                        <div class="aura-veh-form-col">
+                            <label for="trip-maint_actual_cost"><?php esc_html_e( 'Costo real pagado ($)', 'aura-suite' ); ?></label>
+                            <input type="number" id="trip-maint_actual_cost" name="maint_actual_cost" min="0" step="0.01" value="0.00" class="small-text">
+                        </div>
+                        <div class="aura-veh-form-col">
+                            <label for="trip-next_service_interval_km"><?php esc_html_e( 'Próximo servicio en (+km)', 'aura-suite' ); ?></label>
+                            <input type="number" id="trip-next_service_interval_km" name="next_service_interval_km" min="0" step="500" placeholder="<?php esc_attr_e( 'Ej: 10000', 'aura-suite' ); ?>">
+                        </div>
+                    </div>
+                    <div class="aura-veh-form-row">
+                        <div class="aura-veh-form-col" style="flex:1 1 100%;">
+                            <label for="trip-maint_completion_notes"><?php esc_html_e( 'Notas finales / Piezas reemplazadas', 'aura-suite' ); ?></label>
+                            <textarea id="trip-maint_completion_notes" name="maint_completion_notes" rows="2" class="large-text" placeholder="<?php esc_attr_e( 'Detalles de factura, garantía o recomendaciones del taller…', 'aura-suite' ); ?>"></textarea>
+                        </div>
                     </div>
                 </div>
             </div>

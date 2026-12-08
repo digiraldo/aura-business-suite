@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Aura_Vehicle_Setup {
 
-    const DB_VERSION        = '1.4.0';
+    const DB_VERSION        = '1.5.0';
     const DB_VERSION_OPTION = 'aura_vehicles_db_version';
 
     // ─────────────────────────────────────────────────────────────
@@ -60,12 +60,13 @@ class Aura_Vehicle_Setup {
         $charset_collate = $wpdb->get_charset_collate();
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
-        $t_vehicles  = $wpdb->prefix . 'aura_vehicles';
-        $t_area      = $wpdb->prefix . 'aura_vehicle_area';
-        $t_trips     = $wpdb->prefix . 'aura_vehicle_trips';
-        $t_catalogs  = $wpdb->prefix . 'aura_vehicle_catalogs';
-        $t_audit     = $wpdb->prefix . 'aura_vehicle_audit';
-        $t_docs      = $wpdb->prefix . 'aura_vehicle_documents';
+        $t_vehicles      = $wpdb->prefix . 'aura_vehicles';
+        $t_area          = $wpdb->prefix . 'aura_vehicle_area';
+        $t_vehicle_users = $wpdb->prefix . 'aura_vehicle_users';
+        $t_trips         = $wpdb->prefix . 'aura_vehicle_trips';
+        $t_catalogs      = $wpdb->prefix . 'aura_vehicle_catalogs';
+        $t_audit         = $wpdb->prefix . 'aura_vehicle_audit';
+        $t_docs          = $wpdb->prefix . 'aura_vehicle_documents';
 
         // ── Tabla: vehículos ──────────────────────────────────────
         $sql_vehicles = "CREATE TABLE {$t_vehicles} (
@@ -91,6 +92,9 @@ class Aura_Vehicle_Setup {
             maintenance_alert_sent TINYINT(1) NOT NULL DEFAULT 0,
             unavailable_info    LONGTEXT     DEFAULT NULL,
             transfer_history    LONGTEXT     DEFAULT NULL,
+            ownership_scope     ENUM('company','area','personal') NOT NULL DEFAULT 'company',
+            owner_user_id       BIGINT(20) UNSIGNED DEFAULT NULL,
+            visibility_mode     ENUM('inherit','selected_only') NOT NULL DEFAULT 'inherit',
             active              TINYINT(1)   NOT NULL DEFAULT 1,
             created_at          DATETIME     NOT NULL,
             updated_at          DATETIME     DEFAULT NULL,
@@ -98,6 +102,9 @@ class Aura_Vehicle_Setup {
             UNIQUE KEY uq_plate  (plate),
             UNIQUE KEY uq_qr_token (qr_token),
             KEY idx_status       (status),
+            KEY idx_ownership    (ownership_scope),
+            KEY idx_owner        (owner_user_id),
+            KEY idx_visibility   (visibility_mode),
             KEY idx_active       (active)
         ) {$charset_collate};";
 
@@ -109,6 +116,18 @@ class Aura_Vehicle_Setup {
             assigned_by         BIGINT(20) UNSIGNED DEFAULT NULL,
             PRIMARY KEY  (vehicle_id, area_id),
             KEY idx_area_id     (area_id),
+            KEY idx_vehicle_id  (vehicle_id)
+        ) {$charset_collate};";
+
+        // ── Tabla: pivote vehículo ↔ usuarios autorizados (ACL) ──
+        $sql_vehicle_users = "CREATE TABLE {$t_vehicle_users} (
+            vehicle_id          BIGINT(20) UNSIGNED NOT NULL,
+            user_id             BIGINT(20) UNSIGNED NOT NULL,
+            access_level        ENUM('viewer','operator','manager') NOT NULL DEFAULT 'operator',
+            granted_at          DATETIME     NOT NULL,
+            granted_by          BIGINT(20) UNSIGNED DEFAULT NULL,
+            PRIMARY KEY  (vehicle_id, user_id),
+            KEY idx_user_id     (user_id),
             KEY idx_vehicle_id  (vehicle_id)
         ) {$charset_collate};";
 
@@ -137,6 +156,8 @@ class Aura_Vehicle_Setup {
             maint_estimated_cost    DECIMAL(10,2) DEFAULT NULL,
             maint_actual_cost       DECIMAL(10,2) DEFAULT NULL,
             maint_completion_notes  TEXT         DEFAULT NULL,
+            odometer_gap_km         INT UNSIGNED NOT NULL DEFAULT 0,
+            odometer_gap_mode       ENUM('none','direct_adjust','auto_prior_trip') NOT NULL DEFAULT 'none',
             departure_datetime      DATETIME     NOT NULL,
             departure_odometer      INT UNSIGNED NOT NULL DEFAULT 0,
             departure_fuel          TINYINT UNSIGNED NOT NULL DEFAULT 100,
@@ -239,6 +260,7 @@ class Aura_Vehicle_Setup {
 
         dbDelta( $sql_vehicles );
         dbDelta( $sql_area );
+        dbDelta( $sql_vehicle_users );
         dbDelta( $sql_trips );
         dbDelta( $sql_catalogs );
         dbDelta( $sql_audit );

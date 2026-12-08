@@ -129,7 +129,13 @@ class Aura_Vehicle_Rest_Trips {
      * POST /aura/v1/vehicles/trips
      */
     public static function create( WP_REST_Request $request ): WP_REST_Response {
-        $result = Aura_Vehicle_Trip_Manager::create( $request->get_json_params() ?: array() );
+        $params     = $request->get_json_params() ?: array();
+        $vehicle_id = absint( $params['vehicle_id'] ?? 0 );
+        if ( $vehicle_id > 0 && ! Aura_Vehicle_Manager::user_can_access_vehicle( $vehicle_id ) ) {
+            return new WP_REST_Response( array( 'code' => 'forbidden', 'message' => __( 'No tienes acceso a este vehículo.', 'aura-suite' ) ), 403 );
+        }
+
+        $result = Aura_Vehicle_Trip_Manager::create( $params );
 
         if ( is_wp_error( $result ) ) {
             return new WP_REST_Response(
@@ -151,11 +157,8 @@ class Aura_Vehicle_Rest_Trips {
             return new WP_REST_Response( array( 'message' => __( 'Salida no encontrada.', 'aura-suite' ) ), 404 );
         }
 
-        // Brecha #4 — CBAC: verificar acceso por área/propietario cuando el usuario no tiene view_all.
-        if ( ! current_user_can( 'aura_vehicles_view_all' ) && ! current_user_can( 'manage_options' ) ) {
-            if ( ! self::user_can_access_trip( $trip ) ) {
-                return new WP_REST_Response( array( 'message' => __( 'No tienes acceso a esta salida.', 'aura-suite' ) ), 403 );
-            }
+        if ( ! self::user_can_access_trip( $trip ) ) {
+            return new WP_REST_Response( array( 'message' => __( 'No tienes acceso a esta salida.', 'aura-suite' ) ), 403 );
         }
 
         return new WP_REST_Response( $trip, 200 );
@@ -165,6 +168,10 @@ class Aura_Vehicle_Rest_Trips {
      * PUT|PATCH /aura/v1/vehicles/trips/{id}
      */
     public static function update( WP_REST_Request $request ): WP_REST_Response {
+        $trip = Aura_Vehicle_Trip_Manager::get( absint( $request->get_param( 'id' ) ) );
+        if ( $trip && ! self::user_can_access_trip( $trip ) ) {
+            return new WP_REST_Response( array( 'code' => 'forbidden', 'message' => __( 'No tienes acceso a esta salida.', 'aura-suite' ) ), 403 );
+        }
         $result = Aura_Vehicle_Trip_Manager::update(
             absint( $request->get_param( 'id' ) ),
             $request->get_json_params() ?: array()
@@ -185,6 +192,10 @@ class Aura_Vehicle_Rest_Trips {
      * DELETE /aura/v1/vehicles/trips/{id}
      */
     public static function delete( WP_REST_Request $request ): WP_REST_Response {
+        $trip = Aura_Vehicle_Trip_Manager::get( absint( $request->get_param( 'id' ) ) );
+        if ( $trip && ! self::user_can_access_trip( $trip ) ) {
+            return new WP_REST_Response( array( 'code' => 'forbidden', 'message' => __( 'No tienes acceso a esta salida.', 'aura-suite' ) ), 403 );
+        }
         $result = Aura_Vehicle_Trip_Manager::delete( absint( $request->get_param( 'id' ) ) );
 
         if ( is_wp_error( $result ) ) {
@@ -201,6 +212,10 @@ class Aura_Vehicle_Rest_Trips {
      * POST /aura/v1/vehicles/trips/{id}/checkin
      */
     public static function checkin( WP_REST_Request $request ): WP_REST_Response {
+        $trip = Aura_Vehicle_Trip_Manager::get( absint( $request->get_param( 'id' ) ) );
+        if ( $trip && ! self::user_can_access_trip( $trip ) ) {
+            return new WP_REST_Response( array( 'code' => 'forbidden', 'message' => __( 'No tienes acceso a esta salida.', 'aura-suite' ) ), 403 );
+        }
         $result = Aura_Vehicle_Trip_Manager::check_in(
             absint( $request->get_param( 'id' ) ),
             $request->get_json_params() ?: array()
@@ -220,6 +235,10 @@ class Aura_Vehicle_Rest_Trips {
      * POST /aura/v1/vehicles/trips/{id}/cancel
      */
     public static function cancel( WP_REST_Request $request ): WP_REST_Response {
+        $trip = Aura_Vehicle_Trip_Manager::get( absint( $request->get_param( 'id' ) ) );
+        if ( $trip && ! self::user_can_access_trip( $trip ) ) {
+            return new WP_REST_Response( array( 'code' => 'forbidden', 'message' => __( 'No tienes acceso a esta salida.', 'aura-suite' ) ), 403 );
+        }
         $params = $request->get_json_params() ?: array();
         $reason = sanitize_text_field( $params['reason'] ?? '' );
 
@@ -246,24 +265,20 @@ class Aura_Vehicle_Rest_Trips {
         global $wpdb;
 
         $type       = sanitize_text_field( $request->get_param( 'type' ) ?: '' );
+        $mode       = sanitize_key( (string) ( $request->get_param( 'mode' ) ?: '' ) );
         $include_id = absint( $request->get_param( 'include_id' ) );
 
-        // Para mantenimiento también se muestran los en 'maintenance'
-        $statuses = ( 'maintenance' === $type )
-            ? array( 'available', 'maintenance' )
-            : array( 'available' );
-
-        // Brecha #6 — CBAC: filtrar por áreas del usuario si no tiene view_all.
-        $area_sql = '';
-        if ( ! current_user_can( 'aura_vehicles_view_all' ) && ! current_user_can( 'manage_options' ) ) {
-            $uid      = (int) get_current_user_id();
-            $area_sql = " AND v.id IN (
-                SELECT va.vehicle_id
-                FROM {$wpdb->prefix}aura_vehicle_area va
-                INNER JOIN {$wpdb->prefix}aura_area_users au ON au.area_id = va.area_id
-                WHERE au.user_id = {$uid}
-            )";
+        // En antecedentes históricos de mantenimiento se permite seleccionar cualquier vehículo activo accesible.
+        if ( 'maintenance' === $type && 'historical' === $mode ) {
+            $statuses = array( 'available', 'rented', 'maintenance', 'unavailable' );
+        } elseif ( 'maintenance' === $type ) {
+            $statuses = array( 'available', 'maintenance' );
+        } else {
+            $statuses = array( 'available' );
         }
+
+        // Visibilidad granular estricta (personal / selected_only / áreas / admin bypass)
+        $area_sql = ' AND (' . Aura_Vehicle_Manager::get_visibility_where_sql( 'v' ) . ')';
 
         $placeholders = implode( ',', array_fill( 0, count( $statuses ), '%s' ) );
         $params       = $statuses;
@@ -389,9 +404,8 @@ class Aura_Vehicle_Rest_Trips {
 
     public static function can_view(): bool {
         if ( ! is_user_logged_in() ) return false;
-        return current_user_can( 'aura_vehicles_view_all' )
-            || current_user_can( 'aura_vehicles_exits_create' )
-            || current_user_can( 'manage_options' );
+        return Aura_Vehicle_Manager::user_has_any_vehicle_access()
+            || current_user_can( 'aura_vehicles_exits_create' );
     }
 
     public static function can_create(): bool {
@@ -459,23 +473,6 @@ class Aura_Vehicle_Rest_Trips {
      * @param array $trip Array con claves 'created_by' y 'area_id' (resultado de Trip_Manager::get()).
      */
     private static function user_can_access_trip( array $trip ): bool {
-        $user_id = get_current_user_id();
-
-        if ( (int) ( $trip['created_by'] ?? 0 ) === $user_id ) {
-            return true;
-        }
-
-        $area_id = (int) ( $trip['area_id'] ?? 0 );
-        if ( ! $area_id ) {
-            return false;
-        }
-
-        global $wpdb;
-        $count = (int) $wpdb->get_var( $wpdb->prepare(
-            "SELECT COUNT(*) FROM {$wpdb->prefix}aura_area_users WHERE area_id = %d AND user_id = %d",
-            $area_id,
-            $user_id
-        ) );
-        return $count > 0;
+        return Aura_Vehicle_Manager::user_can_access_vehicle( (int) ( $trip['vehicle_id'] ?? 0 ) );
     }
 }

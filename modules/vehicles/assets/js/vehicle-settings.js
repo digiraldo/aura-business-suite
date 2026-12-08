@@ -56,6 +56,10 @@
         // Expediente Digital / Google Drive
         'aura_vehicles_use_google_drive'        : '#veh_use_google_drive',
         'aura_vehicles_drive_folder_name'       : '#veh_drive_folder_name',
+        // Visibilidad granular y saltos de odómetro
+        'aura_vehicles_admin_bypass_restricted' : '#veh_admin_bypass_restricted',
+        'aura_vehicles_maint_gap_default_mode'  : '#veh_maint_gap_default_mode',
+        'aura_vehicles_maint_gap_default_label' : '#veh_maint_gap_default_label',
     };
 
     // IDs guardados para pre-seleccionar tras cargar las opciones de los selects

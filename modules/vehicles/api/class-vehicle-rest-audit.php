@@ -140,6 +140,25 @@ class Aura_Vehicle_Rest_Audit {
             $params[] = $like;
         }
 
+        if ( class_exists( 'Aura_Vehicle_Manager' ) && ! Aura_Vehicle_Manager::admin_bypasses_restricted_vehicles() ) {
+            $vis_sql     = Aura_Vehicle_Manager::get_visibility_where_sql( 'v' );
+            $can_global  = current_user_can( 'aura_vehicles_view_all' ) || current_user_can( 'manage_options' );
+            $global_part = $can_global
+                ? "OR a.entity_type IS NULL OR a.entity_type NOT IN ('vehicle','trip')"
+                : '';
+
+            $where[] = "(
+                (a.entity_type = 'vehicle' AND a.entity_id IN (SELECT v.id FROM {$wpdb->prefix}aura_vehicles v WHERE ({$vis_sql})))
+                OR (a.entity_type = 'trip' AND a.entity_id IN (
+                    SELECT t.id
+                    FROM {$wpdb->prefix}aura_vehicle_trips t
+                    INNER JOIN {$wpdb->prefix}aura_vehicles v ON v.id = t.vehicle_id
+                    WHERE ({$vis_sql})
+                ))
+                {$global_part}
+            )";
+        }
+
         return array(
             'sql'    => implode( ' AND ', $where ),
             'params' => $params,

@@ -16,6 +16,7 @@ class Aura_Vehicle_Manager {
 
     const TABLE       = 'aura_vehicles';
     const TABLE_AREA  = 'aura_vehicle_area';
+    const TABLE_USERS = 'aura_vehicle_users';
     const TABLE_TRIPS = 'aura_vehicle_trips';
 
     // ─────────────────────────────────────────────────────────────
@@ -57,6 +58,13 @@ class Aura_Vehicle_Manager {
         $row['active']     = 1;
         $row['created_at'] = current_time( 'mysql' );
 
+        if ( ( $row['ownership_scope'] ?? 'company' ) === 'personal' ) {
+            $row['visibility_mode'] = 'selected_only';
+            if ( empty( $row['owner_user_id'] ) ) {
+                $row['owner_user_id'] = get_current_user_id() ?: null;
+            }
+        }
+
         $result = $wpdb->insert( $wpdb->prefix . self::TABLE, $row );
         if ( false === $result ) {
             return new WP_Error( 'db_error', __( 'Error al guardar el vehículo.', 'aura-suite' ) );
@@ -64,10 +72,16 @@ class Aura_Vehicle_Manager {
 
         $id = (int) $wpdb->insert_id;
 
+        if ( ! empty( $data['authorized_user_ids'] ) && is_array( $data['authorized_user_ids'] ) ) {
+            self::sync_vehicle_users( $id, $data['authorized_user_ids'] );
+        }
+
         Aura_Vehicle_Audit_Manager::log( 'vehicle_created', 'vehicle', $id, array(
-            'plate' => $plate,
-            'brand' => $row['brand'],
-            'model' => $row['model'],
+            'plate'           => $plate,
+            'brand'           => $row['brand'],
+            'model'           => $row['model'],
+            'ownership_scope' => $row['ownership_scope'] ?? 'company',
+            'visibility_mode' => $row['visibility_mode'] ?? 'inherit',
         ) );
 
         return $id;
@@ -113,9 +127,26 @@ class Aura_Vehicle_Manager {
         $row               = self::sanitize_fields( $data );
         $row['updated_at'] = current_time( 'mysql' );
 
+        if ( ( $row['ownership_scope'] ?? '' ) === 'personal' ) {
+            $row['visibility_mode'] = 'selected_only';
+            if ( ! array_key_exists( 'owner_user_id', $row ) || empty( $row['owner_user_id'] ) ) {
+                $existing_owner = (int) $wpdb->get_var( $wpdb->prepare(
+                    "SELECT owner_user_id FROM {$table} WHERE id = %d",
+                    $id
+                ) );
+                if ( $existing_owner <= 0 ) {
+                    $row['owner_user_id'] = get_current_user_id() ?: null;
+                }
+            }
+        }
+
         $result = $wpdb->update( $table, $row, array( 'id' => $id ) );
         if ( false === $result ) {
             return new WP_Error( 'db_error', __( 'Error al actualizar el vehículo.', 'aura-suite' ) );
+        }
+
+        if ( array_key_exists( 'authorized_user_ids', $data ) && is_array( $data['authorized_user_ids'] ) ) {
+            self::sync_vehicle_users( $id, $data['authorized_user_ids'] );
         }
 
         Aura_Vehicle_Audit_Manager::log( 'vehicle_updated', 'vehicle', $id, array(
@@ -191,9 +222,11 @@ class Aura_Vehicle_Manager {
             return null;
         }
 
-        $vehicle->areas      = self::get_vehicle_areas( $id );
-        $vehicle->photos_raw = $vehicle->photos ? json_decode( $vehicle->photos, true ) : array();
-        $vehicle->photo_urls = self::build_photo_urls( $id, $vehicle->photos_raw );
+        $vehicle->areas            = self::get_vehicle_areas( $id );
+        $vehicle->authorized_users = self::get_vehicle_users( $id );
+        $vehicle->owner_user_name  = ! empty( $vehicle->owner_user_id ) ? self::get_user_display_name( (int) $vehicle->owner_user_id ) : null;
+        $vehicle->photos_raw       = $vehicle->photos ? json_decode( $vehicle->photos, true ) : array();
+        $vehicle->photo_urls       = self::build_photo_urls( $id, $vehicle->photos_raw );
 
         // Foto principal via Cropper.js (WP Media Library)
         $crop_urls = aura_get_equipment_photo_urls( $vehicle->photo ?? '' );
@@ -232,17 +265,13 @@ class Aura_Vehicle_Manager {
         $where  = array( 'v.active = 1' );
         $params = array();
 
-        // CBAC: filtrar por áreas si no tiene view_all
-        if ( ! current_user_can( 'aura_vehicles_view_all' ) && ! current_user_can( 'manage_options' ) ) {
-            $user_id  = get_current_user_id();
-            // Subquery: vehículos cuyas áreas incluyan al usuario actual
-            $where[] = "v.id IN (
-                SELECT va.vehicle_id
-                FROM {$wpdb->prefix}aura_vehicle_area va
-                INNER JOIN {$wpdb->prefix}aura_area_users au ON au.area_id = va.area_id
-                WHERE au.user_id = %d
-            )";
-            $params[] = $user_id;
+        // Visibilidad granular por vehículo (personal / selected_only / áreas / admin bypass)
+        $where[] = '(' . self::get_visibility_where_sql( 'v' ) . ')';
+
+        $ownership_scope = sanitize_text_field( $filters['ownership_scope'] ?? '' );
+        if ( $ownership_scope && in_array( $ownership_scope, array( 'company', 'area', 'personal' ), true ) ) {
+            $where[]  = 'v.ownership_scope = %s';
+            $params[] = $ownership_scope;
         }
 
         if ( $search ) {
@@ -285,11 +314,16 @@ class Aura_Vehicle_Manager {
         $can_delete = current_user_can( 'aura_vehicles_delete' ) || current_user_can( 'manage_options' );
 
         foreach ( $rows as &$row ) {
-            $row->areas      = self::get_vehicle_areas( (int) $row->id );
-            $photos_raw      = $row->photos ? json_decode( $row->photos, true ) : array();
-            $row->photo_urls = self::build_photo_urls( (int) $row->id, $photos_raw );
-            $row->can_edit   = $can_edit;
-            $row->can_delete = $can_delete;
+            $row->areas                 = self::get_vehicle_areas( (int) $row->id );
+            $row->authorized_user_count = (int) $wpdb->get_var( $wpdb->prepare(
+                "SELECT COUNT(*) FROM {$wpdb->prefix}" . self::TABLE_USERS . " WHERE vehicle_id = %d",
+                (int) $row->id
+            ) );
+            $row->owner_user_name       = ! empty( $row->owner_user_id ) ? self::get_user_display_name( (int) $row->owner_user_id ) : null;
+            $photos_raw                 = $row->photos ? json_decode( $row->photos, true ) : array();
+            $row->photo_urls            = self::build_photo_urls( (int) $row->id, $photos_raw );
+            $row->can_edit              = $can_edit;
+            $row->can_delete            = $can_delete;
 
             // Foto principal via Cropper.js
             $crop_urls            = aura_get_equipment_photo_urls( $row->photo ?? '' );
@@ -784,8 +818,338 @@ class Aura_Vehicle_Manager {
         if ( array_key_exists( 'photo', $data ) ) {
             $row['photo'] = ! empty( $data['photo'] ) ? absint( $data['photo'] ) : null;
         }
+        if ( array_key_exists( 'ownership_scope', $data ) ) {
+            $valid_scopes           = array( 'company', 'area', 'personal' );
+            $row['ownership_scope'] = in_array( $data['ownership_scope'], $valid_scopes, true ) ? $data['ownership_scope'] : 'company';
+        }
+        if ( array_key_exists( 'owner_user_id', $data ) ) {
+            $row['owner_user_id'] = ! empty( $data['owner_user_id'] ) ? absint( $data['owner_user_id'] ) : null;
+        }
+        if ( array_key_exists( 'visibility_mode', $data ) ) {
+            $valid_modes            = array( 'inherit', 'selected_only' );
+            $row['visibility_mode'] = in_array( $data['visibility_mode'], $valid_modes, true ) ? $data['visibility_mode'] : 'inherit';
+        }
+        if ( ( $row['ownership_scope'] ?? '' ) === 'personal' ) {
+            $row['visibility_mode'] = 'selected_only';
+        }
 
         return $row;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // VISIBILIDAD GRANULAR Y USUARIOS AUTORIZADOS (ACL)
+    // ─────────────────────────────────────────────────────────────
+
+    /**
+     * Indica si un Super Administrador (manage_options) tiene activo el bypass
+     * para visualizar incluso vehículos personales o de acceso restringido.
+     */
+    public static function admin_bypasses_restricted_vehicles( ?int $user_id = null ): bool {
+        $uid       = $user_id ?? get_current_user_id();
+        $is_admin  = ( $user_id === null )
+            ? current_user_can( 'manage_options' )
+            : ( $uid > 0 && user_can( $uid, 'manage_options' ) );
+
+        if ( ! $is_admin ) {
+            return false;
+        }
+
+        return (bool) get_option( 'aura_vehicles_admin_bypass_restricted', true );
+    }
+
+    /**
+     * Genera la cláusula SQL WHERE de visibilidad para una tabla/alias de `aura_vehicles`.
+     *
+     * Reglas estrictas:
+     * - Si es Super Admin y `aura_vehicles_admin_bypass_restricted` está activo -> `1=1`.
+     * - Vehículos `personal` o con `visibility_mode = 'selected_only'`: SOLO visibles para
+     *   su `owner_user_id` o usuarios registrados en `aura_vehicle_users` (no aplica `view_all` ni áreas).
+     * - Vehículos `company` o `area` con `visibility_mode = 'inherit'`: visibles para quienes
+     *   tengan `aura_vehicles_view_all`/`manage_options`, pertenezcan a un área del vehículo,
+     *   sean su propietario o estén en `aura_vehicle_users`.
+     */
+    public static function get_visibility_where_sql( string $alias = 'v', ?int $user_id = null ): string {
+        global $wpdb;
+
+        $uid = $user_id ?? get_current_user_id();
+        if ( $uid <= 0 ) {
+            return '1=0';
+        }
+
+        if ( self::admin_bypasses_restricted_vehicles( $uid ) ) {
+            return '1=1';
+        }
+
+        $is_view_all = ( $user_id === null )
+            ? ( current_user_can( 'aura_vehicles_view_all' ) || current_user_can( 'manage_options' ) )
+            : ( user_can( $uid, 'aura_vehicles_view_all' ) || user_can( $uid, 'manage_options' ) );
+
+        $t_vusers  = $wpdb->prefix . self::TABLE_USERS;
+        $t_varea   = $wpdb->prefix . self::TABLE_AREA;
+        $t_ausers  = $wpdb->prefix . 'aura_area_users';
+
+        $explicit_access_sql = "(
+            {$alias}.owner_user_id = {$uid}
+            OR {$alias}.id IN (
+                SELECT vu.vehicle_id FROM {$t_vusers} vu WHERE vu.user_id = {$uid}
+            )
+        )";
+
+        $inherit_scope_sql = "({$alias}.ownership_scope IN ('company','area') AND {$alias}.visibility_mode = 'inherit')";
+
+        if ( $is_view_all ) {
+            return "(
+                {$inherit_scope_sql}
+                OR {$explicit_access_sql}
+            )";
+        }
+
+        return "(
+            {$explicit_access_sql}
+            OR (
+                {$inherit_scope_sql}
+                AND {$alias}.id IN (
+                    SELECT va.vehicle_id
+                    FROM {$t_varea} va
+                    INNER JOIN {$t_ausers} au ON au.area_id = va.area_id
+                    WHERE au.user_id = {$uid}
+                )
+            )
+        )";
+    }
+
+    /**
+     * Verifica si el usuario tiene permiso para ver/operar un vehículo específico.
+     */
+    public static function user_can_access_vehicle( int $vehicle_id, ?int $user_id = null ): bool {
+        global $wpdb;
+
+        if ( $vehicle_id <= 0 ) {
+            return false;
+        }
+
+        $vis_sql = self::get_visibility_where_sql( 'v', $user_id );
+        $found   = (int) $wpdb->get_var( $wpdb->prepare(
+            "SELECT COUNT(*)
+             FROM {$wpdb->prefix}" . self::TABLE . " v
+             WHERE v.id = %d AND v.active = 1 AND ( {$vis_sql} )",
+            $vehicle_id
+        ) );
+
+        return $found > 0;
+    }
+
+    /**
+     * Verifica si el usuario tiene acceso al menos a un área o a algún vehículo
+     * (permite entrar al módulo aunque no pertenezca a un área si tiene un vehículo personal/asignado).
+     */
+    public static function user_has_any_vehicle_access( ?int $user_id = null ): bool {
+        global $wpdb;
+
+        $uid = $user_id ?? get_current_user_id();
+        if ( $uid <= 0 ) {
+            return false;
+        }
+
+        $has_global_cap = ( $user_id === null )
+            ? ( current_user_can( 'aura_vehicles_view_all' ) || current_user_can( 'manage_options' ) )
+            : ( user_can( $uid, 'aura_vehicles_view_all' ) || user_can( $uid, 'manage_options' ) );
+
+        if ( $has_global_cap ) {
+            return true;
+        }
+
+        $in_area = (int) $wpdb->get_var( $wpdb->prepare(
+            "SELECT COUNT(*) FROM {$wpdb->prefix}aura_area_users WHERE user_id = %d",
+            $uid
+        ) );
+        if ( $in_area > 0 ) {
+            return true;
+        }
+
+        $direct_vehicle = (int) $wpdb->get_var( $wpdb->prepare(
+            "SELECT COUNT(*)
+             FROM {$wpdb->prefix}" . self::TABLE . " v
+             WHERE v.active = 1
+               AND (v.owner_user_id = %d OR v.id IN (SELECT vehicle_id FROM {$wpdb->prefix}" . self::TABLE_USERS . " WHERE user_id = %d))",
+            $uid,
+            $uid
+        ) );
+
+        return $direct_vehicle > 0;
+    }
+
+    /**
+     * Obtener los usuarios autorizados (ACL) de un vehículo.
+     */
+    public static function get_vehicle_users( int $vehicle_id ): array {
+        global $wpdb;
+
+        return $wpdb->get_results( $wpdb->prepare(
+            "SELECT vu.vehicle_id, vu.user_id, vu.access_level, vu.granted_at, vu.granted_by,
+                    u.user_login, u.display_name, u.user_email
+             FROM {$wpdb->prefix}" . self::TABLE_USERS . " vu
+             INNER JOIN {$wpdb->users} u ON u.ID = vu.user_id
+             WHERE vu.vehicle_id = %d
+             ORDER BY u.display_name ASC, u.user_login ASC",
+            $vehicle_id
+        ) ) ?: array();
+    }
+
+    /**
+     * Reemplazar la lista completa de usuarios autorizados de un vehículo.
+     * Acepta lista de IDs enteros o arrays [ 'user_id' => int, 'access_level' => string ].
+     *
+     * @return bool|WP_Error
+     */
+    public static function sync_vehicle_users( int $vehicle_id, array $users, string $default_level = 'operator' ) {
+        global $wpdb;
+
+        $exists = (int) $wpdb->get_var( $wpdb->prepare(
+            "SELECT COUNT(*) FROM {$wpdb->prefix}" . self::TABLE . " WHERE id = %d AND active = 1",
+            $vehicle_id
+        ) );
+        if ( ! $exists ) {
+            return new WP_Error( 'not_found', __( 'Vehículo no encontrado.', 'aura-suite' ) );
+        }
+
+        $valid_levels  = array( 'viewer', 'operator', 'manager' );
+        $default_level = in_array( $default_level, $valid_levels, true ) ? $default_level : 'operator';
+        $normalized    = array();
+
+        foreach ( $users as $item ) {
+            if ( is_array( $item ) ) {
+                $uid   = absint( $item['user_id'] ?? $item['id'] ?? 0 );
+                $level = sanitize_key( (string) ( $item['access_level'] ?? $default_level ) );
+            } else {
+                $uid   = absint( $item );
+                $level = $default_level;
+            }
+            if ( $uid <= 0 || ! get_userdata( $uid ) ) {
+                continue;
+            }
+            $normalized[ $uid ] = in_array( $level, $valid_levels, true ) ? $level : $default_level;
+        }
+
+        $t_vusers = $wpdb->prefix . self::TABLE_USERS;
+        $wpdb->delete( $t_vusers, array( 'vehicle_id' => $vehicle_id ) );
+
+        $now        = current_time( 'mysql' );
+        $granted_by = get_current_user_id() ?: null;
+
+        foreach ( $normalized as $uid => $level ) {
+            $wpdb->insert( $t_vusers, array(
+                'vehicle_id'   => $vehicle_id,
+                'user_id'      => $uid,
+                'access_level' => $level,
+                'granted_at'   => $now,
+                'granted_by'   => $granted_by,
+            ) );
+        }
+
+        Aura_Vehicle_Audit_Manager::log( 'vehicle_users_synced', 'vehicle', $vehicle_id, array(
+            'user_ids' => array_keys( $normalized ),
+            'count'    => count( $normalized ),
+        ) );
+
+        return true;
+    }
+
+    /**
+     * Asignar o actualizar un usuario autorizado en un vehículo.
+     *
+     * @return bool|WP_Error
+     */
+    public static function assign_user( int $vehicle_id, int $user_id, string $access_level = 'operator' ) {
+        global $wpdb;
+
+        if ( $user_id <= 0 || ! get_userdata( $user_id ) ) {
+            return new WP_Error( 'invalid_user', __( 'Usuario no válido.', 'aura-suite' ) );
+        }
+
+        $valid_levels = array( 'viewer', 'operator', 'manager' );
+        $access_level = in_array( $access_level, $valid_levels, true ) ? $access_level : 'operator';
+        $t_vusers     = $wpdb->prefix . self::TABLE_USERS;
+
+        $exists = (int) $wpdb->get_var( $wpdb->prepare(
+            "SELECT COUNT(*) FROM {$t_vusers} WHERE vehicle_id = %d AND user_id = %d",
+            $vehicle_id,
+            $user_id
+        ) );
+
+        if ( $exists ) {
+            $wpdb->update(
+                $t_vusers,
+                array( 'access_level' => $access_level ),
+                array( 'vehicle_id' => $vehicle_id, 'user_id' => $user_id )
+            );
+        } else {
+            $wpdb->insert( $t_vusers, array(
+                'vehicle_id'   => $vehicle_id,
+                'user_id'      => $user_id,
+                'access_level' => $access_level,
+                'granted_at'   => current_time( 'mysql' ),
+                'granted_by'   => get_current_user_id() ?: null,
+            ) );
+        }
+
+        Aura_Vehicle_Audit_Manager::log( 'vehicle_user_assigned', 'vehicle', $vehicle_id, array(
+            'user_id'      => $user_id,
+            'access_level' => $access_level,
+        ) );
+
+        return true;
+    }
+
+    /**
+     * Quitar acceso a un usuario de la lista ACL de un vehículo.
+     *
+     * @return bool|WP_Error
+     */
+    public static function remove_user( int $vehicle_id, int $user_id ) {
+        global $wpdb;
+
+        $wpdb->delete(
+            $wpdb->prefix . self::TABLE_USERS,
+            array( 'vehicle_id' => $vehicle_id, 'user_id' => $user_id )
+        );
+
+        Aura_Vehicle_Audit_Manager::log( 'vehicle_user_removed', 'vehicle', $vehicle_id, array(
+            'user_id' => $user_id,
+        ) );
+
+        return true;
+    }
+
+    /**
+     * Catálogo de usuarios WP elegibles para asignar propiedad o permisos en vehículos.
+     */
+    public static function get_eligible_users_catalog(): array {
+        $users = get_users( array(
+            'fields'  => array( 'ID', 'user_login', 'display_name', 'user_email' ),
+            'orderby' => 'display_name',
+            'order'   => 'ASC',
+        ) );
+
+        return array_map( function( $u ) {
+            return array(
+                'id'           => (int) $u->ID,
+                'user_login'   => $u->user_login,
+                'display_name' => $u->display_name ?: $u->user_login,
+                'user_email'   => $u->user_email,
+            );
+        }, $users );
+    }
+
+    /**
+     * Obtener el nombre visible de un usuario por ID.
+     */
+    public static function get_user_display_name( int $user_id ): ?string {
+        if ( $user_id <= 0 ) {
+            return null;
+        }
+        $user = get_userdata( $user_id );
+        return $user ? ( $user->display_name ?: $user->user_login ) : null;
     }
 
     /**

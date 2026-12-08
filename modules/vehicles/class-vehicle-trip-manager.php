@@ -86,9 +86,9 @@ class Aura_Vehicle_Trip_Manager {
         }
         $data['departure_datetime'] = $departure_datetime;
 
-        // Verificar vehículo existe y está disponible
+        // Verificar vehículo existe
         $vehicle = $wpdb->get_row( $wpdb->prepare(
-            "SELECT id, status FROM {$wpdb->prefix}" . self::TABLE_VEHICLE . " WHERE id = %d AND active = 1",
+            "SELECT id, status, mileage, next_maintenance_km FROM {$wpdb->prefix}" . self::TABLE_VEHICLE . " WHERE id = %d AND active = 1",
             $vehicle_id
         ) );
 
@@ -96,21 +96,37 @@ class Aura_Vehicle_Trip_Manager {
             return new WP_Error( 'vehicle_not_found', __( 'Vehículo no encontrado.', 'aura-suite' ) );
         }
 
+        $maint_record_mode = ( self::TYPE_MAINTENANCE === $trip_type && ( $data['maint_record_mode'] ?? 'active' ) === 'historical' )
+            ? 'historical'
+            : 'active';
+
+        // Calcular kilometraje máximo actual del vehículo (entre ficha y último retorno)
+        $max_trip_km = (int) $wpdb->get_var( $wpdb->prepare(
+            "SELECT COALESCE(MAX(return_odometer), 0)
+             FROM {$wpdb->prefix}" . self::TABLE . "
+             WHERE vehicle_id = %d AND status = 'returned' AND deleted = 0",
+            $vehicle_id
+        ) );
+        $current_max_km = max( (int) $vehicle->mileage, $max_trip_km );
+
         // Reglas de disponibilidad por tipo:
         // - rental/errand/other: solo si status = available
-        // - maintenance: si status = available O maintenance (traslado a otro taller)
-        $allowed_statuses = array( 'available' );
-        if ( self::TYPE_MAINTENANCE === $trip_type ) {
-            $allowed_statuses[] = 'maintenance';
-        }
-        if ( ! in_array( $vehicle->status, $allowed_statuses, true ) ) {
-            return new WP_Error(
-                'vehicle_not_available',
-                sprintf(
-                    __( 'El vehículo no está disponible para salida (estado actual: %s).', 'aura-suite' ),
-                    $vehicle->status
-                )
-            );
+        // - maintenance activa: si status = available O maintenance (traslado a otro taller)
+        // - maintenance histórica (antecedente): permitido aunque el vehículo esté en uso o taller hoy
+        if ( 'historical' !== $maint_record_mode ) {
+            $allowed_statuses = array( 'available' );
+            if ( self::TYPE_MAINTENANCE === $trip_type ) {
+                $allowed_statuses[] = 'maintenance';
+            }
+            if ( ! in_array( $vehicle->status, $allowed_statuses, true ) ) {
+                return new WP_Error(
+                    'vehicle_not_available',
+                    sprintf(
+                        __( 'El vehículo no está disponible para salida (estado actual: %s).', 'aura-suite' ),
+                        $vehicle->status
+                    )
+                );
+            }
         }
 
         // Fase 8: bloquear salidas tipo rental si el vehículo tiene mantenimiento vencido
@@ -127,46 +143,209 @@ class Aura_Vehicle_Trip_Manager {
             return $type_validation;
         }
 
+        $departure_odometer = absint( $data['departure_odometer'] ?? 0 );
+        $return_odometer    = $departure_odometer;
+        $return_datetime    = null;
+
+        if ( 'historical' === $maint_record_mode ) {
+            $return_datetime = ! empty( $data['return_datetime'] )
+                ? self::normalize_datetime_input( $data['return_datetime'] )
+                : $departure_datetime;
+            if ( ! $return_datetime ) {
+                $return_datetime = $departure_datetime;
+            }
+            $return_odometer = isset( $data['return_odometer'] ) && '' !== (string) $data['return_odometer']
+                ? absint( $data['return_odometer'] )
+                : $departure_odometer;
+
+            if ( $return_odometer < $departure_odometer ) {
+                return new WP_Error(
+                    'invalid_odometer',
+                    sprintf(
+                        __( 'El odómetro final (%s km) no puede ser menor al odómetro de ingreso (%s km).', 'aura-suite' ),
+                        number_format_i18n( $return_odometer ),
+                        number_format_i18n( $departure_odometer )
+                    )
+                );
+            }
+        }
+
+        // Manejo de salto de odómetro en mantenimientos cuando no hubo salidas registradas
+        $gap_km            = ( self::TYPE_MAINTENANCE === $trip_type && $departure_odometer > $current_max_km )
+            ? ( $departure_odometer - $current_max_km )
+            : 0;
+        $requested_gap_mode = sanitize_key( (string) ( $data['odometer_gap_mode'] ?? '' ) );
+        $applied_gap_mode   = 'none';
+
         // Construir fila
         $row = self::sanitize_fields( $data, $trip_type );
-        $row['vehicle_id']         = $vehicle_id;
-        $row['trip_type']          = $trip_type;
-        $row['status']             = self::STATUS_ACTIVE;
-        $row['created_by']         = get_current_user_id();
-        $row['created_at']         = current_time( 'mysql' );
-        $row['deleted']            = 0;
+        $row['vehicle_id']  = $vehicle_id;
+        $row['trip_type']   = $trip_type;
+        $row['status']      = ( 'historical' === $maint_record_mode ) ? self::STATUS_RETURNED : self::STATUS_ACTIVE;
+        $row['created_by']  = get_current_user_id();
+        $row['created_at']  = current_time( 'mysql' );
+        $row['deleted']     = 0;
 
-        // Actualizar estado del vehículo ANTES del insert para coherencia
-        $new_vehicle_status = ( self::TYPE_MAINTENANCE === $trip_type ) ? 'maintenance' : 'rented';
+        if ( 'historical' === $maint_record_mode ) {
+            $row['return_datetime']   = $return_datetime;
+            $row['return_odometer']   = $return_odometer;
+            $row['return_fuel']       = isset( $data['return_fuel'] ) ? absint( $data['return_fuel'] ) : ( $row['departure_fuel'] ?? 100 );
+            $row['km_traveled']       = max( 0, $return_odometer - $departure_odometer );
+            $row['maint_actual_cost'] = isset( $data['maint_actual_cost'] ) ? (float) $data['maint_actual_cost'] : (float) ( $row['maint_estimated_cost'] ?? 0 );
+        }
 
-        $wpdb->update(
-            $wpdb->prefix . self::TABLE_VEHICLE,
-            array( 'status' => $new_vehicle_status, 'updated_at' => current_time( 'mysql' ) ),
-            array( 'id' => $vehicle_id ),
-            array( '%s', '%s' ),
-            array( '%d' )
-        );
+        if ( $gap_km > 0 ) {
+            if ( ! in_array( $requested_gap_mode, array( 'direct_adjust', 'auto_prior_trip' ), true ) ) {
+                $default_gap_mode   = get_option( 'aura_vehicles_maint_gap_default_mode', 'direct_adjust' );
+                $requested_gap_mode = in_array( $default_gap_mode, array( 'direct_adjust', 'auto_prior_trip' ), true )
+                    ? $default_gap_mode
+                    : 'direct_adjust';
+            }
+            $applied_gap_mode = $requested_gap_mode;
+
+            if ( 'auto_prior_trip' === $applied_gap_mode ) {
+                $gap_label = sanitize_text_field( (string) ( $data['odometer_gap_label'] ?? '' ) );
+                if ( '' === $gap_label ) {
+                    $gap_label = (string) get_option(
+                        'aura_vehicles_maint_gap_default_label',
+                        __( 'Uso previo sin registrar (previo a mantenimiento)', 'aura-suite' )
+                    );
+                }
+
+                $dep_ts       = strtotime( $departure_datetime ) ?: current_time( 'timestamp' );
+                $prior_dep_dt = date( 'Y-m-d H:i:s', $dep_ts - 60 ); // phpcs:ignore WordPress.DateTime.RestrictedFunctions.date_date
+                $curr_user    = wp_get_current_user();
+                $resp_name    = ( $curr_user && $curr_user->ID ) ? ( $curr_user->display_name ?: $curr_user->user_login ) : __( 'Sistema', 'aura-suite' );
+
+                $prior_row = array(
+                    'vehicle_id'         => $vehicle_id,
+                    'area_id'            => $row['area_id'] ?? null,
+                    'trip_type'          => self::TYPE_OTHER,
+                    'status'             => self::STATUS_RETURNED,
+                    'responsible_name'   => $resp_name,
+                    'purpose'            => $gap_label,
+                    'destination'        => __( 'Ajuste previo a mantenimiento', 'aura-suite' ),
+                    'trip_description'   => sprintf(
+                        __( 'Salida previa automática por salto de odómetro (%1$s km → %2$s km, +%3$s km).', 'aura-suite' ),
+                        number_format_i18n( $current_max_km ),
+                        number_format_i18n( $departure_odometer ),
+                        number_format_i18n( $gap_km )
+                    ),
+                    'departure_datetime' => $prior_dep_dt,
+                    'departure_odometer' => $current_max_km,
+                    'departure_fuel'     => $row['departure_fuel'] ?? 100,
+                    'return_datetime'    => $departure_datetime,
+                    'return_odometer'    => $departure_odometer,
+                    'return_fuel'        => $row['departure_fuel'] ?? 100,
+                    'km_traveled'        => $gap_km,
+                    'odometer_gap_km'    => $gap_km,
+                    'odometer_gap_mode'  => 'auto_prior_trip',
+                    'created_by'         => get_current_user_id(),
+                    'created_at'         => current_time( 'mysql' ),
+                    'deleted'            => 0,
+                );
+
+                $prior_ok = $wpdb->insert( $wpdb->prefix . self::TABLE, $prior_row );
+                if ( false !== $prior_ok ) {
+                    Aura_Vehicle_Audit_Manager::log( 'odometer_prior_trip_created', 'trip', (int) $wpdb->insert_id, array(
+                        'vehicle_id' => $vehicle_id,
+                        'from_km'    => $current_max_km,
+                        'to_km'      => $departure_odometer,
+                        'gap_km'     => $gap_km,
+                        'label'      => $gap_label,
+                    ) );
+                }
+            } else {
+                Aura_Vehicle_Audit_Manager::log( 'odometer_adjusted', 'vehicle', $vehicle_id, array(
+                    'from_km' => $current_max_km,
+                    'to_km'   => $departure_odometer,
+                    'gap_km'  => $gap_km,
+                    'mode'    => 'direct_adjust',
+                ) );
+            }
+
+            $row['odometer_gap_km']   = $gap_km;
+            $row['odometer_gap_mode'] = $applied_gap_mode;
+        }
+
+        // Actualizar estado/odómetro del vehículo ANTES del insert para coherencia (solo en salidas activas)
+        $veh_updates = array();
+        $veh_formats = array();
+        if ( 'historical' !== $maint_record_mode ) {
+            $new_vehicle_status    = ( self::TYPE_MAINTENANCE === $trip_type ) ? 'maintenance' : 'rented';
+            $veh_updates['status'] = $new_vehicle_status;
+            $veh_formats[]         = '%s';
+        }
+        $highest_entered_km = ( 'historical' === $maint_record_mode )
+            ? max( $departure_odometer, $return_odometer )
+            : $departure_odometer;
+
+        if ( $highest_entered_km > (int) $vehicle->mileage ) {
+            $veh_updates['mileage'] = $highest_entered_km;
+            $veh_formats[]          = '%d';
+        }
+
+        if ( 'historical' === $maint_record_mode && ! empty( $data['next_service_interval_km'] ) ) {
+            $interval_km = absint( $data['next_service_interval_km'] );
+            if ( $interval_km > 0 && ( $highest_entered_km >= $current_max_km || empty( $vehicle->next_maintenance_km ) ) ) {
+                $veh_updates['next_maintenance_km']    = $highest_entered_km + $interval_km;
+                $veh_updates['maintenance_alert_sent'] = 0;
+                $veh_formats[] = '%d';
+                $veh_formats[] = '%d';
+            }
+        }
+
+        if ( ! empty( $veh_updates ) ) {
+            $veh_updates['updated_at'] = current_time( 'mysql' );
+            $veh_formats[]             = '%s';
+            $wpdb->update(
+                $wpdb->prefix . self::TABLE_VEHICLE,
+                $veh_updates,
+                array( 'id' => $vehicle_id ),
+                $veh_formats,
+                array( '%d' )
+            );
+        }
 
         $result = $wpdb->insert( $wpdb->prefix . self::TABLE, $row );
         if ( false === $result ) {
-            // Revertir status del vehículo
-            $wpdb->update(
-                $wpdb->prefix . self::TABLE_VEHICLE,
-                array( 'status' => $vehicle->status, 'updated_at' => current_time( 'mysql' ) ),
-                array( 'id' => $vehicle_id ),
-                array( '%s', '%s' ),
-                array( '%d' )
-            );
+            // Revertir status del vehículo si cambió
+            if ( 'historical' !== $maint_record_mode ) {
+                $wpdb->update(
+                    $wpdb->prefix . self::TABLE_VEHICLE,
+                    array( 'status' => $vehicle->status, 'mileage' => (int) $vehicle->mileage, 'updated_at' => current_time( 'mysql' ) ),
+                    array( 'id' => $vehicle_id ),
+                    array( '%s', '%d', '%s' ),
+                    array( '%d' )
+                );
+            }
             return new WP_Error( 'db_error', __( 'Error al registrar la salida.', 'aura-suite' ) );
         }
 
         $id = (int) $wpdb->insert_id;
 
+        if ( 'historical' === $maint_record_mode && $highest_entered_km > 0 ) {
+            Aura_Vehicle_Alerts::check_vehicle_after_checkin( $vehicle_id );
+        }
+
         Aura_Vehicle_Audit_Manager::log( 'trip_create', 'trip', $id, array(
-            'vehicle_id' => $vehicle_id,
-            'trip_type'  => $trip_type,
-            'status'     => self::STATUS_ACTIVE,
+            'vehicle_id'        => $vehicle_id,
+            'trip_type'         => $trip_type,
+            'status'            => $row['status'],
+            'maint_record_mode' => $maint_record_mode,
+            'odometer_gap_km'   => $gap_km,
+            'odometer_gap_mode' => $applied_gap_mode,
         ) );
+
+        if ( 'historical' === $maint_record_mode ) {
+            $created_trip = $wpdb->get_row( $wpdb->prepare(
+                "SELECT * FROM {$wpdb->prefix}" . self::TABLE . " WHERE id = %d",
+                $id
+            ) );
+            if ( $created_trip ) {
+                do_action( 'aura_vehicles_trip_closed', $created_trip, $row );
+            }
+        }
 
         return $id;
     }
@@ -617,15 +796,15 @@ class Aura_Vehicle_Trip_Manager {
             $prepare[] = sanitize_text_field( $filters['date_to'] );
         }
 
-        // CBAC: si no tiene view_all, filtrar por áreas del usuario
-        if ( ! current_user_can( 'aura_vehicles_view_all' ) && ! current_user_can( 'manage_options' ) ) {
-            $user_id   = get_current_user_id();
-            $where[]   = '(t.area_id IN (SELECT area_id FROM ' . $wpdb->prefix . 'aura_area_users WHERE user_id = ' . (int) $user_id . ') OR t.created_by = ' . (int) $user_id . ')';
-        }
+        // Visibilidad granular por vehículo (personal / selected_only / áreas / admin bypass)
+        $where[] = '(' . Aura_Vehicle_Manager::get_visibility_where_sql( 'v' ) . ')';
 
         $where_sql = implode( ' AND ', $where );
 
-        $count_sql = "SELECT COUNT(*) FROM {$table} t WHERE {$where_sql}";
+        $count_sql = "SELECT COUNT(*)
+                      FROM {$table} t
+                      INNER JOIN {$wpdb->prefix}aura_vehicles v ON v.id = t.vehicle_id AND v.active = 1
+                      WHERE {$where_sql}";
         $total     = (int) ( empty( $prepare )
             ? $wpdb->get_var( $count_sql )
             : $wpdb->get_var( $wpdb->prepare( $count_sql, ...$prepare ) )
@@ -646,7 +825,7 @@ class Aura_Vehicle_Trip_Manager {
                             c.category AS contact_category,
                             COALESCE(NULLIF(TRIM(CONCAT(COALESCE(c.first_name, ''), ' ', COALESCE(c.last_name, ''))), ''), c.organization) AS contact_master_name
                      FROM {$table} t
-                     LEFT JOIN {$wpdb->prefix}aura_vehicles v ON v.id = t.vehicle_id
+                     INNER JOIN {$wpdb->prefix}aura_vehicles v ON v.id = t.vehicle_id AND v.active = 1
                      LEFT JOIN {$wpdb->prefix}aura_areas a    ON a.id = t.area_id
                      LEFT JOIN {$wpdb->users} u  ON u.ID = t.created_by
                      LEFT JOIN {$wpdb->users} au ON au.ID = t.assigned_to
@@ -747,11 +926,16 @@ class Aura_Vehicle_Trip_Manager {
 
         // Campos numéricos
         $int_fields = array( 'departure_odometer', 'return_odometer', 'area_id', 'assigned_to',
-                             'departure_fuel', 'return_fuel', 'km_traveled', 'contact_id' );
+                             'departure_fuel', 'return_fuel', 'km_traveled', 'contact_id', 'odometer_gap_km' );
         foreach ( $int_fields as $field ) {
             if ( array_key_exists( $field, $data ) ) {
                 $row[ $field ] = absint( $data[ $field ] );
             }
+        }
+
+        if ( array_key_exists( 'odometer_gap_mode', $data ) ) {
+            $gmode = sanitize_key( (string) $data['odometer_gap_mode'] );
+            $row['odometer_gap_mode'] = in_array( $gmode, array( 'none', 'direct_adjust', 'auto_prior_trip' ), true ) ? $gmode : 'none';
         }
 
         $decimal_fields = array( 'rate_per_km', 'total_amount', 'additional_charges', 'discounts',

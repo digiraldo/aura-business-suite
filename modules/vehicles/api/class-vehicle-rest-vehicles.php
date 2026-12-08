@@ -140,6 +140,33 @@ class Aura_Vehicle_Rest_Vehicles {
             'callback'            => array( __CLASS__, 'areas_dropdown' ),
             'permission_callback' => array( __CLASS__, 'can_view' ),
         ) );
+
+        // ── Catálogo de usuarios elegibles (propietario / ACL) ────
+        register_rest_route( $ns, '/' . $base . '/users-catalog', array(
+            'methods'             => WP_REST_Server::READABLE,
+            'callback'            => array( __CLASS__, 'users_catalog' ),
+            'permission_callback' => array( __CLASS__, 'can_create_or_edit' ),
+        ) );
+
+        // ── Usuarios autorizados por vehículo (ACL granular) ──────
+        register_rest_route( $ns, '/' . $base . '/(?P<id>\d+)/users', array(
+            array(
+                'methods'             => WP_REST_Server::READABLE,
+                'callback'            => array( __CLASS__, 'get_vehicle_users' ),
+                'permission_callback' => array( __CLASS__, 'can_view' ),
+            ),
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( __CLASS__, 'save_vehicle_users' ),
+                'permission_callback' => array( __CLASS__, 'can_edit' ),
+            ),
+        ) );
+
+        register_rest_route( $ns, '/' . $base . '/(?P<id>\d+)/users/(?P<user_id>\d+)', array(
+            'methods'             => WP_REST_Server::DELETABLE,
+            'callback'            => array( __CLASS__, 'remove_vehicle_user' ),
+            'permission_callback' => array( __CLASS__, 'can_edit' ),
+        ) );
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -147,11 +174,11 @@ class Aura_Vehicle_Rest_Vehicles {
     // ─────────────────────────────────────────────────────────────
 
     public static function can_view(): bool {
-        return is_user_logged_in() && (
-            current_user_can( 'aura_vehicles_view_all' ) ||
-            current_user_can( 'manage_options' ) ||
-            self::user_has_vehicle_area()
-        );
+        return is_user_logged_in() && Aura_Vehicle_Manager::user_has_any_vehicle_access();
+    }
+
+    public static function can_create_or_edit(): bool {
+        return self::can_edit() || self::can_create();
     }
 
     public static function can_create(): bool {
@@ -188,21 +215,10 @@ class Aura_Vehicle_Rest_Vehicles {
     }
 
     /**
-     * Brecha #3 — CBAC: verificar que el usuario tiene acceso a un vehículo concreto
-     * por pertenecer a alguna de las áreas a las que ese vehículo está asignado.
+     * Verificar que el usuario tiene acceso estricto a un vehículo concreto.
      */
     private static function user_can_access_vehicle( int $vehicle_id ): bool {
-        global $wpdb;
-        $user_id = get_current_user_id();
-        $count   = (int) $wpdb->get_var( $wpdb->prepare(
-            "SELECT COUNT(*)
-             FROM {$wpdb->prefix}aura_vehicle_area va
-             INNER JOIN {$wpdb->prefix}aura_area_users au ON au.area_id = va.area_id
-             WHERE va.vehicle_id = %d AND au.user_id = %d",
-            $vehicle_id,
-            $user_id
-        ) );
-        return $count > 0;
+        return Aura_Vehicle_Manager::user_can_access_vehicle( $vehicle_id );
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -248,18 +264,18 @@ class Aura_Vehicle_Rest_Vehicles {
             return new WP_Error( 'not_found', __( 'Vehículo no encontrado.', 'aura-suite' ), array( 'status' => 404 ) );
         }
 
-        // Brecha #3 — CBAC: verificar acceso por área cuando el usuario no tiene view_all.
-        if ( ! current_user_can( 'aura_vehicles_view_all' ) && ! current_user_can( 'manage_options' ) ) {
-            if ( ! self::user_can_access_vehicle( $id ) ) {
-                return new WP_Error( 'forbidden', __( 'No tienes acceso a este vehículo.', 'aura-suite' ), array( 'status' => 403 ) );
-            }
+        if ( ! self::user_can_access_vehicle( $id ) ) {
+            return new WP_Error( 'forbidden', __( 'No tienes acceso a este vehículo.', 'aura-suite' ), array( 'status' => 403 ) );
         }
 
         return rest_ensure_response( $vehicle );
     }
 
     public static function update( WP_REST_Request $request ) {
-        $id     = (int) $request->get_param( 'id' );
+        $id = (int) $request->get_param( 'id' );
+        if ( ! self::user_can_access_vehicle( $id ) ) {
+            return new WP_Error( 'forbidden', __( 'No tienes acceso a este vehículo.', 'aura-suite' ), array( 'status' => 403 ) );
+        }
         $data   = $request->get_json_params() ?: (array) $request->get_body_params();
         $result = Aura_Vehicle_Manager::update( $id, $data );
 
@@ -271,7 +287,10 @@ class Aura_Vehicle_Rest_Vehicles {
     }
 
     public static function delete( WP_REST_Request $request ) {
-        $id     = (int) $request->get_param( 'id' );
+        $id = (int) $request->get_param( 'id' );
+        if ( ! self::user_can_access_vehicle( $id ) ) {
+            return new WP_Error( 'forbidden', __( 'No tienes acceso a este vehículo.', 'aura-suite' ), array( 'status' => 403 ) );
+        }
         $result = Aura_Vehicle_Manager::delete( $id );
 
         if ( is_wp_error( $result ) ) {
@@ -282,7 +301,10 @@ class Aura_Vehicle_Rest_Vehicles {
     }
 
     public static function assign_area( WP_REST_Request $request ) {
-        $id      = (int) $request->get_param( 'id' );
+        $id = (int) $request->get_param( 'id' );
+        if ( ! self::user_can_access_vehicle( $id ) ) {
+            return new WP_Error( 'forbidden', __( 'No tienes acceso a este vehículo.', 'aura-suite' ), array( 'status' => 403 ) );
+        }
         $data    = $request->get_json_params() ?: (array) $request->get_body_params();
         $area_id = (int) ( $data['area_id'] ?? 0 );
 
@@ -300,7 +322,10 @@ class Aura_Vehicle_Rest_Vehicles {
     }
 
     public static function unassign_area( WP_REST_Request $request ) {
-        $id      = (int) $request->get_param( 'id' );
+        $id = (int) $request->get_param( 'id' );
+        if ( ! self::user_can_access_vehicle( $id ) ) {
+            return new WP_Error( 'forbidden', __( 'No tienes acceso a este vehículo.', 'aura-suite' ), array( 'status' => 403 ) );
+        }
         $area_id = (int) $request->get_param( 'area_id' );
         $result  = Aura_Vehicle_Manager::unassign_area( $id, $area_id );
 
@@ -312,7 +337,10 @@ class Aura_Vehicle_Rest_Vehicles {
     }
 
     public static function mark_unavailable( WP_REST_Request $request ) {
-        $id     = (int) $request->get_param( 'id' );
+        $id = (int) $request->get_param( 'id' );
+        if ( ! self::user_can_access_vehicle( $id ) ) {
+            return new WP_Error( 'forbidden', __( 'No tienes acceso a este vehículo.', 'aura-suite' ), array( 'status' => 403 ) );
+        }
         $data   = $request->get_json_params() ?: (array) $request->get_body_params();
         $result = Aura_Vehicle_Manager::mark_unavailable( $id, $data );
 
@@ -324,7 +352,10 @@ class Aura_Vehicle_Rest_Vehicles {
     }
 
     public static function restore( WP_REST_Request $request ) {
-        $id     = (int) $request->get_param( 'id' );
+        $id = (int) $request->get_param( 'id' );
+        if ( ! self::user_can_access_vehicle( $id ) ) {
+            return new WP_Error( 'forbidden', __( 'No tienes acceso a este vehículo.', 'aura-suite' ), array( 'status' => 403 ) );
+        }
         $result = Aura_Vehicle_Manager::restore( $id );
 
         if ( is_wp_error( $result ) ) {
@@ -335,7 +366,10 @@ class Aura_Vehicle_Rest_Vehicles {
     }
 
     public static function transfer( WP_REST_Request $request ) {
-        $id   = (int) $request->get_param( 'id' );
+        $id = (int) $request->get_param( 'id' );
+        if ( ! self::user_can_access_vehicle( $id ) ) {
+            return new WP_Error( 'forbidden', __( 'No tienes acceso a este vehículo.', 'aura-suite' ), array( 'status' => 403 ) );
+        }
         $data = $request->get_json_params() ?: (array) $request->get_body_params();
         $from = (int) ( $data['from_area'] ?? 0 );
         $to   = (int) ( $data['to_area']   ?? 0 );
@@ -358,7 +392,10 @@ class Aura_Vehicle_Rest_Vehicles {
     }
 
     public static function upload_photo( WP_REST_Request $request ) {
-        $id   = (int) $request->get_param( 'id' );
+        $id = (int) $request->get_param( 'id' );
+        if ( ! self::user_can_access_vehicle( $id ) ) {
+            return new WP_Error( 'forbidden', __( 'No tienes acceso a este vehículo.', 'aura-suite' ), array( 'status' => 403 ) );
+        }
         $file = $request->get_file_params()['photo'] ?? null;
 
         if ( ! $file || empty( $file['tmp_name'] ) ) {
@@ -381,7 +418,10 @@ class Aura_Vehicle_Rest_Vehicles {
     }
 
     public static function delete_photo( WP_REST_Request $request ) {
-        $id       = (int) $request->get_param( 'id' );
+        $id = (int) $request->get_param( 'id' );
+        if ( ! self::user_can_access_vehicle( $id ) ) {
+            return new WP_Error( 'forbidden', __( 'No tienes acceso a este vehículo.', 'aura-suite' ), array( 'status' => 403 ) );
+        }
         $data     = $request->get_json_params() ?: (array) $request->get_body_params();
         $filename = sanitize_text_field( $data['filename'] ?? '' );
 
@@ -407,8 +447,11 @@ class Aura_Vehicle_Rest_Vehicles {
         return rest_ensure_response( array( 'items' => $areas ) );
     }
 
-    public static function get_documents( WP_REST_Request $request ): WP_REST_Response {
+    public static function get_documents( WP_REST_Request $request ) {
         $vehicle_id = (int) $request->get_param( 'id' );
+        if ( ! self::user_can_access_vehicle( $vehicle_id ) ) {
+            return new WP_Error( 'forbidden', __( 'No tienes acceso a este vehículo.', 'aura-suite' ), array( 'status' => 403 ) );
+        }
         $args       = array(
             'trip_id'  => absint( $request->get_param( 'trip_id' ) ?? 0 ),
             'category' => sanitize_key( (string) ( $request->get_param( 'category' ) ?? '' ) ),
@@ -423,6 +466,9 @@ class Aura_Vehicle_Rest_Vehicles {
 
     public static function upload_document( WP_REST_Request $request ) {
         $vehicle_id = (int) $request->get_param( 'id' );
+        if ( ! self::user_can_access_vehicle( $vehicle_id ) ) {
+            return new WP_Error( 'forbidden', __( 'No tienes acceso a este vehículo.', 'aura-suite' ), array( 'status' => 403 ) );
+        }
         $files      = $request->get_file_params();
         $file       = $files['file'] ?? null;
 
@@ -467,5 +513,72 @@ class Aura_Vehicle_Rest_Vehicles {
         }
 
         return rest_ensure_response( array( 'message' => __( 'Comprobante eliminado correctamente.', 'aura-suite' ) ) );
+    }
+
+    public static function users_catalog(): WP_REST_Response {
+        return rest_ensure_response( array(
+            'items' => Aura_Vehicle_Manager::get_eligible_users_catalog(),
+        ) );
+    }
+
+    public static function get_vehicle_users( WP_REST_Request $request ) {
+        $vehicle_id = (int) $request->get_param( 'id' );
+        if ( ! self::user_can_access_vehicle( $vehicle_id ) ) {
+            return new WP_Error( 'forbidden', __( 'No tienes acceso a este vehículo.', 'aura-suite' ), array( 'status' => 403 ) );
+        }
+
+        return rest_ensure_response( array(
+            'items' => Aura_Vehicle_Manager::get_vehicle_users( $vehicle_id ),
+        ) );
+    }
+
+    public static function save_vehicle_users( WP_REST_Request $request ) {
+        $vehicle_id = (int) $request->get_param( 'id' );
+        if ( ! self::user_can_access_vehicle( $vehicle_id ) ) {
+            return new WP_Error( 'forbidden', __( 'No tienes acceso a este vehículo.', 'aura-suite' ), array( 'status' => 403 ) );
+        }
+
+        $data = $request->get_json_params() ?: (array) $request->get_body_params();
+        if ( isset( $data['user_ids'] ) && is_array( $data['user_ids'] ) ) {
+            $result = Aura_Vehicle_Manager::sync_vehicle_users(
+                $vehicle_id,
+                $data['user_ids'],
+                sanitize_key( (string) ( $data['access_level'] ?? 'operator' ) )
+            );
+            $msg = __( 'Lista de usuarios autorizados actualizada.', 'aura-suite' );
+        } else {
+            $user_id      = absint( $data['user_id'] ?? 0 );
+            $access_level = sanitize_key( (string) ( $data['access_level'] ?? 'operator' ) );
+            $result       = Aura_Vehicle_Manager::assign_user( $vehicle_id, $user_id, $access_level );
+            $msg          = __( 'Usuario autorizado asignado al vehículo.', 'aura-suite' );
+        }
+
+        if ( is_wp_error( $result ) ) {
+            return new WP_Error( $result->get_error_code(), $result->get_error_message(), array( 'status' => 422 ) );
+        }
+
+        return rest_ensure_response( array(
+            'items'   => Aura_Vehicle_Manager::get_vehicle_users( $vehicle_id ),
+            'message' => $msg,
+        ) );
+    }
+
+    public static function remove_vehicle_user( WP_REST_Request $request ) {
+        $vehicle_id = (int) $request->get_param( 'id' );
+        $user_id    = (int) $request->get_param( 'user_id' );
+
+        if ( ! self::user_can_access_vehicle( $vehicle_id ) ) {
+            return new WP_Error( 'forbidden', __( 'No tienes acceso a este vehículo.', 'aura-suite' ), array( 'status' => 403 ) );
+        }
+
+        $result = Aura_Vehicle_Manager::remove_user( $vehicle_id, $user_id );
+        if ( is_wp_error( $result ) ) {
+            return new WP_Error( $result->get_error_code(), $result->get_error_message(), array( 'status' => 422 ) );
+        }
+
+        return rest_ensure_response( array(
+            'items'   => Aura_Vehicle_Manager::get_vehicle_users( $vehicle_id ),
+            'message' => __( 'Acceso revocado al usuario.', 'aura-suite' ),
+        ) );
     }
 }

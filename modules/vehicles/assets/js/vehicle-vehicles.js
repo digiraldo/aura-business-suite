@@ -448,12 +448,24 @@
     }
 
     function renderAreas( row ) {
-        if ( ! row.areas || ! row.areas.length ) return '<em class="aura-veh-muted-empty">' + escHtml( __( 'Sin áreas', 'aura-suite' ) ) + '</em>';
-        var areaBadges = row.areas.map( function ( a ) {
-            var bg = a.color || '#64748b';
-            return '<span class="badge aura-veh-area-badge" style="background:' + escHtml( bg ) + ';color:#fff;">' + escHtml( a.name ) + '</span>';
-        } ).join( ' ' );
-        return '<div class="aura-tip-target" data-aura-tooltip="' + escAttr( buildAreasTipCard( row ) ) + '">' + areaBadges + '</div>';
+        var badges = [];
+        if ( row.ownership_scope === 'personal' ) {
+            badges.push( '<span class="badge aura-veh-vis-badge is-personal" title="' + escHtml( __( 'Vehículo personal privado', 'aura-suite' ) ) + '">🔒 ' + escHtml( __( 'Personal', 'aura-suite' ) ) + ( row.owner_user_name ? ': ' + escHtml( row.owner_user_name ) : '' ) + '</span>' );
+        } else if ( row.visibility_mode === 'selected_only' ) {
+            badges.push( '<span class="badge aura-veh-vis-badge is-restricted" title="' + escHtml( __( 'Visible solo para usuarios seleccionados y propietario', 'aura-suite' ) ) + '">🔐 ' + escHtml( __( 'Restringido', 'aura-suite' ) ) + ( Number( row.authorized_user_count || 0 ) > 0 ? ' (' + Number( row.authorized_user_count ) + ')' : '' ) + '</span>' );
+        }
+
+        if ( row.areas && row.areas.length ) {
+            var areaBadges = row.areas.map( function ( a ) {
+                var bg = a.color || '#64748b';
+                return '<span class="badge aura-veh-area-badge" style="background:' + escHtml( bg ) + ';color:#fff;">' + escHtml( a.name ) + '</span>';
+            } ).join( ' ' );
+            badges.push( '<div class="aura-tip-target" data-aura-tooltip="' + escAttr( buildAreasTipCard( row ) ) + '">' + areaBadges + '</div>' );
+        } else if ( ! badges.length ) {
+            return '<em class="aura-veh-muted-empty">' + escHtml( __( 'Sin áreas', 'aura-suite' ) ) + '</em>';
+        }
+
+        return '<div class="aura-veh-areas-vis-cell">' + badges.join( ' ' ) + '</div>';
     }
 
     function renderActions( row ) {
@@ -467,6 +479,7 @@
         if ( CFG.canEdit ) {
             html += '<button class="btn btn-sm aura-veh-action aura-veh-action--edit" data-action="edit" data-id="' + id + '" title="' + escHtml( __( 'Editar', 'aura-suite' ) ) + '"><span class="dashicons dashicons-edit"></span></button> ';
             html += '<button class="btn btn-sm aura-veh-action aura-veh-action--areas" data-action="areas" data-id="' + id + '" title="' + escHtml( __( 'Áreas', 'aura-suite' ) ) + '"><span class="dashicons dashicons-networking"></span></button> ';
+            html += '<button class="btn btn-sm aura-veh-action aura-veh-action--users" data-action="users" data-id="' + id + '" title="' + escHtml( __( 'Usuarios autorizados (ACL)', 'aura-suite' ) ) + '"><span class="dashicons dashicons-admin-users"></span></button> ';
             html += '<button class="btn btn-sm aura-veh-action aura-veh-action--photos" data-action="photos" data-id="' + id + '" title="' + escHtml( __( 'Fotos', 'aura-suite' ) ) + '"><span class="dashicons dashicons-format-image"></span></button> ';
 
             if ( row.status !== 'unavailable' ) {
@@ -658,6 +671,7 @@
                     + '<button type="button" class="btn btn-sm btn-glass aura-veh-view-qbtn" data-action="documents" data-id="' + escHtml( v.id ) + '" data-plate="' + escHtml( v.plate || '' ) + '" data-name="' + escHtml( vehicleName ) + '"><span class="dashicons dashicons-media-document"></span> ' + escHtml( __( 'Comprobantes', 'aura-suite' ) ) + '</button>'
                     + '<button type="button" class="btn btn-sm btn-glass aura-veh-view-qbtn" data-action="photos" data-id="' + escHtml( v.id ) + '"><span class="dashicons dashicons-format-image"></span> ' + escHtml( __( 'Fotos', 'aura-suite' ) ) + '</button>'
                     + '<button type="button" class="btn btn-sm btn-glass aura-veh-view-qbtn" data-action="areas" data-id="' + escHtml( v.id ) + '"><span class="dashicons dashicons-networking"></span> ' + escHtml( __( 'Áreas', 'aura-suite' ) ) + '</button>'
+                    + '<button type="button" class="btn btn-sm btn-glass aura-veh-view-qbtn" data-action="users" data-id="' + escHtml( v.id ) + '"><span class="dashicons dashicons-admin-users"></span> ' + escHtml( __( 'Usuarios', 'aura-suite' ) ) + '</button>'
                     + '<button type="button" class="btn btn-sm btn-glass aura-veh-view-qbtn" data-action="qr" data-id="' + escHtml( v.id ) + '" data-plate="' + escHtml( v.plate || '' ) + '" data-name="' + escHtml( vehicleName ) + '"><span class="dashicons dashicons-smartphone"></span> QR</button>'
                 );
             } else {
@@ -665,6 +679,19 @@
                     '<button type="button" class="btn btn-sm btn-glass aura-veh-view-qbtn" data-action="documents" data-id="' + escHtml( v.id ) + '" data-plate="' + escHtml( v.plate || '' ) + '" data-name="' + escHtml( vehicleName ) + '"><span class="dashicons dashicons-media-document"></span> ' + escHtml( __( 'Comprobantes', 'aura-suite' ) ) + '</button>'
                 );
             }
+
+            var scopeLabels = {
+                company:  __( 'Empresa', 'aura-suite' ),
+                area:     __( 'Área', 'aura-suite' ),
+                personal: __( 'Personal / Privado', 'aura-suite' )
+            };
+            var visLabels = {
+                inherit:       __( 'Heredado por áreas', 'aura-suite' ),
+                selected_only: __( 'Solo usuarios seleccionados', 'aura-suite' )
+            };
+            var authUsersList = ( v.authorized_users || [] ).map( function ( u ) {
+                return escHtml( u.display_name || u.user_login );
+            } ).join( ', ' );
 
             var areas = ( v.areas || [] ).map( function ( a, idx ) {
                 var color = a.color || '#64748b';
@@ -792,6 +819,9 @@
                 + '      <div><dt>' + escHtml( __( 'Marca / Modelo', 'aura-suite' ) ) + '</dt><dd>' + escHtml( vehicleName || 'N/D' ) + '</dd></div>'
                 + '      <div><dt>' + escHtml( __( 'Año / Color', 'aura-suite' ) ) + '</dt><dd>' + escHtml( [ v.year, v.color ].filter( Boolean ).join( ' • ' ) || 'N/D' ) + '</dd></div>'
                 + '      <div><dt>VIN</dt><dd>' + escHtml( v.vin || 'N/D' ) + '</dd></div>'
+                + '      <div><dt>' + escHtml( __( 'Alcance / Visibilidad', 'aura-suite' ) ) + '</dt><dd>' + escHtml( ( scopeLabels[ v.ownership_scope ] || v.ownership_scope || 'Empresa' ) + ' • ' + ( visLabels[ v.visibility_mode ] || v.visibility_mode || 'Heredado' ) ) + '</dd></div>'
+                + ( v.owner_user_name ? '      <div><dt>' + escHtml( __( 'Propietario', 'aura-suite' ) ) + '</dt><dd>' + escHtml( v.owner_user_name ) + '</dd></div>' : '' )
+                + ( authUsersList ? '      <div><dt>' + escHtml( __( 'Usuarios ACL', 'aura-suite' ) ) + '</dt><dd>' + authUsersList + '</dd></div>' : '' )
                 + '      <div><dt>' + escHtml( __( 'Fecha de alta', 'aura-suite' ) ) + '</dt><dd>' + escHtml( fmtVehDate( v.created_at ) ) + '</dd></div>'
                 + '      <div><dt>' + escHtml( __( 'Última ed.', 'aura-suite' ) ) + '</dt><dd>' + escHtml( fmtVehDate( v.updated_at ) ) + '</dd></div>'
                 + '    </dl>'
@@ -1001,6 +1031,24 @@
     // MODAL: Crear / Editar vehículo
     // ══════════════════════════════════════════════════════════════
 
+    function syncOwnershipVisibilityUI() {
+        var $modal = $( '#aura-veh-modal-form' );
+        var scope  = $modal.find( '#veh-ownership_scope' ).val() || 'company';
+        var $vis   = $modal.find( '#veh-visibility_mode' );
+
+        if ( scope === 'personal' ) {
+            $vis.val( 'selected_only' ).prop( 'disabled', true );
+            if ( ! $modal.find( '#veh-owner_user_id' ).val() && CFG.currentUid ) {
+                $modal.find( '#veh-owner_user_id' ).val( String( CFG.currentUid ) );
+            }
+        } else {
+            $vis.prop( 'disabled', false );
+        }
+
+        var isStrict = ( scope === 'personal' || $vis.val() === 'selected_only' );
+        $modal.find( '#veh-visibility-hint' ).toggle( isStrict );
+    }
+
     function openFormModal( vehicleId ) {
         var $modal = $( '#aura-veh-modal-form' );
 
@@ -1011,6 +1059,11 @@
         $modal.find( '#veh-photo' ).val( 0 );
         $modal.find( '#aura-veh-photo-preview' ).empty();
         $modal.find( '#aura-veh-photo-remove-btn' ).hide();
+        $modal.find( '#veh-ownership_scope' ).val( 'company' );
+        $modal.find( '#veh-owner_user_id' ).val( '' );
+        $modal.find( '#veh-visibility_mode' ).val( 'inherit' ).prop( 'disabled', false );
+        $modal.find( '.veh-auth-user-cb' ).prop( 'checked', false );
+        syncOwnershipVisibilityUI();
 
         if ( vehicleId ) {
             api( API + '/' + vehicleId, 'GET' ).done( function ( v ) {
@@ -1028,6 +1081,15 @@
                 $modal.find( '#veh-rate_per_km' ).val( v.rate_per_km );
                 $modal.find( '#veh-status' ).val( v.status );
                 $modal.find( '#veh-notes' ).val( v.notes );
+                $modal.find( '#veh-ownership_scope' ).val( v.ownership_scope || 'company' );
+                $modal.find( '#veh-owner_user_id' ).val( v.owner_user_id ? String( v.owner_user_id ) : '' );
+                $modal.find( '#veh-visibility_mode' ).val( v.visibility_mode || 'inherit' );
+
+                var authIds = $.map( v.authorized_users || [], function ( u ) { return String( u.user_id ); } );
+                $modal.find( '.veh-auth-user-cb' ).each( function () {
+                    $( this ).prop( 'checked', authIds.indexOf( String( $( this ).val() ) ) !== -1 );
+                } );
+                syncOwnershipVisibilityUI();
 
                 // Foto principal
                 $modal.find( '#veh-photo' ).val( v.photo || 0 );
@@ -1053,21 +1115,32 @@
         var id      = $modal.find( '#aura-veh-form-id' ).val();
         var isNew   = ! id;
 
+        var authUserIds = [];
+        $modal.find( '.veh-auth-user-cb:checked' ).each( function () {
+            authUserIds.push( parseInt( $( this ).val(), 10 ) );
+        } );
+
         var data = {
-            plate       : $modal.find( '#veh-plate'        ).val(),
-            brand       : $modal.find( '#veh-brand'        ).val(),
-            model       : $modal.find( '#veh-model'        ).val(),
-            year        : $modal.find( '#veh-year'         ).val() || null,
-            color       : $modal.find( '#veh-color'        ).val(),
-            vin         : $modal.find( '#veh-vin'          ).val(),
-            type        : $modal.find( '#veh-type'         ).val(),
-            fuel_type   : $modal.find( '#veh-fuel_type'    ).val(),
-            transmission: $modal.find( '#veh-transmission' ).val(),
-            mileage     : $modal.find( '#veh-mileage'      ).val(),
-            rate_per_km : $modal.find( '#veh-rate_per_km'  ).val(),
-            status      : $modal.find( '#veh-status'       ).val(),
-            notes       : $modal.find( '#veh-notes'        ).val(),
-            photo       : parseInt( $modal.find( '#veh-photo' ).val() ) || 0,
+            plate               : $modal.find( '#veh-plate'           ).val(),
+            brand               : $modal.find( '#veh-brand'           ).val(),
+            model               : $modal.find( '#veh-model'           ).val(),
+            year                : $modal.find( '#veh-year'            ).val() || null,
+            color               : $modal.find( '#veh-color'           ).val(),
+            vin                 : $modal.find( '#veh-vin'             ).val(),
+            type                : $modal.find( '#veh-type'            ).val(),
+            fuel_type           : $modal.find( '#veh-fuel_type'       ).val(),
+            transmission        : $modal.find( '#veh-transmission'    ).val(),
+            mileage             : $modal.find( '#veh-mileage'         ).val(),
+            rate_per_km         : $modal.find( '#veh-rate_per_km'     ).val(),
+            status              : $modal.find( '#veh-status'          ).val(),
+            notes               : $modal.find( '#veh-notes'           ).val(),
+            photo               : parseInt( $modal.find( '#veh-photo' ).val() ) || 0,
+            ownership_scope     : $modal.find( '#veh-ownership_scope' ).val() || 'company',
+            owner_user_id       : parseInt( $modal.find( '#veh-owner_user_id' ).val(), 10 ) || null,
+            visibility_mode     : ( $modal.find( '#veh-ownership_scope' ).val() === 'personal' )
+                ? 'selected_only'
+                : ( $modal.find( '#veh-visibility_mode' ).val() || 'inherit' ),
+            authorized_user_ids : authUserIds,
         };
 
         if ( ! data.plate || ! data.brand || ! data.model ) {
@@ -1154,6 +1227,75 @@
     function reloadAreasInModal( vehicleId ) {
         api( API + '/' + vehicleId, 'GET' ).done( function ( v ) {
             renderCurrentAreas( v.areas || [], vehicleId );
+        } );
+    }
+
+    // ══════════════════════════════════════════════════════════════
+    // MODAL: Usuarios autorizados (Visibilidad granular / ACL)
+    // ══════════════════════════════════════════════════════════════
+
+    function openUsersModal( vehicleId ) {
+        var $modal = $( '#aura-veh-modal-users' );
+        $modal.find( '#aura-veh-users-vehicle-id' ).val( vehicleId );
+        $modal.find( '#aura-veh-users-msg' ).hide().text( '' );
+        $modal.find( '#aura-veh-current-users' ).html( '<span class="spinner is-active" style="float:none;"></span>' );
+        $modal.find( '#aura-veh-user-select' ).val( '' );
+
+        reloadUsersInModal( vehicleId );
+        openModal( '#aura-veh-modal-users' );
+    }
+
+    function reloadUsersInModal( vehicleId ) {
+        api( API + '/' + vehicleId, 'GET' ).done( function ( v ) {
+            var scopeLbl = v.ownership_scope === 'personal'
+                ? __( 'Personal / Privado', 'aura-suite' )
+                : ( v.ownership_scope === 'area' ? __( 'Asociado a Área', 'aura-suite' ) : __( 'Empresa', 'aura-suite' ) );
+            var visLbl = v.visibility_mode === 'selected_only'
+                ? __( 'Solo usuarios seleccionados y propietario', 'aura-suite' )
+                : __( 'Heredado por áreas / coordinadores', 'aura-suite' );
+
+            $( '#aura-veh-users-scope-summary' ).html(
+                '<strong>' + escHtml( v.plate + ' — ' + v.brand + ' ' + v.model ) + '</strong> · '
+                + escHtml( scopeLbl + ' / ' + visLbl )
+                + ( v.owner_user_name ? ' · ' + escHtml( __( 'Propietario:', 'aura-suite' ) + ' ' + v.owner_user_name ) : '' )
+            );
+            renderCurrentUsers( v.authorized_users || [], vehicleId );
+        } );
+    }
+
+    function renderCurrentUsers( users, vehicleId ) {
+        var $wrap = $( '#aura-veh-current-users' ).empty();
+        if ( ! users.length ) {
+            $wrap.html( '<em style="color:#999;">' + escHtml( __( 'Sin usuarios adicionales asignados.', 'aura-suite' ) ) + '</em>' );
+            return;
+        }
+        var lvlMap = {
+            viewer:   __( 'Lectura', 'aura-suite' ),
+            operator: __( 'Operador', 'aura-suite' ),
+            manager:  __( 'Gestor', 'aura-suite' )
+        };
+        $.each( users, function ( i, u ) {
+            var lbl = ( u.display_name || u.user_login || ( '#' + u.user_id ) ) + ' (' + ( lvlMap[ u.access_level ] || u.access_level ) + ')';
+            var $tag = $( '<span class="aura-veh-user-tag">' ).text( lbl );
+            if ( CFG.canEdit ) {
+                var $rm = $( '<button type="button">' )
+                    .attr( 'title', __( 'Quitar acceso', 'aura-suite' ) )
+                    .html( '&times;' )
+                    .on( 'click', function () { removeVehicleUser( vehicleId, u.user_id ); } );
+                $tag.append( $rm );
+            }
+            $wrap.append( $tag );
+        } );
+    }
+
+    function removeVehicleUser( vehicleId, userId ) {
+        api( API + '/' + vehicleId + '/users/' + userId, 'DELETE' ).done( function () {
+            showMsg( $( '#aura-veh-users-msg' ), __( 'Acceso revocado.', 'aura-suite' ), false );
+            reloadUsersInModal( vehicleId );
+            loadVehicles();
+        } ).fail( function ( xhr ) {
+            var msg = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : TXT.error;
+            showMsg( $( '#aura-veh-users-msg' ), msg, true );
         } );
     }
 
@@ -1328,6 +1470,9 @@
                 case 'areas':
                     openAreasModal( id );
                     break;
+                case 'users':
+                    openUsersModal( id );
+                    break;
                 case 'photos':
                     openPhotosModal( id );
                     break;
@@ -1365,6 +1510,8 @@
                 openDocumentsModal( id, ( $btn.data( 'plate' ) || '' ) + ( $btn.data( 'name' ) ? ' — ' + $btn.data( 'name' ) : '' ) );
             } else if ( action === 'areas' ) {
                 openAreasModal( id );
+            } else if ( action === 'users' ) {
+                openUsersModal( id );
             } else if ( action === 'photos' ) {
                 openPhotosModal( id );
             } else if ( action === 'qr' ) {
@@ -1416,6 +1563,34 @@
             }
             _lightboxIndex = ( _lightboxIndex + 1 ) % _lightboxImages.length;
             updateLightboxImage( _lightboxImages[ _lightboxIndex ] );
+        } );
+
+        // ── Propiedad / Visibilidad en formulario vehículo ────────
+        $( document ).on( 'change', '#veh-ownership_scope, #veh-visibility_mode', syncOwnershipVisibilityUI );
+
+        // ── Asignar usuario autorizado (ACL) ──────────────────────
+        $( document ).on( 'click', '#aura-veh-user-assign-btn', function () {
+            var vehicleId = $( '#aura-veh-users-vehicle-id' ).val();
+            var userId    = $( '#aura-veh-user-select' ).val();
+            var level     = $( '#aura-veh-user-level' ).val() || 'operator';
+
+            if ( ! userId ) {
+                showMsg( $( '#aura-veh-users-msg' ), __( 'Elige un usuario.', 'aura-suite' ), true );
+                return;
+            }
+
+            api( API + '/' + vehicleId + '/users', 'POST', {
+                user_id: parseInt( userId, 10 ),
+                access_level: level
+            } ).done( function () {
+                showMsg( $( '#aura-veh-users-msg' ), __( 'Usuario autorizado agregado.', 'aura-suite' ), false );
+                $( '#aura-veh-user-select' ).val( '' );
+                reloadUsersInModal( vehicleId );
+                loadVehicles();
+            } ).fail( function ( xhr ) {
+                var msg = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : TXT.error;
+                showMsg( $( '#aura-veh-users-msg' ), msg, true );
+            } );
         } );
 
         // ── Guardar formulario ────────────────────────────────────

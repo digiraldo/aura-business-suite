@@ -28,12 +28,13 @@ if ( $can_view_all ) {
     ) ?: array();
 }
 
-// Vehículos activos para el filtro
+// Vehículos activos para el filtro (respeta visibilidad granular)
+$vis_where_sql = Aura_Vehicle_Manager::get_visibility_where_sql( 'v' );
 $vehicles = $wpdb->get_results(
-    "SELECT id, CONCAT(brand, ' ', model, ' (', plate, ')') AS label
-       FROM {$wpdb->prefix}aura_vehicles
-      WHERE active = 1
-      ORDER BY brand, model ASC"
+    "SELECT v.id, CONCAT(v.brand, ' ', v.model, ' (', v.plate, ')') AS label
+       FROM {$wpdb->prefix}aura_vehicles v
+      WHERE v.active = 1 AND ({$vis_where_sql})
+      ORDER BY v.brand, v.model ASC"
 ) ?: array();
 
 $report_types = array(

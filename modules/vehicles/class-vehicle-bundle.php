@@ -35,6 +35,9 @@ class Aura_Vehicle_Bundle {
         'aura_vehicles_fin_sync_trip_expenses',
         'aura_vehicles_use_google_drive',
         'aura_vehicles_drive_folder_name',
+        'aura_vehicles_admin_bypass_restricted',
+        'aura_vehicles_maint_gap_default_mode',
+        'aura_vehicles_maint_gap_default_label',
     );
 
     /**
@@ -78,6 +81,7 @@ class Aura_Vehicle_Bundle {
 
         $t_vehicles = $wpdb->prefix . 'aura_vehicles';
         $t_var      = $wpdb->prefix . 'aura_vehicle_area';
+        $t_vusers   = $wpdb->prefix . 'aura_vehicle_users';
         $t_trips    = $wpdb->prefix . 'aura_vehicle_trips';
         $t_cats     = $wpdb->prefix . 'aura_vehicle_catalogs';
         $t_audit    = $wpdb->prefix . 'aura_vehicle_audit';
@@ -146,6 +150,7 @@ class Aura_Vehicle_Bundle {
                     }
                 }
                 $row['gallery_media_paths'] = $gallery_paths;
+                $row['owner_user_login']    = $resolve_login( (int) ( $row['owner_user_id'] ?? 0 ) );
 
                 $vehicles[] = $row;
             }
@@ -162,6 +167,17 @@ class Aura_Vehicle_Bundle {
             foreach ( $rows as $r ) {
                 $r['assigned_by_login'] = $resolve_login( (int) ( $r['assigned_by'] ?? 0 ) );
                 $vehicle_areas[]        = $r;
+            }
+        }
+
+        // 2b. Relación vehículos <-> usuarios autorizados (ACL)
+        $vehicle_users = array();
+        if ( $wpdb->get_var( "SHOW TABLES LIKE '{$t_vusers}'" ) === $t_vusers ) {
+            $rows = $wpdb->get_results( "SELECT * FROM `{$t_vusers}` ORDER BY vehicle_id ASC, user_id ASC", ARRAY_A ) ?: array();
+            foreach ( $rows as $r ) {
+                $r['user_login']       = $resolve_login( (int) ( $r['user_id'] ?? 0 ) );
+                $r['granted_by_login'] = $resolve_login( (int) ( $r['granted_by'] ?? 0 ) );
+                $vehicle_users[]       = $r;
             }
         }
 
@@ -240,11 +256,12 @@ class Aura_Vehicle_Bundle {
         }
 
         $summary_counts = array(
-            'vehicles'  => array( 'label' => __( 'Vehículos', 'aura-suite' ),    'count' => count( $vehicles ) ),
-            'trips'     => array( 'label' => __( 'Salidas', 'aura-suite' ),      'count' => count( $trips ) ),
-            'documents' => array( 'label' => __( 'Comprobantes', 'aura-suite' ), 'count' => count( $documents ) ),
-            'catalogs'  => array( 'label' => __( 'Catálogos', 'aura-suite' ),    'count' => count( $catalogs ) ),
-            'audit'     => array( 'label' => __( 'Auditoría', 'aura-suite' ),    'count' => count( $audit ) ),
+            'vehicles'      => array( 'label' => __( 'Vehículos', 'aura-suite' ),    'count' => count( $vehicles ) ),
+            'vehicle_users' => array( 'label' => __( 'Usuarios ACL', 'aura-suite' ), 'count' => count( $vehicle_users ) ),
+            'trips'         => array( 'label' => __( 'Salidas', 'aura-suite' ),      'count' => count( $trips ) ),
+            'documents'     => array( 'label' => __( 'Comprobantes', 'aura-suite' ), 'count' => count( $documents ) ),
+            'catalogs'      => array( 'label' => __( 'Catálogos', 'aura-suite' ),    'count' => count( $catalogs ) ),
+            'audit'         => array( 'label' => __( 'Auditoría', 'aura-suite' ),    'count' => count( $audit ) ),
         );
 
         return array(
@@ -257,6 +274,7 @@ class Aura_Vehicle_Bundle {
                 ),
                 'vehicles'      => $vehicles,
                 'vehicle_areas' => $vehicle_areas,
+                'vehicle_users' => $vehicle_users,
                 'trips'         => $trips,
                 'documents'     => $documents,
                 'catalogs'      => $catalogs,
@@ -275,6 +293,7 @@ class Aura_Vehicle_Bundle {
      */
     public static function inspect( array $payload, string $extract_dir ): array {
         $veh_cnt   = count( $payload['vehicles'] ?? array() );
+        $vu_cnt    = count( $payload['vehicle_users'] ?? array() );
         $trip_cnt  = count( $payload['trips'] ?? array() );
         $doc_cnt   = count( $payload['documents'] ?? array() );
         $cat_cnt   = count( $payload['catalogs'] ?? array() );
@@ -296,8 +315,9 @@ class Aura_Vehicle_Bundle {
         }
 
         return array(
-            'vehicles'  => array( 'label' => __( 'Vehículos', 'aura-suite' ),      'count' => $veh_cnt ),
-            'trips'     => array( 'label' => __( 'Salidas', 'aura-suite' ),        'count' => $trip_cnt ),
+            'vehicles'      => array( 'label' => __( 'Vehículos', 'aura-suite' ),      'count' => $veh_cnt ),
+            'vehicle_users' => array( 'label' => __( 'Usuarios ACL', 'aura-suite' ),   'count' => $vu_cnt ),
+            'trips'         => array( 'label' => __( 'Salidas', 'aura-suite' ),        'count' => $trip_cnt ),
             'documents' => array( 'label' => __( 'Comprobantes', 'aura-suite' ),   'count' => $doc_cnt ),
             'catalogs'  => array( 'label' => __( 'Catálogos', 'aura-suite' ),      'count' => $cat_cnt ),
             'audit'     => array( 'label' => __( 'Auditoría', 'aura-suite' ),      'count' => $audit_cnt ),
@@ -326,6 +346,7 @@ class Aura_Vehicle_Bundle {
 
         $t_vehicles = $wpdb->prefix . 'aura_vehicles';
         $t_var      = $wpdb->prefix . 'aura_vehicle_area';
+        $t_vusers   = $wpdb->prefix . 'aura_vehicle_users';
         $t_trips    = $wpdb->prefix . 'aura_vehicle_trips';
         $t_cats     = $wpdb->prefix . 'aura_vehicle_catalogs';
         $t_audit    = $wpdb->prefix . 'aura_vehicle_audit';
@@ -334,14 +355,15 @@ class Aura_Vehicle_Bundle {
         $t_contacts = $wpdb->prefix . 'aura_contacts';
 
         $stats = array(
-            'label'              => __( 'Vehículos y Flota', 'aura-suite' ),
-            'vehicles_created'   => 0,
-            'vehicles_updated'   => 0,
-            'trips_imported'     => 0,
-            'documents_imported' => 0,
-            'catalogs_synced'    => 0,
-            'audit_imported'     => 0,
-            'images'             => 0,
+            'label'                => __( 'Vehículos y Flota', 'aura-suite' ),
+            'vehicles_created'     => 0,
+            'vehicles_updated'     => 0,
+            'vehicle_users_synced' => 0,
+            'trips_imported'       => 0,
+            'documents_imported'   => 0,
+            'catalogs_synced'      => 0,
+            'audit_imported'       => 0,
+            'images'               => 0,
         );
 
         // Si el modo es 'replace', vaciar primero las tablas de Vehículos en orden seguro
@@ -349,6 +371,9 @@ class Aura_Vehicle_Bundle {
             $wpdb->query( "DELETE FROM `{$t_docs}`" );
             $wpdb->query( "DELETE FROM `{$t_audit}`" );
             $wpdb->query( "DELETE FROM `{$t_trips}`" );
+            if ( $wpdb->get_var( "SHOW TABLES LIKE '{$t_vusers}'" ) === $t_vusers ) {
+                $wpdb->query( "DELETE FROM `{$t_vusers}`" );
+            }
             $wpdb->query( "DELETE FROM `{$t_var}`" );
             $wpdb->query( "DELETE FROM `{$t_cats}`" );
             $wpdb->query( "DELETE FROM `{$t_vehicles}`" );
@@ -464,6 +489,17 @@ class Aura_Vehicle_Bundle {
                 }
             }
 
+            $ownership_scope = sanitize_key( (string) ( $v_row['ownership_scope'] ?? 'company' ) );
+            $ownership_scope = in_array( $ownership_scope, array( 'company', 'area', 'personal' ), true ) ? $ownership_scope : 'company';
+            $visibility_mode = sanitize_key( (string) ( $v_row['visibility_mode'] ?? 'inherit' ) );
+            $visibility_mode = in_array( $visibility_mode, array( 'inherit', 'selected_only' ), true ) ? $visibility_mode : 'inherit';
+            if ( 'personal' === $ownership_scope ) {
+                $visibility_mode = 'selected_only';
+            }
+            $raw_owner_id    = (int) ( $v_row['owner_user_id'] ?? 0 );
+            $raw_owner_login = (string) ( $v_row['owner_user_login'] ?? '' );
+            $mapped_owner    = ( $raw_owner_id > 0 || '' !== $raw_owner_login ) ? $resolve_user( $raw_owner_login, $raw_owner_id, 0 ) : 0;
+
             $veh_data = array(
                 'plate'                  => $plate,
                 'brand'                  => sanitize_text_field( $v_row['brand'] ?? '' ),
@@ -484,6 +520,9 @@ class Aura_Vehicle_Bundle {
                 'maintenance_alert_sent' => (int) ( $v_row['maintenance_alert_sent'] ?? 0 ),
                 'unavailable_info'       => $v_row['unavailable_info'] ?? null,
                 'transfer_history'       => $v_row['transfer_history'] ?? null,
+                'ownership_scope'        => $ownership_scope,
+                'owner_user_id'          => $mapped_owner > 0 ? $mapped_owner : null,
+                'visibility_mode'        => $visibility_mode,
                 'active'                 => isset( $v_row['active'] ) ? (int) $v_row['active'] : 1,
                 'updated_at'             => ! empty( $v_row['updated_at'] ) ? sanitize_text_field( $v_row['updated_at'] ) : current_time( 'mysql' ),
             );
@@ -570,6 +609,46 @@ class Aura_Vehicle_Bundle {
                     'assigned_at' => ! empty( $va['assigned_at'] ) ? sanitize_text_field( $va['assigned_at'] ) : current_time( 'mysql' ),
                     'assigned_by' => $assigned_by ?: null,
                 ) );
+            }
+        }
+
+        // 2b. Restaurar relación vehículos <-> usuarios autorizados (ACL)
+        if ( $wpdb->get_var( "SHOW TABLES LIKE '{$t_vusers}'" ) === $t_vusers ) {
+            foreach ( ( $payload['vehicle_users'] ?? array() ) as $vu ) {
+                $old_vid = (int) ( $vu['vehicle_id'] ?? 0 );
+                $new_vid = $vehicle_old_to_new[ $old_vid ] ?? 0;
+                $new_uid = $resolve_user( (string) ( $vu['user_login'] ?? '' ), (int) ( $vu['user_id'] ?? 0 ), 0 );
+                if ( ! $new_vid || ! $new_uid ) {
+                    continue;
+                }
+                $granted_by   = $resolve_user( (string) ( $vu['granted_by_login'] ?? '' ), (int) ( $vu['granted_by'] ?? 0 ), $current_uid );
+                $access_level = sanitize_key( (string) ( $vu['access_level'] ?? 'operator' ) );
+                if ( ! in_array( $access_level, array( 'viewer', 'operator', 'manager' ), true ) ) {
+                    $access_level = 'operator';
+                }
+
+                $exists_vu = (int) $wpdb->get_var( $wpdb->prepare(
+                    "SELECT COUNT(*) FROM `{$t_vusers}` WHERE vehicle_id = %d AND user_id = %d",
+                    $new_vid,
+                    $new_uid
+                ) );
+
+                if ( $exists_vu ) {
+                    $wpdb->update(
+                        $t_vusers,
+                        array( 'access_level' => $access_level ),
+                        array( 'vehicle_id' => $new_vid, 'user_id' => $new_uid )
+                    );
+                } else {
+                    $wpdb->insert( $t_vusers, array(
+                        'vehicle_id'   => $new_vid,
+                        'user_id'      => $new_uid,
+                        'access_level' => $access_level,
+                        'granted_at'   => ! empty( $vu['granted_at'] ) ? sanitize_text_field( $vu['granted_at'] ) : current_time( 'mysql' ),
+                        'granted_by'   => $granted_by ?: null,
+                    ) );
+                }
+                $stats['vehicle_users_synced']++;
             }
         }
 
@@ -663,6 +742,8 @@ class Aura_Vehicle_Bundle {
                 'maint_estimated_cost'   => isset( $tr['maint_estimated_cost'] ) ? (float) $tr['maint_estimated_cost'] : null,
                 'maint_actual_cost'      => isset( $tr['maint_actual_cost'] ) ? (float) $tr['maint_actual_cost'] : null,
                 'maint_completion_notes' => $tr['maint_completion_notes'] ?? null,
+                'odometer_gap_km'        => max( 0, (int) ( $tr['odometer_gap_km'] ?? 0 ) ),
+                'odometer_gap_mode'      => in_array( (string) ( $tr['odometer_gap_mode'] ?? 'none' ), array( 'none', 'direct_adjust', 'auto_prior_trip' ), true ) ? (string) $tr['odometer_gap_mode'] : 'none',
                 'departure_datetime'     => $dep_dt ?: current_time( 'mysql' ),
                 'departure_odometer'     => max( 0, (int) ( $tr['departure_odometer'] ?? 0 ) ),
                 'departure_fuel'         => max( 0, min( 100, (int) ( $tr['departure_fuel'] ?? 100 ) ) ),

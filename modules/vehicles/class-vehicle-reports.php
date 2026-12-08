@@ -106,18 +106,13 @@ class Aura_Vehicle_Reports {
     private static function trip_area_where( int $area_id ): string {
         global $wpdb;
 
+        $vis_sql = 'AND v.active = 1 AND (' . Aura_Vehicle_Manager::get_visibility_where_sql( 'v' ) . ')';
+
         if ( $area_id > 0 ) {
-            return $wpdb->prepare( 'AND t.area_id = %d', $area_id );
+            return $wpdb->prepare( 'AND t.area_id = %d', $area_id ) . ' ' . $vis_sql;
         }
 
-        if ( ! current_user_can( 'aura_vehicles_view_all' ) && ! current_user_can( 'manage_options' ) ) {
-            $uid = (int) get_current_user_id();
-            return "AND (t.area_id IN (
-                SELECT area_id FROM {$wpdb->prefix}aura_area_users WHERE user_id = {$uid}
-            ) OR t.created_by = {$uid})";
-        }
-
-        return '';
+        return $vis_sql;
     }
 
     /**
@@ -126,24 +121,16 @@ class Aura_Vehicle_Reports {
     private static function vehicle_area_where( int $area_id ): string {
         global $wpdb;
 
+        $vis_sql = 'AND (' . Aura_Vehicle_Manager::get_visibility_where_sql( 'v' ) . ')';
+
         if ( $area_id > 0 ) {
             return $wpdb->prepare(
                 "AND v.id IN (SELECT vehicle_id FROM {$wpdb->prefix}aura_vehicle_area WHERE area_id = %d)",
                 $area_id
-            );
+            ) . ' ' . $vis_sql;
         }
 
-        if ( ! current_user_can( 'aura_vehicles_view_all' ) && ! current_user_can( 'manage_options' ) ) {
-            $uid = (int) get_current_user_id();
-            return "AND v.id IN (
-                SELECT va.vehicle_id
-                FROM {$wpdb->prefix}aura_vehicle_area va
-                INNER JOIN {$wpdb->prefix}aura_area_users au ON au.area_id = va.area_id
-                WHERE au.user_id = {$uid}
-            )";
-        }
-
-        return '';
+        return $vis_sql;
     }
 
     // ─────────────────────────────────────────────────────────────────

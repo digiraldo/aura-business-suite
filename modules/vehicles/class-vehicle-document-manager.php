@@ -400,6 +400,12 @@ class Aura_Vehicle_Document_Manager {
             $params[] = sanitize_key( (string) $args['category'] );
         }
 
+        if ( empty( $args['skip_acl'] ) && is_user_logged_in() && class_exists( 'Aura_Vehicle_Manager' ) ) {
+            if ( ! Aura_Vehicle_Manager::user_can_access_vehicle( $vehicle_id ) ) {
+                return array();
+            }
+        }
+
         $where_sql = implode( ' AND ', $where );
         $t_trips   = $wpdb->prefix . 'aura_vehicle_trips';
 
@@ -446,6 +452,10 @@ class Aura_Vehicle_Document_Manager {
         $row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `{$table}` WHERE id = %d", $doc_id ) );
         if ( ! $row ) {
             return new WP_Error( 'not_found', __( 'Documento no encontrado.', 'aura-suite' ) );
+        }
+
+        if ( is_user_logged_in() && class_exists( 'Aura_Vehicle_Manager' ) && ! Aura_Vehicle_Manager::user_can_access_vehicle( (int) $row->vehicle_id ) ) {
+            return new WP_Error( 'forbidden', __( 'No tienes acceso a este comprobante.', 'aura-suite' ), array( 'status' => 403 ) );
         }
 
         if ( 'google_drive' === $row->storage_driver && ! empty( $row->drive_file_id ) && class_exists( 'Aura_Drive_Manager' ) ) {
@@ -531,6 +541,10 @@ class Aura_Vehicle_Document_Manager {
         $row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `{$table}` WHERE id = %d", $doc_id ) );
         if ( ! $row ) {
             wp_die( esc_html__( 'Documento no encontrado.', 'aura-suite' ), 404 );
+        }
+
+        if ( class_exists( 'Aura_Vehicle_Manager' ) && ! Aura_Vehicle_Manager::user_can_access_vehicle( (int) $row->vehicle_id ) ) {
+            wp_die( esc_html__( 'No tienes acceso a este comprobante.', 'aura-suite' ), 403 );
         }
 
         $bytes = self::read_document_bytes( $row );

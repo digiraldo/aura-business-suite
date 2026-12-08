@@ -32,6 +32,7 @@
     var _autoFilledRate    = null;
     var _autoFilledRespName = null;
     var _loadVehSeq        = 0;
+    var _selectedVehicleMileage = 0;
     var _tripCatalogs      = { destination: [], purpose: [] };
 
     function escHtml( str ) {
@@ -937,7 +938,7 @@
         openNestedModal( $( '#aura-trips-modal-vehicle-picker' ) );
     }
 
-    function loadAvailableVehicles( tripType, selectedId, fallbackTrip ) {
+    function loadAvailableVehicles( tripType, selectedId, fallbackTrip, maintMode ) {
         var $sel   = $( '#trip-vehicle_id' );
         var prevId = selectedId ? String( selectedId ) : String( $sel.val() || '' );
         var seq    = ++_loadVehSeq;
@@ -947,6 +948,9 @@
 
         var params = [];
         if ( tripType ) { params.push( 'type=' + encodeURIComponent( tripType ) ); }
+        if ( tripType === 'maintenance' && maintMode === 'historical' ) {
+            params.push( 'mode=historical' );
+        }
         if ( selectedId ) { params.push( 'include_id=' + encodeURIComponent( selectedId ) ); }
         var qs = params.length ? ( '?' + params.join( '&' ) ) : '';
 
@@ -1013,10 +1017,12 @@
         updateVehicleTrigger( vehicleId, fallbackTrip );
 
         if ( ! vehicleId || ! v ) {
+            _selectedVehicleMileage = 0;
             $panel.hide();
             if ( ! isEdit ) {
                 $( '#trip-odometer-hint' ).text( __( 'Se completará automáticamente con el último kilometraje registrado.', 'aura-suite' ) );
             }
+            evaluateMaintenanceOdometerGap();
             return;
         }
 
@@ -1025,6 +1031,7 @@
 
         var lastMileage = ( v.mileage !== null && v.mileage !== undefined && v.mileage !== '' )
             ? parseInt( v.mileage, 10 ) : 0;
+        _selectedVehicleMileage = lastMileage;
 
         $( '#trip-odometer-hint' ).text(
             sprintf( __( 'Último kilometraje registrado: %s km', 'aura-suite' ), Number( lastMileage || 0 ).toLocaleString() )
@@ -1033,6 +1040,7 @@
         if ( ! preserveOdometer && ! isEdit ) {
             $( '#trip-departure_odometer' ).val( lastMileage );
         }
+        evaluateMaintenanceOdometerGap();
 
         if ( ! isEdit && $( '#trip-trip_type' ).val() === 'rental' ) {
             var newRate = ( v.rate_per_km && parseFloat( v.rate_per_km ) > 0 )
@@ -1212,8 +1220,14 @@
         $( '#trip-area_id' ).val( '0' );
         updateAreaColorIndicator();
         $( '#trip-departure_datetime' ).val( getNow() );
+        _selectedVehicleMileage = 0;
         $( '#trip-departure_odometer' ).val( '0' );
         $( '#trip-odometer-hint' ).text( __( 'Se completará automáticamente con el último kilometraje registrado.', 'aura-suite' ) );
+        $( '#trip-odometer-gap-box' ).hide();
+        var defaultGapMode = ( CFG.maintGapDefaultMode === 'auto_prior_trip' ) ? 'auto_prior_trip' : 'direct_adjust';
+        $( 'input[name="odometer_gap_mode"][value="' + defaultGapMode + '"]' ).prop( 'checked', true );
+        $( '#trip-odometer_gap_label' ).val( CFG.maintGapDefaultLabel || '' );
+        $( '#trip-gap-label-wrap' ).toggle( defaultGapMode === 'auto_prior_trip' );
         $( '#trip-departure_fuel' ).val( '100' );
         updateFuelGauge( 100 );
         $( '#trip-client_name, #trip-client_phone, #trip-client_email, #trip-client_document' ).val( '' );
@@ -1221,6 +1235,11 @@
         $( '#trip-responsible_name' ).val( '' );
         $( '#trip-assigned_to' ).val( '0' );
         $( '#trip-trip_description' ).val( '' );
+        $( 'input[name="maint_record_mode"][value="active"]' ).prop( 'checked', true );
+        $( '.aura-trips-maint-mode-pill' ).removeClass( 'is-active' ).filter( ':has(input[value="active"])' ).addClass( 'is-active' );
+        $( '#trip-maint-historical-fields' ).hide();
+        $( '#trip-return_datetime, #trip-return_odometer, #trip-next_service_interval_km, #trip-maint_completion_notes' ).val( '' );
+        $( '#trip-maint_actual_cost' ).val( '0.00' );
         $( '#trip-maint_subtype' ).val( 'preventive' );
         $( '#trip-maint_priority' ).val( 'medium' );
         $( '#trip-maint_description, #trip-maint_provider, #trip-maint_contact' ).val( '' );
@@ -1468,6 +1487,49 @@
         $( '#trip-trip_type' ).val( type ).trigger( 'change' );
     } );
 
+    function evaluateMaintenanceOdometerGap() {
+        var $box     = $( '#trip-odometer-gap-box' );
+        if ( ! $box.length ) { return; }
+
+        var isEdit   = !! $( '#aura-trips-form-id' ).val();
+        var type     = $( '#trip-trip_type' ).val();
+        var vid      = $( '#trip-vehicle_id' ).val();
+        var depOdo   = parseInt( $( '#trip-departure_odometer' ).val(), 10 ) || 0;
+        var showGap  = ( ! isEdit && type === 'maintenance' && !! vid && depOdo > _selectedVehicleMileage );
+
+        if ( ! showGap ) {
+            $box.hide();
+            return;
+        }
+
+        var delta = depOdo - _selectedVehicleMileage;
+        $( '#trip-gap-summary' ).text(
+            sprintf(
+                __( 'El odómetro ingresado (%1$s km) supera en +%2$s km al último registro del vehículo (%3$s km) sin salidas intermedias capturadas.', 'aura-suite' ),
+                Number( depOdo ).toLocaleString(),
+                Number( delta ).toLocaleString(),
+                Number( _selectedVehicleMileage ).toLocaleString()
+            )
+        );
+        $box.show();
+
+        var gapMode = $( 'input[name="odometer_gap_mode"]:checked' ).val() || 'direct_adjust';
+        $( '#trip-gap-label-wrap' ).toggle( gapMode === 'auto_prior_trip' );
+    }
+
+    function updateMaintSubmitLabel() {
+        if ( $( '#aura-trips-form-id' ).val() ) { return; }
+        var type = $( '#trip-trip_type' ).val();
+        if ( type === 'maintenance' ) {
+            var mode = $( 'input[name="maint_record_mode"]:checked' ).val() || 'active';
+            $( '#aura-trips-form-submit' ).text(
+                mode === 'historical'
+                    ? __( 'Guardar Antecedente de Mantenimiento', 'aura-suite' )
+                    : __( 'Registrar Mantenimiento', 'aura-suite' )
+            );
+        }
+    }
+
     $( document ).on( 'change', '#trip-trip_type', function() {
         var type  = $( this ).val();
         var btnMap = {
@@ -1478,14 +1540,44 @@
         };
         showTypeSection( type );
         $( '#aura-trips-form-submit' ).text( btnMap[ type ] || __( 'Registrar Salida', 'aura-suite' ) );
+        updateMaintSubmitLabel();
         if ( type && ! $( '#aura-trips-form-id' ).val() ) {
-            loadAvailableVehicles( type );
+            var maintMode = ( type === 'maintenance' ) ? ( $( 'input[name="maint_record_mode"]:checked' ).val() || 'active' ) : '';
+            loadAvailableVehicles( type, $( '#trip-vehicle_id' ).val(), null, maintMode );
         }
         if ( type === 'rental' && ! $( '#aura-trips-form-id' ).val() ) {
             var currentVid = $( '#trip-vehicle_id' ).val();
             if ( currentVid && _vehiclesMap[ String( currentVid ) ] ) {
                 showVehicleInfo( currentVid, true );
             }
+        }
+        evaluateMaintenanceOdometerGap();
+    } );
+
+    $( document ).on( 'change input', '#trip-departure_odometer', function() {
+        evaluateMaintenanceOdometerGap();
+    } );
+
+    $( document ).on( 'change', 'input[name="odometer_gap_mode"]', function() {
+        $( '#trip-gap-label-wrap' ).toggle( $( this ).val() === 'auto_prior_trip' );
+    } );
+
+    $( document ).on( 'change', 'input[name="maint_record_mode"]', function() {
+        var mode = $( this ).val() || 'active';
+        $( '.aura-trips-maint-mode-pill' ).removeClass( 'is-active' );
+        $( this ).closest( '.aura-trips-maint-mode-pill' ).addClass( 'is-active' );
+        $( '#trip-maint-historical-fields' ).toggle( mode === 'historical' );
+        if ( mode === 'historical' ) {
+            if ( ! $( '#trip-return_datetime' ).val() ) {
+                $( '#trip-return_datetime' ).val( $( '#trip-departure_datetime' ).val() || getNow() );
+            }
+            if ( ! $( '#trip-return_odometer' ).val() ) {
+                $( '#trip-return_odometer' ).val( $( '#trip-departure_odometer' ).val() || '0' );
+            }
+        }
+        updateMaintSubmitLabel();
+        if ( ! $( '#aura-trips-form-id' ).val() && $( '#trip-trip_type' ).val() === 'maintenance' ) {
+            loadAvailableVehicles( 'maintenance', $( '#trip-vehicle_id' ).val(), null, mode );
         }
     } );
 
@@ -1561,6 +1653,21 @@
             data.maint_provider         = $( '#trip-maint_provider' ).val().trim();
             data.maint_contact          = $( '#trip-maint_contact' ).val().trim();
             data.maint_estimated_cost   = parseFloat( $( '#trip-maint_estimated_cost' ).val() ) || 0;
+            data.maint_record_mode      = $( 'input[name="maint_record_mode"]:checked' ).val() || 'active';
+
+            if ( $( '#trip-odometer-gap-box' ).is( ':visible' ) ) {
+                data.odometer_gap_mode  = $( 'input[name="odometer_gap_mode"]:checked' ).val() || ( CFG.maintGapDefaultMode || 'direct_adjust' );
+                data.odometer_gap_label = $( '#trip-odometer_gap_label' ).val().trim();
+            }
+
+            if ( data.maint_record_mode === 'historical' ) {
+                data.return_datetime          = $( '#trip-return_datetime' ).val() || data.departure_datetime;
+                var rawRetOdo                 = $( '#trip-return_odometer' ).val();
+                data.return_odometer          = ( rawRetOdo !== '' && rawRetOdo !== null ) ? ( parseInt( rawRetOdo, 10 ) || 0 ) : data.departure_odometer;
+                data.maint_actual_cost        = parseFloat( $( '#trip-maint_actual_cost' ).val() ) || 0;
+                data.next_service_interval_km = parseInt( $( '#trip-next_service_interval_km' ).val(), 10 ) || 0;
+                data.maint_completion_notes   = $( '#trip-maint_completion_notes' ).val().trim();
+            }
         }
         return data;
     }
@@ -1583,6 +1690,10 @@
             $( '#trip-departure_datetime' ).closest( '.aura-veh-form-col' ).addClass( 'has-error' );
             $err.text( __( 'Indica la fecha y hora de salida.', 'aura-suite' ) ).show(); return;
         }
+        if ( data.trip_type === 'maintenance' && data.maint_record_mode === 'historical' && data.return_odometer < data.departure_odometer ) {
+            $( '#trip-return_odometer' ).closest( '.aura-veh-form-col' ).addClass( 'has-error' );
+            $err.text( __( 'El odómetro al finalizar no puede ser menor al odómetro de ingreso.', 'aura-suite' ) ).show(); return;
+        }
 
         $btn.prop( 'disabled', true ).text( __( 'Guardando…', 'aura-suite' ) );
 
@@ -1604,7 +1715,7 @@
                         title         : $( '#trip-doc-title' ).val().trim(),
                         document_date : String( data.departure_datetime || '' ).slice( 0, 10 ),
                         provider_name : data.maint_provider || data.responsible_name || data.client_name || '',
-                        amount        : data.maint_estimated_cost || '',
+                        amount        : ( data.maint_record_mode === 'historical' && data.maint_actual_cost ) ? data.maint_actual_cost : ( data.maint_estimated_cost || '' ),
                     } ).done( function( dRes ) {
                         doneFn( dRes && dRes.message ? dRes.message : '' );
                     } ).fail( function() {
@@ -2073,6 +2184,9 @@
                         +   '<div><dt>' + escHtml( __( 'Costo estimado', 'aura-suite' ) ) + '</dt><dd>' + escHtml( fmtCurrency( t.maint_estimated_cost || 0 ) ) + '</dd></div>'
                         +   '<div><dt>' + escHtml( __( 'Costo real', 'aura-suite' ) ) + '</dt><dd>' + escHtml( fmtCurrency( t.maint_actual_cost || 0 ) ) + '</dd></div>'
                         +   '<div><dt>' + escHtml( __( 'Descripción', 'aura-suite' ) ) + '</dt><dd>' + escHtml( t.maint_description || '—' ) + '</dd></div>'
+                        + ( Number( t.odometer_gap_km || 0 ) > 0
+                            ? '<div><dt>' + escHtml( __( 'Salto odómetro', 'aura-suite' ) ) + '</dt><dd>+' + escHtml( Number( t.odometer_gap_km ).toLocaleString() + ' km (' + ( t.odometer_gap_mode === 'auto_prior_trip' ? __( 'Registro previo generado', 'aura-suite' ) : __( 'Ajuste directo', 'aura-suite' ) ) + ')' ) + '</dd></div>'
+                            : '' )
                         + ( t.maint_completion_notes ? '<div><dt>' + escHtml( __( 'Notas cierre', 'aura-suite' ) ) + '</dt><dd>' + escHtml( t.maint_completion_notes ) + '</dd></div>' : '' )
                         + '</dl></div>';
                 } else {
