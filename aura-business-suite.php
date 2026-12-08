@@ -162,6 +162,8 @@ require_once AURA_PLUGIN_DIR . 'modules/common/class-page-manager.php';
         require_once AURA_PLUGIN_DIR . 'modules/vehicles/api/class-vehicle-rest-qr.php';
         // Módulo de Vehículos — Fase 10
         require_once AURA_PLUGIN_DIR . 'modules/vehicles/class-vehicle-financial-bridge.php';
+        // Módulo de Vehículos — Migración / Respaldo .ZIP (Provider Aura_Portable_Bundle)
+        require_once AURA_PLUGIN_DIR . 'modules/vehicles/class-vehicle-bundle.php';
 
         // Módulo de Electricidad
         require_once AURA_PLUGIN_DIR . 'modules/electricity/class-electricity-cpt.php';

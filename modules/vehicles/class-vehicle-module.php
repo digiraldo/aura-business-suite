@@ -86,5 +86,8 @@ class Aura_Vehicle_Module {
 
         // Fase 10: Integración con módulo Financial (condicional)
         Aura_Vehicle_Financial_Bridge::init();
+
+        // Provider de Portabilidad y Migración (.ZIP)
+        Aura_Vehicle_Bundle::init();
     }
 }

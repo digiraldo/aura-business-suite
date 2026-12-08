@@ -112,6 +112,15 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
                     <?php esc_html_e( 'Gastos de Vehículo', 'aura-suite' ); ?>
                 </button>
             </div>
+            <?php if ( class_exists( 'Aura_Portable_Bundle' ) ) : ?>
+            <div class="aura-veh-settings-sidebar__group">
+                <div class="aura-veh-settings-sidebar__label"><?php esc_html_e( 'Portabilidad', 'aura-suite' ); ?></div>
+                <button type="button" role="tab" class="aura-veh-settings-tab" data-tab="tab-backup" aria-selected="false">
+                    <span class="dashicons dashicons-database-export"></span>
+                    <?php esc_html_e( 'Respaldos / Migración', 'aura-suite' ); ?>
+                </button>
+            </div>
+            <?php endif; ?>
         </nav><!-- /.aura-veh-settings-sidebar -->
 
         <!-- ── Paneles de contenido ─────────────────────────── -->
@@ -471,6 +480,70 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
                 </div>
             </div><!-- /tab-expenses -->
 
+            <!-- ══ TAB: Respaldos y Migración (.ZIP) ══════════════════ -->
+            <?php if ( class_exists( 'Aura_Portable_Bundle' ) ) :
+                global $wpdb;
+                $bk_vehicles = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$wpdb->prefix}aura_vehicles` WHERE active = 1" );
+                $bk_trips    = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$wpdb->prefix}aura_vehicle_trips` WHERE deleted = 0" );
+                $bk_cats     = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$wpdb->prefix}aura_vehicle_catalogs` WHERE active = 1" );
+                $bk_audit    = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$wpdb->prefix}aura_vehicle_audit`" );
+                $global_mig_url = admin_url( 'admin.php?page=aura-settings&tab=migration' );
+            ?>
+            <div id="tab-backup" class="aura-veh-settings-panel" role="tabpanel" style="display:none;">
+                <div class="aura-veh-stpanel-header">
+                    <span class="dashicons dashicons-database-export"></span>
+                    <div>
+                        <h2><?php esc_html_e( 'Respaldos y Migración de Flota (.ZIP)', 'aura-suite' ); ?></h2>
+                        <p><?php esc_html_e( 'Genera una copia de seguridad autónoma o restaura toda la base de datos e imágenes del módulo de Vehículos sin perder relaciones ni enlaces de medios.', 'aura-suite' ); ?></p>
+                    </div>
+                </div>
+
+                <div class="aura-glass-card aura-veh-stcard">
+                    <div class="alert-card alert-info" style="margin:0 0 18px; display:flex; gap:12px; align-items:flex-start;">
+                        <span class="dashicons dashicons-info" style="font-size:20px; color:var(--primary, #2563eb); flex-shrink:0;"></span>
+                        <div style="font-size:13px; line-height:1.5;">
+                            <strong><?php esc_html_e( 'Incluye en el paquete .ZIP:', 'aura-suite' ); ?></strong>
+                            <?php esc_html_e( 'Vehículos (con QR, VIN y bajas), áreas asignadas, historial completo de salidas/mantenimientos, catálogos, bitácora de auditoría, parámetros de configuración, fotos principales (Media Library) y galerías físicas.', 'aura-suite' ); ?>
+                        </div>
+                    </div>
+
+                    <div class="aura-veh-view-kpis" style="margin-bottom:20px;">
+                        <div class="aura-veh-view-kpi">
+                            <span><?php esc_html_e( 'Vehículos activos', 'aura-suite' ); ?></span>
+                            <strong><?php echo esc_html( number_format_i18n( $bk_vehicles ) ); ?></strong>
+                        </div>
+                        <div class="aura-veh-view-kpi">
+                            <span><?php esc_html_e( 'Salidas registradas', 'aura-suite' ); ?></span>
+                            <strong><?php echo esc_html( number_format_i18n( $bk_trips ) ); ?></strong>
+                        </div>
+                        <div class="aura-veh-view-kpi">
+                            <span><?php esc_html_e( 'Ítems de catálogo', 'aura-suite' ); ?></span>
+                            <strong><?php echo esc_html( number_format_i18n( $bk_cats ) ); ?></strong>
+                        </div>
+                        <div class="aura-veh-view-kpi">
+                            <span><?php esc_html_e( 'Logs de auditoría', 'aura-suite' ); ?></span>
+                            <strong><?php echo esc_html( number_format_i18n( $bk_audit ) ); ?></strong>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
+                        <button type="button" class="btn btn-primary btn-shimmer btn-lift" onclick="openAuraBundleModal('export', { presetModule: 'vehicles' })">
+                            <span class="dashicons dashicons-download"></span>
+                            <span><?php esc_html_e( 'Exportar Respaldo de Vehículos (.ZIP)', 'aura-suite' ); ?></span>
+                        </button>
+                        <button type="button" class="btn btn-emerald btn-shimmer btn-lift" onclick="openAuraBundleModal('import', { presetModule: 'vehicles' })">
+                            <span class="dashicons dashicons-upload"></span>
+                            <span><?php esc_html_e( 'Importar / Restaurar Respaldo (.ZIP)', 'aura-suite' ); ?></span>
+                        </button>
+                        <a href="<?php echo esc_url( $global_mig_url ); ?>" class="btn btn-glass btn-lift" style="margin-left:auto;">
+                            <span class="dashicons dashicons-admin-site-alt3"></span>
+                            <span><?php esc_html_e( 'Migración Global AURA →', 'aura-suite' ); ?></span>
+                        </a>
+                    </div>
+                </div>
+            </div><!-- /tab-backup -->
+            <?php endif; ?>
+
             <!-- ── Barra de guardado (solo paneles de configuración) ── -->
             <div class="aura-veh-settings-save-bar glass-frosted" id="aura-veh-settings-save-bar">
                 <button type="button" id="aura-veh-save-settings" class="btn btn-primary btn-shimmer btn-lift">
@@ -566,3 +639,9 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
 <input type="hidden" id="aura-veh-cfg-ajaxurl"      value="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>">
 <input type="hidden" id="aura-veh-cfg-fin-income"   value="<?php echo esc_attr( $fin_income_cat ); ?>">
 <input type="hidden" id="aura-veh-cfg-fin-expense"  value="<?php echo esc_attr( $fin_expense_cat ); ?>">
+
+<?php
+if ( class_exists( 'Aura_Portable_Bundle' ) && file_exists( AURA_PLUGIN_DIR . 'templates/common/portable-bundle-modal.php' ) ) {
+    include AURA_PLUGIN_DIR . 'templates/common/portable-bundle-modal.php';
+}
+?>

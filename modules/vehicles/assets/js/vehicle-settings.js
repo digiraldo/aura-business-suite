@@ -63,7 +63,8 @@
     // 1. Navegación por pestañas
     // ==============================================================
 
-    var catalogTabs = [ 'tab-destinations', 'tab-purposes', 'tab-expenses' ];
+    var catalogTabs  = [ 'tab-destinations', 'tab-purposes', 'tab-expenses' ];
+    var noSaveTabs   = [ 'tab-destinations', 'tab-purposes', 'tab-expenses', 'tab-backup' ];
 
     $wrap.on( 'click', '.aura-veh-settings-tab', function ( e ) {
         e.preventDefault();
@@ -76,14 +77,16 @@
         $( '#' + tabId ).show();
 
         // Mostrar/ocultar barra de guardar según tipo de tab
-        if ( catalogTabs.indexOf( tabId ) !== -1 ) {
+        if ( noSaveTabs.indexOf( tabId ) !== -1 ) {
             $( '#aura-veh-settings-save-bar' ).hide();
-            // Cargar catálogo si está vacío
-            var type = $( this ).data( 'catalog-type' );
-            if ( type ) {
-                var $container = $( '#aura-veh-cat-list-' + type );
-                if ( $container.find( '.aura-veh-cat-loading' ).length ) {
-                    loadCatalogItems( type );
+            if ( catalogTabs.indexOf( tabId ) !== -1 ) {
+                // Cargar catálogo si está vacío
+                var type = $( this ).data( 'catalog-type' );
+                if ( type ) {
+                    var $container = $( '#aura-veh-cat-list-' + type );
+                    if ( $container.find( '.aura-veh-cat-loading' ).length ) {
+                        loadCatalogItems( type );
+                    }
                 }
             }
         } else {

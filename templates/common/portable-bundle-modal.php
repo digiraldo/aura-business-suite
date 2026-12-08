@@ -11,7 +11,13 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-$bundle_nonce = wp_create_nonce( 'aura_bundle_nonce' );
+if ( defined( 'AURA_BUNDLE_MODAL_RENDERED' ) ) {
+    return;
+}
+define( 'AURA_BUNDLE_MODAL_RENDERED', true );
+
+$bundle_nonce     = wp_create_nonce( 'aura_bundle_nonce' );
+$bundle_providers = class_exists( 'Aura_Portable_Bundle' ) ? Aura_Portable_Bundle::get_providers() : array();
 ?>
 
 <!-- ── MODAL DE PORTABILIDAD MULTIMEDIA (AURA DESIGN SYSTEM) ── -->
@@ -66,7 +72,7 @@ $bundle_nonce = wp_create_nonce( 'aura_bundle_nonce' );
                     <?php esc_html_e( 'Selecciona los elementos que deseas empaquetar:', 'aura-suite' ); ?>
                 </div>
 
-                <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:24px;">
+                <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:20px;">
                     <label class="aura-bundle-card-choice">
                         <input type="checkbox" id="aura-exp-third-parties" checked class="form-check-input" style="width:18px; height:18px; cursor:pointer;">
                         <div class="aura-bundle-card-choice-content">
@@ -91,6 +97,32 @@ $bundle_nonce = wp_create_nonce( 'aura_bundle_nonce' );
                         </div>
                     </label>
                 </div>
+
+                <?php if ( ! empty( $bundle_providers ) ) : ?>
+                <div class="aura-bundle-section-label">
+                    <?php esc_html_e( 'Módulos Instalados (Base de Datos y Medios):', 'aura-suite' ); ?>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:24px;">
+                    <?php foreach ( $bundle_providers as $prov_id => $prov ) : ?>
+                    <label class="aura-bundle-card-choice aura-bundle-card-choice--module">
+                        <input type="checkbox"
+                               id="aura-exp-mod-<?php echo esc_attr( $prov_id ); ?>"
+                               class="form-check-input aura-exp-module-chk"
+                               value="<?php echo esc_attr( $prov_id ); ?>"
+                               checked
+                               style="width:18px; height:18px; cursor:pointer;">
+                        <div class="aura-bundle-card-choice-content">
+                            <div class="aura-bundle-card-title">
+                                <?php echo esc_html( $prov['icon'] . ' ' . $prov['label'] ); ?>
+                            </div>
+                            <?php if ( ! empty( $prov['description'] ) ) : ?>
+                            <div class="aura-bundle-card-desc"><?php echo esc_html( $prov['description'] ); ?></div>
+                            <?php endif; ?>
+                        </div>
+                    </label>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
 
                 <!-- Botones Exportar -->
                 <div style="display:flex; justify-content:flex-end; gap:12px; align-items:center; margin-top:12px;">
@@ -164,6 +196,9 @@ $bundle_nonce = wp_create_nonce( 'aura_bundle_nonce' );
                         </div>
                     </div>
 
+                    <!-- Módulos detectados en el paquete ZIP -->
+                    <div id="aura-bundle-modules-inspect" style="display:none; margin-top:16px;"></div>
+
                     <!-- Checkboxes de qué importar -->
                     <div style="margin-top:18px; display:flex; gap:18px; flex-wrap:wrap;">
                         <label style="font-size:0.88rem; color:var(--tx-primary, #0f172a); display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600;">
@@ -178,6 +213,16 @@ $bundle_nonce = wp_create_nonce( 'aura_bundle_nonce' );
                             <input type="checkbox" id="aura-imp-users-chk" checked class="form-check-input" style="width:18px; height:18px; cursor:pointer;">
                             <?php esc_html_e( 'Importar Usuarios', 'aura-suite' ); ?>
                         </label>
+                    </div>
+
+                    <div id="aura-bundle-import-mode-wrap" class="aura-bundle-mode-box" style="display:none; margin-top:14px;">
+                        <label for="aura-bundle-import-mode" style="display:block; font-size:0.83rem; font-weight:700; margin-bottom:6px; color:var(--tx-primary, #0f172a);">
+                            <?php esc_html_e( 'Modo de restauración para módulos:', 'aura-suite' ); ?>
+                        </label>
+                        <select id="aura-bundle-import-mode" class="form-control" style="width:100%; max-width:100%;">
+                            <option value="merge"><?php esc_html_e( 'Fusionar y actualizar existentes (conserva datos previos sin duplicar)', 'aura-suite' ); ?></option>
+                            <option value="replace"><?php esc_html_e( 'Restauración limpia (vacía las tablas del módulo seleccionado antes de restaurar)', 'aura-suite' ); ?></option>
+                        </select>
                     </div>
 
                     <!-- Botón Importar -->
@@ -322,15 +367,102 @@ html[data-wp-dark-mode-scheme="dark"] .aura-bundle-dropzone {
     background: #1e1d38 !important;
     border-color: rgba(255, 255, 255, 0.1) !important;
 }
+.aura-bundle-section-label {
+    font-weight: 700;
+    font-size: 0.88rem;
+    color: var(--tx-primary, #0f172a);
+    margin: 4px 0 10px;
+}
+.aura-bundle-mode-box {
+    padding: 12px 14px;
+    border: 1px solid var(--border-color, #e2e8f0);
+    border-radius: 10px;
+    background: var(--bg-alt, #f8fafc);
+}
+.aura-bundle-mod-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+}
+.aura-bundle-mod-badge.is-ok {
+    background: rgba(16, 185, 129, 0.14);
+    color: #059669;
+}
+.aura-bundle-mod-badge.is-warn {
+    background: rgba(245, 158, 11, 0.16);
+    color: #b45309;
+}
+[data-theme="dark"] .aura-bundle-section-label,
+.aura-dark-mode .aura-bundle-section-label,
+.wp-dark-mode-active .aura-bundle-section-label {
+    color: #f8fafc;
+}
+[data-theme="dark"] .aura-bundle-mode-box,
+.aura-dark-mode .aura-bundle-mode-box,
+.wp-dark-mode-active .aura-bundle-mode-box {
+    background: #16152b !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+}
+[data-theme="dark"] #aura-bundle-import-mode,
+.aura-dark-mode #aura-bundle-import-mode,
+.wp-dark-mode-active #aura-bundle-import-mode {
+    background: #1e1d38 !important;
+    color: #f0efff !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+}
 </style>
 
 <script>
-var auraBundleCurrentToken = '';
+var auraBundleCurrentToken   = '';
+var auraBundlePresetModule   = '';
 var _auraBundleBackdropMouseDown = false;
 
-function openAuraBundleModal(defaultTab) {
+function auraBundleNotify(msg, type) {
+    type = type || 'error';
+    if (typeof AuraUI !== 'undefined' && typeof AuraUI.showToast === 'function') {
+        AuraUI.showToast(msg, type);
+    } else {
+        window.alert(msg);
+    }
+}
+
+function auraBundleEsc(str) {
+    var div = document.createElement('div');
+    div.textContent = (str === null || str === undefined) ? '' : String(str);
+    return div.innerHTML;
+}
+
+function openAuraBundleModal(defaultTab, options) {
+    options = options || {};
+    auraBundlePresetModule = options.presetModule || '';
+
     var modal = document.getElementById('aura-bundle-modal');
     if (!modal) return;
+
+    // Si viene presetModule (ej. desde Vehículos), enfocamos ese módulo y áreas; si no, todo marcado por defecto
+    var expTP    = document.getElementById('aura-exp-third-parties');
+    var expAreas = document.getElementById('aura-exp-areas');
+    var expUsers = document.getElementById('aura-exp-users');
+    var modChks  = modal.querySelectorAll('.aura-exp-module-chk');
+
+    if (auraBundlePresetModule) {
+        if (expTP) expTP.checked = false;
+        if (expAreas) expAreas.checked = true;
+        if (expUsers) expUsers.checked = false;
+        modChks.forEach(function(cb) {
+            cb.checked = (cb.value === auraBundlePresetModule);
+        });
+    } else {
+        if (expTP) expTP.checked = true;
+        if (expAreas) expAreas.checked = true;
+        if (expUsers) expUsers.checked = true;
+        modChks.forEach(function(cb) { cb.checked = true; });
+    }
+
+    resetBundleImport();
 
     modal.classList.add('is-active', 'active');
     modal.style.display = 'flex';
@@ -417,9 +549,13 @@ function executeAuraBundleExport(btn) {
     var expTP    = document.getElementById('aura-exp-third-parties').checked ? 1 : 0;
     var expAreas = document.getElementById('aura-exp-areas').checked ? 1 : 0;
     var expUsers = document.getElementById('aura-exp-users').checked ? 1 : 0;
+    var expMods  = [];
+    document.querySelectorAll('.aura-exp-module-chk:checked').forEach(function(cb) {
+        expMods.push(cb.value);
+    });
 
-    if (!expTP && !expAreas && !expUsers) {
-        alert('<?php echo esc_js( __( 'Por favor selecciona al menos un elemento para exportar.', 'aura-suite' ) ); ?>');
+    if (!expTP && !expAreas && !expUsers && expMods.length === 0) {
+        auraBundleNotify('<?php echo esc_js( __( 'Por favor selecciona al menos un elemento o módulo para exportar.', 'aura-suite' ) ); ?>', 'warning');
         return;
     }
 
@@ -436,6 +572,7 @@ function executeAuraBundleExport(btn) {
     formData.append('export_third_parties', expTP);
     formData.append('export_areas', expAreas);
     formData.append('export_users', expUsers);
+    formData.append('export_modules', JSON.stringify(expMods));
 
     fetch(ajaxurl, {
         method: 'POST',
@@ -448,7 +585,7 @@ function executeAuraBundleExport(btn) {
         if (progressBox) progressBox.style.display = 'none';
 
         if (!res.success) {
-            alert(res.data && res.data.message ? res.data.message : '<?php echo esc_js(__('Error al exportar el paquete', 'aura-suite')); ?>');
+            auraBundleNotify(res.data && res.data.message ? res.data.message : '<?php echo esc_js(__('Error al exportar el paquete', 'aura-suite')); ?>', 'error');
             return;
         }
 
@@ -459,12 +596,13 @@ function executeAuraBundleExport(btn) {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+        auraBundleNotify(res.data.message || '<?php echo esc_js(__('Paquete generado con éxito.', 'aura-suite')); ?>', 'success');
     })
     .catch(function(err){
         btn.disabled = false;
         btn.innerHTML = originalHtml;
         if (progressBox) progressBox.style.display = 'none';
-        alert('<?php echo esc_js(__('Error en la solicitud:', 'aura-suite')); ?> ' + err.message);
+        auraBundleNotify('<?php echo esc_js(__('Error en la solicitud:', 'aura-suite')); ?> ' + err.message, 'error');
     });
 }
 
@@ -498,7 +636,7 @@ function handleBundleFileSelect(input) {
 
 function inspectBundleFile(file) {
     if (!file.name.toLowerCase().endsWith('.zip')) {
-        alert('<?php echo esc_js( __( 'Por favor selecciona un archivo .ZIP válido.', 'aura-suite' ) ); ?>');
+        auraBundleNotify('<?php echo esc_js( __( 'Por favor selecciona un archivo .ZIP válido.', 'aura-suite' ) ); ?>', 'warning');
         return;
     }
 
@@ -518,7 +656,7 @@ function inspectBundleFile(file) {
     .then(function(res){
         if (!res.success) {
             resetBundleImport();
-            alert(res.data && res.data.message ? res.data.message : '<?php echo esc_js(__('Error al inspeccionar archivo', 'aura-suite')); ?>');
+            auraBundleNotify(res.data && res.data.message ? res.data.message : '<?php echo esc_js(__('Error al inspeccionar archivo', 'aura-suite')); ?>', 'error');
             return;
         }
 
@@ -527,39 +665,108 @@ function inspectBundleFile(file) {
         var inspectBox = document.getElementById('aura-bundle-inspect-box');
         inspectBox.style.display = 'block';
 
+        var tpCnt    = res.data.third_parties || 0;
+        var areaCnt  = res.data.areas || 0;
+        var userCnt  = res.data.users || 0;
         document.getElementById('aura-bundle-inspect-filename').innerText = file.name;
-        document.getElementById('aura-count-tp').innerText = res.data.third_parties || 0;
-        document.getElementById('aura-count-areas').innerText = res.data.areas || 0;
-        document.getElementById('aura-count-users').innerText = res.data.users || 0;
+        document.getElementById('aura-count-tp').innerText = tpCnt;
+        document.getElementById('aura-count-areas').innerText = areaCnt;
+        document.getElementById('aura-count-users').innerText = userCnt;
         document.getElementById('aura-count-media').innerText = res.data.counts && res.data.counts.media_files ? res.data.counts.media_files : 0;
+
+        document.getElementById('aura-imp-tp-chk').checked    = (tpCnt > 0);
+        document.getElementById('aura-imp-areas-chk').checked = (areaCnt > 0);
+        document.getElementById('aura-imp-users-chk').checked = (userCnt > 0);
+
         if (res.data.source_site) {
             document.getElementById('aura-bundle-origin').innerText = '<?php echo esc_js(__('Origen:', 'aura-suite')); ?> ' + res.data.source_site;
+        }
+
+        // Renderizar módulos detectados en el paquete
+        var modContainer = document.getElementById('aura-bundle-modules-inspect');
+        var modeWrap     = document.getElementById('aura-bundle-import-mode-wrap');
+        var modules      = res.data.modules || [];
+        if (modules.length > 0) {
+            var html = '<div class="aura-bundle-section-label"><?php echo esc_js( __( 'Módulos detectados en el respaldo:', 'aura-suite' ) ); ?></div>';
+            html += '<div style="display:flex; flex-direction:column; gap:8px;">';
+            modules.forEach(function(m) {
+                var sumParts = [];
+                if (m.summary && typeof m.summary === 'object') {
+                    Object.keys(m.summary).forEach(function(k) {
+                        var item = m.summary[k];
+                        if (item && typeof item === 'object' && item.label !== undefined) {
+                            sumParts.push(auraBundleEsc(item.label) + ': <strong>' + auraBundleEsc(item.count) + '</strong>');
+                        } else {
+                            sumParts.push(auraBundleEsc(k) + ': <strong>' + auraBundleEsc(item) + '</strong>');
+                        }
+                    });
+                }
+                var isChecked = m.installed && (!auraBundlePresetModule || auraBundlePresetModule === m.id);
+                html += '<label class="aura-bundle-card-choice aura-bundle-card-choice--module">';
+                html += '<input type="checkbox" class="form-check-input aura-imp-module-chk" value="' + auraBundleEsc(m.id) + '" ' + (isChecked ? 'checked ' : '') + (m.installed ? '' : 'disabled ') + 'style="width:18px; height:18px; cursor:pointer;">';
+                html += '<div class="aura-bundle-card-choice-content" style="flex:1;">';
+                html += '<div class="aura-bundle-card-title" style="display:flex;align-items:center;gap:8px;justify-content:space-between;">';
+                html += '<span>' + auraBundleEsc((m.icon || '📦') + ' ' + (m.label || m.id)) + '</span>';
+                html += m.installed
+                    ? '<span class="aura-bundle-mod-badge is-ok"><?php echo esc_js( __( 'Instalado', 'aura-suite' ) ); ?></span>'
+                    : '<span class="aura-bundle-mod-badge is-warn"><?php echo esc_js( __( 'No instalado', 'aura-suite' ) ); ?></span>';
+                html += '</div>';
+                html += '<div class="aura-bundle-card-desc">' + (sumParts.length ? sumParts.join(' &bull; ') : auraBundleEsc(m.warning || '')) + '</div>';
+                if (m.warning) {
+                    html += '<div style="font-size:11.5px;color:#d97706;margin-top:2px;">' + auraBundleEsc(m.warning) + '</div>';
+                }
+                html += '</div></label>';
+            });
+            html += '</div>';
+            modContainer.innerHTML = html;
+            modContainer.style.display = 'block';
+            modeWrap.style.display     = 'block';
+        } else {
+            modContainer.innerHTML = '';
+            modContainer.style.display = 'none';
+            modeWrap.style.display     = 'none';
         }
     })
     .catch(function(err){
         resetBundleImport();
-        alert('<?php echo esc_js(__('Error:', 'aura-suite')); ?> ' + err.message);
+        auraBundleNotify('<?php echo esc_js(__('Error:', 'aura-suite')); ?> ' + err.message, 'error');
     });
 }
 
 function resetBundleImport() {
     auraBundleCurrentToken = '';
     var dropzone = document.getElementById('aura-bundle-dropzone');
-    dropzone.style.display = 'block';
-    dropzone.innerHTML = '<input type="file" id="aura-bundle-file-input" accept=".zip" style="display:none" onchange="handleBundleFileSelect(this)"><div class="aura-bundle-dropzone-icon"><span class="dashicons dashicons-upload"></span></div><div class="aura-bundle-dropzone-title"><?php echo esc_js( __( 'Haz clic para seleccionar o arrastra tu archivo .ZIP aquí', 'aura-suite' ) ); ?></div><div class="aura-bundle-dropzone-subtitle"><?php echo esc_js( __( 'Paquete generado previamente por Aura Business Suite', 'aura-suite' ) ); ?></div>';
-    document.getElementById('aura-bundle-inspect-box').style.display = 'none';
-    document.getElementById('aura-import-status-box').style.display = 'none';
+    if (dropzone) {
+        dropzone.style.display = 'block';
+        dropzone.innerHTML = '<input type="file" id="aura-bundle-file-input" accept=".zip" style="display:none" onchange="handleBundleFileSelect(this)"><div class="aura-bundle-dropzone-icon"><span class="dashicons dashicons-upload"></span></div><div class="aura-bundle-dropzone-title"><?php echo esc_js( __( 'Haz clic para seleccionar o arrastra tu archivo .ZIP aquí', 'aura-suite' ) ); ?></div><div class="aura-bundle-dropzone-subtitle"><?php echo esc_js( __( 'Paquete generado previamente por Aura Business Suite', 'aura-suite' ) ); ?></div>';
+    }
+    var inspectBox = document.getElementById('aura-bundle-inspect-box');
+    if (inspectBox) inspectBox.style.display = 'none';
+    var modBox = document.getElementById('aura-bundle-modules-inspect');
+    if (modBox) { modBox.innerHTML = ''; modBox.style.display = 'none'; }
+    var modeWrap = document.getElementById('aura-bundle-import-mode-wrap');
+    if (modeWrap) modeWrap.style.display = 'none';
+    var statusBox = document.getElementById('aura-import-status-box');
+    if (statusBox) { statusBox.style.display = 'none'; statusBox.innerHTML = ''; }
+    var impBtn = document.getElementById('aura-btn-do-import-bundle');
+    if (impBtn) impBtn.style.display = 'inline-flex';
 }
 
 function executeAuraBundleImport(btn) {
     if (!auraBundleCurrentToken) {
-        alert('<?php echo esc_js( __( 'No hay un paquete cargado válido.', 'aura-suite' ) ); ?>');
+        auraBundleNotify('<?php echo esc_js( __( 'No hay un paquete cargado válido.', 'aura-suite' ) ); ?>', 'warning');
         return;
     }
 
     var impTP    = document.getElementById('aura-imp-tp-chk').checked ? 1 : 0;
     var impAreas = document.getElementById('aura-imp-areas-chk').checked ? 1 : 0;
     var impUsers = document.getElementById('aura-imp-users-chk').checked ? 1 : 0;
+    var impMods  = [];
+    document.querySelectorAll('.aura-imp-module-chk:checked').forEach(function(cb) {
+        impMods.push(cb.value);
+    });
+    var modeSel  = document.getElementById('aura-bundle-import-mode');
+    var impMode  = modeSel ? modeSel.value : 'merge';
 
     var originalHtml = btn.innerHTML;
     btn.disabled = true;
@@ -576,6 +783,8 @@ function executeAuraBundleImport(btn) {
     formData.append('import_third_parties', impTP);
     formData.append('import_areas', impAreas);
     formData.append('import_users', impUsers);
+    formData.append('import_modules', JSON.stringify(impMods));
+    formData.append('import_mode', impMode);
 
     fetch(ajaxurl, {
         method: 'POST',
@@ -587,32 +796,43 @@ function executeAuraBundleImport(btn) {
         btn.innerHTML = originalHtml;
 
         if (!res.success) {
-            statusBox.innerHTML = '<div class="alert-card alert-danger" style="padding:14px;">❌ ' + (res.data && res.data.message ? res.data.message : '<?php echo esc_js(__('Error durante la importación', 'aura-suite')); ?>') + '</div>';
+            statusBox.innerHTML = '<div class="alert-card alert-danger" style="padding:14px;">❌ ' + auraBundleEsc(res.data && res.data.message ? res.data.message : '<?php echo esc_js(__('Error durante la importación', 'aura-suite')); ?>') + '</div>';
             return;
         }
 
         var r = res.data.results;
         var summaryHtml = '<div class="alert-card alert-success" style="padding:18px;">';
-        summaryHtml += '<div style="font-weight:700; margin-bottom:10px; font-size:0.96rem;">✅ ' + res.data.message + '</div>';
+        summaryHtml += '<div style="font-weight:700; margin-bottom:10px; font-size:0.96rem;">✅ ' + auraBundleEsc(res.data.message) + '</div>';
         summaryHtml += '<ul style="margin:0; padding-left:18px; line-height:1.6; font-size:0.88rem;">';
-        if (r.areas) {
+        if (r.areas && (r.areas.created || r.areas.updated || r.areas.images)) {
             summaryHtml += '<li><strong><?php echo esc_js(__('Áreas:', 'aura-suite')); ?></strong> ' + r.areas.created + ' <?php echo esc_js(__('creadas', 'aura-suite')); ?>, ' + r.areas.updated + ' <?php echo esc_js(__('actualizadas', 'aura-suite')); ?>, ' + r.areas.images + ' <?php echo esc_js(__('imágenes vinculadas.', 'aura-suite')); ?></li>';
         }
-        if (r.users) {
+        if (r.users && (r.users.created || r.users.updated || r.users.images)) {
             summaryHtml += '<li><strong><?php echo esc_js(__('Usuarios:', 'aura-suite')); ?></strong> ' + r.users.created + ' <?php echo esc_js(__('creados', 'aura-suite')); ?>, ' + r.users.updated + ' <?php echo esc_js(__('actualizados', 'aura-suite')); ?>, ' + r.users.images + ' <?php echo esc_js(__('avatares vinculados.', 'aura-suite')); ?></li>';
         }
-        if (r.third_parties) {
+        if (r.third_parties && (r.third_parties.created || r.third_parties.updated || r.third_parties.images)) {
             summaryHtml += '<li><strong><?php echo esc_js(__('Terceros:', 'aura-suite')); ?></strong> ' + r.third_parties.created + ' <?php echo esc_js(__('creados', 'aura-suite')); ?>, ' + r.third_parties.updated + ' <?php echo esc_js(__('actualizados', 'aura-suite')); ?>, ' + r.third_parties.images + ' <?php echo esc_js(__('logotipos vinculados.', 'aura-suite')); ?></li>';
+        }
+        if (r.modules && typeof r.modules === 'object') {
+            Object.keys(r.modules).forEach(function(modId) {
+                var mr = r.modules[modId] || {};
+                if (mr.summary_text) {
+                    summaryHtml += '<li><strong>' + auraBundleEsc(mr.label || modId) + ':</strong> ' + auraBundleEsc(mr.summary_text) + '</li>';
+                } else if (mr.skipped) {
+                    summaryHtml += '<li><strong>' + auraBundleEsc(modId) + ':</strong> ' + auraBundleEsc(mr.reason || '<?php echo esc_js(__('Omitido', 'aura-suite')); ?>') + '</li>';
+                }
+            });
         }
         summaryHtml += '</ul></div>';
 
         statusBox.innerHTML = summaryHtml;
         btn.style.display = 'none';
+        auraBundleNotify(res.data.message, 'success');
     })
     .catch(function(err){
         btn.disabled = false;
         btn.innerHTML = originalHtml;
-        statusBox.innerHTML = '<div class="alert-card alert-danger" style="padding:14px;">❌ Error de red: ' + err.message + '</div>';
+        statusBox.innerHTML = '<div class="alert-card alert-danger" style="padding:14px;">❌ Error de red: ' + auraBundleEsc(err.message) + '</div>';
     });
 }
 </script>

@@ -25,6 +25,87 @@ class Aura_Portable_Bundle {
     }
 
     /**
+     * Obtiene todos los proveedores modulares registrados e instalados.
+     * Cada módulo opcional (ej. Vehículos, Inventario, Biblioteca) engancha
+     * `aura_portable_bundle_providers` solo cuando su clase está cargada.
+     *
+     * @return array<string, array>
+     */
+    public static function get_providers(): array {
+        $raw       = apply_filters( 'aura_portable_bundle_providers', [] );
+        $providers = [];
+
+        if ( ! is_array( $raw ) ) {
+            return [];
+        }
+
+        foreach ( $raw as $key => $provider ) {
+            if ( ! is_array( $provider ) ) {
+                continue;
+            }
+            $id = sanitize_key( $provider['id'] ?? $key );
+            if ( ! $id ) {
+                continue;
+            }
+            $providers[ $id ] = [
+                'id'               => $id,
+                'label'            => (string) ( $provider['label'] ?? ucfirst( $id ) ),
+                'description'      => (string) ( $provider['description'] ?? '' ),
+                'icon'             => (string) ( $provider['icon'] ?? '📦' ),
+                'required_cap'     => (string) ( $provider['required_cap'] ?? 'manage_options' ),
+                'dependencies'     => is_array( $provider['dependencies'] ?? null ) ? $provider['dependencies'] : [],
+                'export_callback'  => $provider['export_callback'] ?? null,
+                'inspect_callback' => $provider['inspect_callback'] ?? null,
+                'import_callback'  => $provider['import_callback'] ?? null,
+            ];
+        }
+
+        return $providers;
+    }
+
+    /**
+     * Verifica si el usuario actual puede operar exportaciones/importaciones globales
+     * o de al menos un módulo permitido.
+     */
+    private static function user_can_use_bundles( array $requested_modules = [] ): bool {
+        if ( current_user_can( 'manage_options' ) || current_user_can( 'aura_admin_settings' ) ) {
+            return true;
+        }
+        if ( empty( $requested_modules ) ) {
+            if ( current_user_can( 'aura_third_parties_view' ) || current_user_can( 'aura_finance_import' ) ) {
+                return true;
+            }
+        }
+        $providers = self::get_providers();
+        foreach ( $providers as $id => $p ) {
+            if ( empty( $requested_modules ) || in_array( $id, $requested_modules, true ) ) {
+                if ( ! empty( $p['required_cap'] ) && current_user_can( $p['required_cap'] ) ) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Normaliza una lista de slugs de módulos desde $_POST (array, JSON o CSV).
+     */
+    private static function parse_module_selection( $raw ): array {
+        if ( empty( $raw ) ) {
+            return [];
+        }
+        if ( is_string( $raw ) ) {
+            $trimmed = wp_unslash( trim( $raw ) );
+            $decoded = json_decode( $trimmed, true );
+            $raw     = is_array( $decoded ) ? $decoded : explode( ',', $trimmed );
+        }
+        if ( ! is_array( $raw ) ) {
+            return [];
+        }
+        return array_values( array_unique( array_filter( array_map( 'sanitize_key', $raw ) ) ) );
+    }
+
+    /**
      * Directorio base temporal para bundles
      */
     public static function get_bundle_dir() {
@@ -46,22 +127,27 @@ class Aura_Portable_Bundle {
     public static function ajax_export() {
         check_ajax_referer( 'aura_bundle_nonce', 'nonce' );
 
-        if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'aura_admin_settings' ) && ! current_user_can( 'aura_third_parties_view' ) ) {
-            wp_send_json_error( [ 'message' => __( 'No tienes permisos suficientes para realizar esta exportación.', 'aura-suite' ) ], 403 );
-        }
-
         if ( ! class_exists( 'ZipArchive' ) ) {
             wp_send_json_error( [ 'message' => __( 'La extensión PHP ZipArchive no está habilitada en tu servidor.', 'aura-suite' ) ] );
         }
 
-        // Entidades seleccionadas para exportar
-        $export_tp    = ! empty( $_POST['export_third_parties'] );
-        $export_areas = ! empty( $_POST['export_areas'] );
-        $export_users = ! empty( $_POST['export_users'] );
+        // Entidades base y módulos seleccionados para exportar
+        $has_base_flags  = isset( $_POST['export_third_parties'] ) || isset( $_POST['export_areas'] ) || isset( $_POST['export_users'] );
+        $export_tp       = ! empty( $_POST['export_third_parties'] );
+        $export_areas    = ! empty( $_POST['export_areas'] );
+        $export_users    = ! empty( $_POST['export_users'] );
+        $export_modules  = self::parse_module_selection( $_POST['export_modules'] ?? [] );
 
-        // Si no se marcó ninguna, exportar todas por defecto
-        if ( ! $export_tp && ! $export_areas && ! $export_users ) {
+        if ( ! self::user_can_use_bundles( $export_modules ) ) {
+            wp_send_json_error( [ 'message' => __( 'No tienes permisos suficientes para realizar esta exportación.', 'aura-suite' ) ], 403 );
+        }
+
+        // Si no se marcó absolutamente nada ni se enviaron flags explícitos, exportar base por defecto
+        if ( ! $has_base_flags && empty( $export_modules ) ) {
             $export_tp = $export_areas = $export_users = true;
+        }
+        if ( ! $export_tp && ! $export_areas && ! $export_users && empty( $export_modules ) ) {
+            wp_send_json_error( [ 'message' => __( 'Selecciona al menos una entidad o módulo para exportar.', 'aura-suite' ) ] );
         }
 
         $base_dir = self::get_bundle_dir();
@@ -75,7 +161,7 @@ class Aura_Portable_Bundle {
 
         $manifest = [
             'generator'    => 'Aura Business Suite Portable Bundle',
-            'version'      => '1.0',
+            'version'      => '1.1',
             'exported_at'  => current_time( 'mysql' ),
             'site_url'     => home_url(),
             'counts'       => [
@@ -83,10 +169,12 @@ class Aura_Portable_Bundle {
                 'areas'         => 0,
                 'users'         => 0,
                 'media_files'   => 0,
+                'modules'       => [],
             ],
             'third_parties' => [],
             'areas'         => [],
             'users'         => [],
+            'modules'       => [],
         ];
 
         $media_count = 0;
@@ -234,6 +322,31 @@ class Aura_Portable_Bundle {
             $manifest['counts']['users'] = count( $manifest['users'] );
         }
 
+        // ── 4. Exportar Módulos Registrados (Providers) ───────────────────
+        if ( ! empty( $export_modules ) ) {
+            $providers = self::get_providers();
+            foreach ( $export_modules as $mod_id ) {
+                if ( empty( $providers[ $mod_id ] ) ) {
+                    continue;
+                }
+                $provider = $providers[ $mod_id ];
+                if ( ! empty( $provider['required_cap'] ) && ! current_user_can( $provider['required_cap'] ) && ! current_user_can( 'manage_options' ) && ! current_user_can( 'aura_admin_settings' ) ) {
+                    continue;
+                }
+                if ( is_callable( $provider['export_callback'] ) ) {
+                    $mod_res = call_user_func( $provider['export_callback'], $zip, [
+                        'module_id' => $mod_id,
+                        'manifest'  => $manifest,
+                    ] );
+                    if ( is_array( $mod_res ) && ! empty( $mod_res['data'] ) ) {
+                        $manifest['modules'][ $mod_id ] = $mod_res['data'];
+                        $media_count += (int) ( $mod_res['media_count'] ?? 0 );
+                        $manifest['counts']['modules'][ $mod_id ] = $mod_res['summary_counts'] ?? [];
+                    }
+                }
+            }
+        }
+
         $manifest['counts']['media_files'] = $media_count;
 
         // Añadir manifest.json al ZIP
@@ -260,7 +373,7 @@ class Aura_Portable_Bundle {
     public static function ajax_inspect() {
         check_ajax_referer( 'aura_bundle_nonce', 'nonce' );
 
-        if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'aura_admin_settings' ) && ! current_user_can( 'aura_finance_import' ) ) {
+        if ( ! self::user_can_use_bundles() ) {
             wp_send_json_error( [ 'message' => __( 'Sin permisos para importar datos.', 'aura-suite' ) ], 403 );
         }
 
@@ -302,6 +415,35 @@ class Aura_Portable_Bundle {
             wp_send_json_error( [ 'message' => __( 'El archivo manifest.json no tiene el formato estándar de Aura Suite.', 'aura-suite' ) ] );
         }
 
+        // Analizar módulos incluidos en el paquete frente a los providers instalados
+        $providers    = self::get_providers();
+        $modules_info = [];
+        if ( ! empty( $manifest['modules'] ) && is_array( $manifest['modules'] ) ) {
+            foreach ( $manifest['modules'] as $mod_id => $mod_payload ) {
+                $mod_id    = sanitize_key( $mod_id );
+                $installed = isset( $providers[ $mod_id ] );
+                $info      = [
+                    'id'          => $mod_id,
+                    'label'       => $installed ? $providers[ $mod_id ]['label'] : ( $mod_payload['meta']['label'] ?? ucfirst( $mod_id ) ),
+                    'icon'        => $installed ? $providers[ $mod_id ]['icon'] : '📦',
+                    'installed'   => $installed,
+                    'summary'     => [],
+                    'warning'     => $installed ? '' : __( 'Módulo no instalado en esta organización; se omitirá al importar.', 'aura-suite' ),
+                ];
+
+                if ( $installed && is_callable( $providers[ $mod_id ]['inspect_callback'] ) ) {
+                    $inspected = call_user_func( $providers[ $mod_id ]['inspect_callback'], $mod_payload, $target_dir );
+                    if ( is_array( $inspected ) ) {
+                        $info['summary'] = $inspected;
+                    }
+                } elseif ( ! empty( $manifest['counts']['modules'][ $mod_id ] ) ) {
+                    $info['summary'] = $manifest['counts']['modules'][ $mod_id ];
+                }
+
+                $modules_info[] = $info;
+            }
+        }
+
         // Guardar token temporal para la ejecución
         set_transient( 'aura_bundle_' . $token, [
             'dir'       => $target_dir,
@@ -317,6 +459,7 @@ class Aura_Portable_Bundle {
             'third_parties' => count( $manifest['third_parties'] ?? [] ),
             'areas'         => count( $manifest['areas'] ?? [] ),
             'users'         => count( $manifest['users'] ?? [] ),
+            'modules'       => $modules_info,
         ] );
     }
 
@@ -328,7 +471,13 @@ class Aura_Portable_Bundle {
     public static function ajax_import() {
         check_ajax_referer( 'aura_bundle_nonce', 'nonce' );
 
-        if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'aura_admin_settings' ) && ! current_user_can( 'aura_finance_import' ) ) {
+        $import_modules = self::parse_module_selection( $_POST['import_modules'] ?? [] );
+        $import_mode    = sanitize_key( $_POST['import_mode'] ?? 'merge' );
+        if ( ! in_array( $import_mode, [ 'merge', 'replace' ], true ) ) {
+            $import_mode = 'merge';
+        }
+
+        if ( ! self::user_can_use_bundles( $import_modules ) ) {
             wp_send_json_error( [ 'message' => __( 'Sin permisos para importar datos.', 'aura-suite' ) ], 403 );
         }
 
@@ -364,10 +513,28 @@ class Aura_Portable_Bundle {
                 'users'         => [ 'created' => 0, 'updated' => 0, 'images' => 0, 'failed' => 0 ],
                 'areas'         => [ 'created' => 0, 'updated' => 0, 'images' => 0, 'failed' => 0 ],
                 'third_parties' => [ 'created' => 0, 'updated' => 0, 'images' => 0, 'failed' => 0 ],
+                'modules'       => [],
             ];
 
-            $user_login_to_id = [];
-            $area_slug_to_id  = [];
+            $user_login_to_id  = [];
+            $user_old_to_new   = [];
+            $area_slug_to_id   = [];
+            $area_old_to_new   = [];
+
+            // Precargar usuarios y áreas actuales para que los módulos resuelvan relaciones
+            // aunque en esta importación el usuario haya desmarcado Usuarios o Áreas.
+            foreach ( get_users( [ 'fields' => [ 'ID', 'user_login', 'user_email' ], 'number' => 2000 ] ) as $ex_user ) {
+                $user_login_to_id[ $ex_user->user_login ] = (int) $ex_user->ID;
+            }
+            global $wpdb;
+            $areas_table_pre = $wpdb->prefix . 'aura_areas';
+            if ( $wpdb->get_var( "SHOW TABLES LIKE '{$areas_table_pre}'" ) === $areas_table_pre ) {
+                foreach ( $wpdb->get_results( "SELECT id, slug FROM {$areas_table_pre}", ARRAY_A ) as $ex_area ) {
+                    if ( ! empty( $ex_area['slug'] ) ) {
+                        $area_slug_to_id[ $ex_area['slug'] ] = (int) $ex_area['id'];
+                    }
+                }
+            }
 
             // ── 1. Procesar Usuarios de WordPress ─────────────────────────────
             if ( $import_users_opt && ! empty( $manifest['users'] ) ) {
@@ -419,6 +586,9 @@ class Aura_Portable_Bundle {
                     }
 
                     $user_login_to_id[ $login ] = $user_id;
+                    if ( ! empty( $u_data['ID'] ) ) {
+                        $user_old_to_new[ (int) $u_data['ID'] ] = (int) $user_id;
+                    }
 
                     // Restaurar avatar si viene en el bundle
                     if ( ! empty( $u_data['media_path'] ) ) {
@@ -519,6 +689,9 @@ class Aura_Portable_Bundle {
                     }
 
                     $area_slug_to_id[ $slug ] = $area_id;
+                    if ( ! empty( $a_data['id'] ) ) {
+                        $area_old_to_new[ (int) $a_data['id'] ] = (int) $area_id;
+                    }
 
                     // Asignar usuarios al área si la tabla relacional existe
                     if ( ! empty( $a_data['assigned_logins'] ) && is_array( $a_data['assigned_logins'] ) ) {
@@ -628,6 +801,66 @@ class Aura_Portable_Bundle {
                 }
             }
 
+            // Completar mapas old_to_new desde manifest aunque no se hayan re-importado usuarios/áreas base
+            if ( ! empty( $manifest['users'] ) && is_array( $manifest['users'] ) ) {
+                foreach ( $manifest['users'] as $u_m ) {
+                    $old_uid = (int) ( $u_m['ID'] ?? 0 );
+                    $u_login = sanitize_user( $u_m['user_login'] ?? '' );
+                    if ( $old_uid > 0 && empty( $user_old_to_new[ $old_uid ] ) && $u_login && isset( $user_login_to_id[ $u_login ] ) ) {
+                        $user_old_to_new[ $old_uid ] = $user_login_to_id[ $u_login ];
+                    }
+                }
+            }
+            if ( ! empty( $manifest['areas'] ) && is_array( $manifest['areas'] ) ) {
+                foreach ( $manifest['areas'] as $a_m ) {
+                    $old_aid = (int) ( $a_m['id'] ?? 0 );
+                    $a_slug  = sanitize_title( $a_m['slug'] ?? $a_m['name'] ?? '' );
+                    if ( $old_aid > 0 && empty( $area_old_to_new[ $old_aid ] ) && $a_slug && isset( $area_slug_to_id[ $a_slug ] ) ) {
+                        $area_old_to_new[ $old_aid ] = $area_slug_to_id[ $a_slug ];
+                    }
+                }
+            }
+
+            // ── 4. Procesar Módulos Registrados (Providers) ───────────────────
+            if ( ! empty( $manifest['modules'] ) && is_array( $manifest['modules'] ) ) {
+                // Si el request no especificó módulos explícitos y tampoco flags base, importar todos los módulos del bundle
+                if ( ! isset( $_POST['import_modules'] ) && ! isset( $_POST['import_users'] ) && ! isset( $_POST['import_areas'] ) && ! isset( $_POST['import_third_parties'] ) ) {
+                    $import_modules = array_keys( $manifest['modules'] );
+                }
+
+                $providers = self::get_providers();
+                $id_map    = [
+                    'users_by_login'   => $user_login_to_id,
+                    'users_old_to_new' => $user_old_to_new,
+                    'areas_by_slug'    => $area_slug_to_id,
+                    'areas_old_to_new' => $area_old_to_new,
+                ];
+
+                foreach ( $manifest['modules'] as $mod_id => $mod_payload ) {
+                    $mod_id = sanitize_key( $mod_id );
+                    if ( ! in_array( $mod_id, $import_modules, true ) ) {
+                        continue;
+                    }
+                    if ( empty( $providers[ $mod_id ] ) || ! is_callable( $providers[ $mod_id ]['import_callback'] ) ) {
+                        $results['modules'][ $mod_id ] = [
+                            'skipped' => true,
+                            'reason'  => __( 'Módulo no instalado en esta organización.', 'aura-suite' ),
+                        ];
+                        continue;
+                    }
+                    $provider = $providers[ $mod_id ];
+                    if ( ! empty( $provider['required_cap'] ) && ! current_user_can( $provider['required_cap'] ) && ! current_user_can( 'manage_options' ) && ! current_user_can( 'aura_admin_settings' ) ) {
+                        $results['modules'][ $mod_id ] = [
+                            'skipped' => true,
+                            'reason'  => __( 'Permisos insuficientes para importar este módulo.', 'aura-suite' ),
+                        ];
+                        continue;
+                    }
+                    $mod_result = call_user_func( $provider['import_callback'], $mod_payload, $extract_dir, $id_map, $import_mode );
+                    $results['modules'][ $mod_id ] = is_array( $mod_result ) ? $mod_result : [];
+                }
+            }
+
             // Limpieza de carpeta temporal
             self::delete_dir( $extract_dir );
             delete_transient( 'aura_bundle_' . $token );
@@ -651,7 +884,7 @@ class Aura_Portable_Bundle {
      * FUNCIÓN AUXILIAR: Inserción de imagen en la Biblioteca de Medios
      * =========================================================================
      */
-    private static function import_media_attachment( $rel_path, $extract_dir, $title = '' ) {
+    public static function import_media_attachment( $rel_path, $extract_dir, $title = '' ) {
         try {
             $source_file = $extract_dir . '/' . ltrim( $rel_path, '/\\' );
             if ( ! file_exists( $source_file ) ) {
