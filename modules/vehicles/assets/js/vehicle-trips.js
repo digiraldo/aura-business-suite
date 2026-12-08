@@ -271,24 +271,109 @@
             + '</div>';
     }
 
-    function buildTripTimingTipCard( row ) {
-        var desc = row.maint_description || row.trip_description || row.purpose || row.destination || '—';
+    function buildTripTypeTipCard( row ) {
+        var typeLbl = ( TXT.type && TXT.type[ row.trip_type ] ) || row.trip_type || '—';
+        var subMap  = TXT.maint_subtype || {};
+        var prioMap = TXT.maint_priority || {};
+        return '<div class="aura-tip-card">'
+            + '<div class="aura-tip-card-header">'
+            +   '<div class="aura-tip-info">'
+            +     '<div class="aura-tip-title">🏷️ ' + escHtml( __( 'Modalidad: ', 'aura-suite' ) + typeLbl ) + '</div>'
+            +     '<div class="aura-tip-subtitle">' + escHtml( __( 'Clasificación operativa de la salida #', 'aura-suite' ) + String( row.id || '—' ) ) + '</div>'
+            +   '</div>'
+            + '</div>'
+            + '<div class="aura-tip-card-body">'
+            +   '<div class="aura-tip-row"><span>🏢 ' + escHtml( __( 'Área solicitante:', 'aura-suite' ) ) + '</span><strong>' + escHtml( row.area_name || __( 'Uso general', 'aura-suite' ) ) + '</strong></div>'
+            +   ( row.maint_subtype ? '<div class="aura-tip-row"><span>🔧 ' + escHtml( __( 'Subtipo mant.:', 'aura-suite' ) ) + '</span><strong>' + escHtml( subMap[ row.maint_subtype ] || row.maint_subtype ) + '</strong></div>' : '' )
+            +   ( row.maint_priority ? '<div class="aura-tip-row"><span>⚡ ' + escHtml( __( 'Prioridad:', 'aura-suite' ) ) + '</span><strong>' + escHtml( prioMap[ row.maint_priority ] || row.maint_priority ) + '</strong></div>' : '' )
+            +   ( row.trip_type === 'rental' ? '<div class="aura-tip-row"><span>💵 ' + escHtml( __( 'Tarifa aplicada:', 'aura-suite' ) ) + '</span><strong>' + escHtml( fmtCurrency( row.rate_per_km || 0 ) + '/km' ) + '</strong></div>' : '' )
+            + '</div>'
+            + '</div>';
+    }
+
+    function buildTripDestinationTipCard( row ) {
+        var detail = row.maint_description || row.trip_description || '—';
+        return '<div class="aura-tip-card">'
+            + '<div class="aura-tip-card-header">'
+            +   '<div class="aura-tip-info">'
+            +     '<div class="aura-tip-title">📍 ' + escHtml( __( 'Destino: ', 'aura-suite' ) + ( row.destination || '—' ) ) + '</div>'
+            +     '<div class="aura-tip-subtitle">' + escHtml( row.purpose || __( 'Ruta y motivo del desplazamiento', 'aura-suite' ) ) + '</div>'
+            +   '</div>'
+            + '</div>'
+            + '<div class="aura-tip-card-body">'
+            +   '<div class="aura-tip-row"><span>🎯 ' + escHtml( __( 'Propósito:', 'aura-suite' ) ) + '</span><strong>' + escHtml( row.purpose || '—' ) + '</strong></div>'
+            +   '<div class="aura-tip-row"><span>📝 ' + escHtml( __( 'Descripción:', 'aura-suite' ) ) + '</span><strong>' + escHtml( String( detail ).slice( 0, 90 ) + ( String( detail ).length > 90 ? '…' : '' ) ) + '</strong></div>'
+            +   '<div class="aura-tip-row"><span>🏢 ' + escHtml( __( 'Área de uso:', 'aura-suite' ) ) + '</span><strong>' + escHtml( row.area_name || __( 'Uso general', 'aura-suite' ) ) + '</strong></div>'
+            + '</div>'
+            + '</div>';
+    }
+
+    function buildTripDepartureTipCard( row ) {
+        return '<div class="aura-tip-card">'
+            + '<div class="aura-tip-card-header">'
+            +   '<div class="aura-tip-info">'
+            +     '<div class="aura-tip-title">🚀 ' + escHtml( __( 'Registro de Salida', 'aura-suite' ) ) + '</div>'
+            +     '<div class="aura-tip-subtitle">' + escHtml( fmtDate( row.departure_datetime ) ) + '</div>'
+            +   '</div>'
+            + '</div>'
+            + '<div class="aura-tip-card-body">'
+            +   '<div class="aura-tip-row"><span>📏 ' + escHtml( __( 'Odómetro salida:', 'aura-suite' ) ) + '</span><strong>' + escHtml( Number( row.departure_odometer || 0 ).toLocaleString() + ' km' ) + '</strong></div>'
+            +   '<div class="aura-tip-row"><span>⛽ ' + escHtml( __( 'Combustible salida:', 'aura-suite' ) ) + '</span><strong>' + escHtml( fuelLevelLabel( row.departure_fuel ) ) + '</strong></div>'
+            +   '<div class="aura-tip-row"><span>✍️ ' + escHtml( __( 'Despachado por:', 'aura-suite' ) ) + '</span><strong>' + escHtml( row.created_by_name || '—' ) + '</strong></div>'
+            + '</div>'
+            + '</div>';
+    }
+
+    function buildTripReturnTipCard( row ) {
+        var fuelIn = ( row.return_fuel === null || row.return_fuel === undefined ) ? '—' : fuelLevelLabel( row.return_fuel );
+        return '<div class="aura-tip-card">'
+            + '<div class="aura-tip-card-header">'
+            +   '<div class="aura-tip-info">'
+            +     '<div class="aura-tip-title">🏁 ' + escHtml( __( 'Check-in / Retorno', 'aura-suite' ) ) + '</div>'
+            +     '<div class="aura-tip-subtitle">' + escHtml( row.return_datetime ? fmtDate( row.return_datetime ) : __( 'Vehículo aún en ruta / pendiente', 'aura-suite' ) ) + '</div>'
+            +   '</div>'
+            + '</div>'
+            + '<div class="aura-tip-card-body">'
+            +   '<div class="aura-tip-row"><span>📏 ' + escHtml( __( 'Odómetro retorno:', 'aura-suite' ) ) + '</span><strong>' + escHtml( row.return_odometer ? Number( row.return_odometer ).toLocaleString() + ' km' : '—' ) + '</strong></div>'
+            +   '<div class="aura-tip-row"><span>⛽ ' + escHtml( __( 'Combustible retorno:', 'aura-suite' ) ) + '</span><strong>' + escHtml( fuelIn ) + '</strong></div>'
+            +   ( row.maint_completion_notes ? '<div class="aura-tip-row"><span>🔧 ' + escHtml( __( 'Notas taller:', 'aura-suite' ) ) + '</span><strong>' + escHtml( String( row.maint_completion_notes ).slice( 0, 75 ) ) + '</strong></div>' : '' )
+            +   ( row.cancellation_reason ? '<div class="aura-tip-row"><span>⛔ ' + escHtml( __( 'Cancelación:', 'aura-suite' ) ) + '</span><strong>' + escHtml( row.cancellation_reason ) + '</strong></div>' : '' )
+            + '</div>'
+            + '</div>';
+    }
+
+    function buildTripKmTipCard( row ) {
         var costVal = row.trip_type === 'rental'
             ? Number( row.total_amount || 0 )
             : ( row.trip_type === 'maintenance' ? Number( row.maint_actual_cost || row.maint_estimated_cost || 0 ) : Number( row.total_expenses || 0 ) );
         return '<div class="aura-tip-card">'
             + '<div class="aura-tip-card-header">'
             +   '<div class="aura-tip-info">'
-            +     '<div class="aura-tip-title">' + escHtml( ( row.plate || '' ) + ' • ' + __( 'Salida #', 'aura-suite' ) + String( row.id || '—' ) ) + '</div>'
-            +     '<div class="aura-tip-subtitle">' + escHtml( fmtDate( row.departure_datetime ) ) + '</div>'
+            +     '<div class="aura-tip-title">🛣️ ' + escHtml( __( 'Recorrido e Importes', 'aura-suite' ) ) + '</div>'
+            +     '<div class="aura-tip-subtitle">' + escHtml( row.km_traveled ? Number( row.km_traveled ).toLocaleString() + ' km recorridos' : __( 'En curso o sin cierre', 'aura-suite' ) ) + '</div>'
             +   '</div>'
             + '</div>'
             + '<div class="aura-tip-card-body">'
-            +   '<div class="aura-tip-row"><span>⛽ ' + escHtml( __( 'Combustible salida:', 'aura-suite' ) ) + '</span><strong>' + escHtml( fuelLevelLabel( row.departure_fuel ) ) + '</strong></div>'
-            +   '<div class="aura-tip-row"><span>⛽ ' + escHtml( __( 'Combustible retorno:', 'aura-suite' ) ) + '</span><strong>' + escHtml( ( row.return_fuel === null || row.return_fuel === undefined ) ? '—' : fuelLevelLabel( row.return_fuel ) ) + '</strong></div>'
-            +   '<div class="aura-tip-row"><span>📝 ' + escHtml( __( 'Motivo / Trabajo:', 'aura-suite' ) ) + '</span><strong>' + escHtml( String( desc ).slice( 0, 80 ) + ( String( desc ).length > 80 ? '…' : '' ) ) + '</strong></div>'
-            +   ( costVal > 0 ? '<div class="aura-tip-row"><span>💵 ' + escHtml( __( 'Importe / Costo:', 'aura-suite' ) ) + '</span><strong>' + escHtml( fmtCurrency( costVal ) ) + '</strong></div>' : '' )
-            +   ( row.cancellation_reason ? '<div class="aura-tip-row"><span>⛔ ' + escHtml( __( 'Cancelación:', 'aura-suite' ) ) + '</span><strong>' + escHtml( row.cancellation_reason ) + '</strong></div>' : '' )
+            +   '<div class="aura-tip-row"><span>📏 ' + escHtml( __( 'Odómetro Sal. → Ret.:', 'aura-suite' ) ) + '</span><strong>' + escHtml( Number( row.departure_odometer || 0 ).toLocaleString() + ' → ' + ( row.return_odometer ? Number( row.return_odometer ).toLocaleString() : '—' ) ) + '</strong></div>'
+            +   ( row.rate_per_km && Number( row.rate_per_km ) > 0 ? '<div class="aura-tip-row"><span>💵 ' + escHtml( __( 'Tarifa / km:', 'aura-suite' ) ) + '</span><strong>' + escHtml( fmtCurrency( row.rate_per_km ) ) + '</strong></div>' : '' )
+            +   '<div class="aura-tip-row"><span>💰 ' + escHtml( __( 'Total / Costo:', 'aura-suite' ) ) + '</span><strong>' + escHtml( costVal > 0 ? fmtCurrency( costVal ) : '—' ) + '</strong></div>'
+            +   ( row.total_expenses && Number( row.total_expenses ) > 0 ? '<div class="aura-tip-row"><span>🧾 ' + escHtml( __( 'Gastos:', 'aura-suite' ) ) + '</span><strong>' + escHtml( fmtCurrency( row.total_expenses ) ) + '</strong></div>' : '' )
+            + '</div>'
+            + '</div>';
+    }
+
+    function buildTripStatusTipCard( row ) {
+        return '<div class="aura-tip-card">'
+            + '<div class="aura-tip-card-header">'
+            +   '<div class="aura-tip-info">'
+            +     '<div class="aura-tip-title">🚦 ' + escHtml( __( 'Estado: ', 'aura-suite' ) + statusLabel( row.status ) ) + '</div>'
+            +     '<div class="aura-tip-subtitle">' + escHtml( __( 'Salida #', 'aura-suite' ) + String( row.id || '—' ) ) + '</div>'
+            +   '</div>'
+            + '</div>'
+            + '<div class="aura-tip-card-body">'
+            +   '<div class="aura-tip-row"><span>📅 ' + escHtml( __( 'Creado el:', 'aura-suite' ) ) + '</span><strong>' + escHtml( fmtDate( row.created_at ) ) + '</strong></div>'
+            +   '<div class="aura-tip-row"><span>🕒 ' + escHtml( __( 'Últ. actualización:', 'aura-suite' ) ) + '</span><strong>' + escHtml( fmtDate( row.updated_at ) ) + '</strong></div>'
+            +   ( row.cancellation_reason ? '<div class="aura-tip-row"><span>⛔ ' + escHtml( __( 'Motivo cancelación:', 'aura-suite' ) ) + '</span><strong>' + escHtml( row.cancellation_reason ) + '</strong></div>' : '' )
             + '</div>'
             + '</div>';
     }
@@ -323,7 +408,7 @@
                       }
                       return '<div style="display:flex;align-items:center;gap:8px;">'
                            + thumbHtml
-                           + '<div class="aura-trip-veh-cell aura-tooltip-trigger" data-aura-tooltip="' + escHtml( buildTripVehicleTipCard( row ) ) + '" style="line-height:1.3;">'
+                           + '<div class="aura-trip-veh-cell aura-tip-target" data-aura-tooltip="' + escHtml( buildTripVehicleTipCard( row ) ) + '" style="line-height:1.3;">'
                            + '<strong style="display:block;font-size:14px;color:var(--aura-text, inherit);">' + escHtml( plate ) + '</strong>'
                            + ( brand ? '<small style="display:block;font-size:11px;color:var(--aura-text-muted, #64748b);margin-top:2px;">' + escHtml( brand + ' ' + model ) + '</small>' : '' )
                            + '</div></div>';
@@ -351,7 +436,7 @@
                               typeHtml += '<div style="margin-top:4px;">' + subBadge + '</div>';
                           }
                       }
-                      return '<div style="line-height:1.2;">' + typeHtml + '</div>';
+                      return '<div class="aura-tip-target" data-aura-tooltip="' + escHtml( buildTripTypeTipCard( row ) ) + '" style="line-height:1.2;">' + typeHtml + '</div>';
                   }
                 },
                 // 3. Responsable/Cliente: Avatar zoomable + aura-tip-card
@@ -374,7 +459,7 @@
                           var init = name.charAt(0).toUpperCase();
                           html += '<span style="width:26px;height:26px;border-radius:50%;background:rgba(59,130,246,0.15);color:#3b82f6;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex-shrink:0;">' + escHtml( init ) + '</span>';
                       }
-                      html += '<div class="aura-tooltip-trigger" data-aura-tooltip="' + escHtml( buildTripPersonTipCard( row ) ) + '" style="line-height:1.2;"><strong>' + escHtml( name ) + '</strong>';
+                      html += '<div class="aura-tip-target" data-aura-tooltip="' + escHtml( buildTripPersonTipCard( row ) ) + '" style="line-height:1.2;"><strong>' + escHtml( name ) + '</strong>';
                       if ( row.contact_category ) {
                           html += '<br><small style="color:var(--aura-text-muted, #64748b);font-size:10px;text-transform:capitalize;">' + escHtml( row.contact_category ) + '</small>';
                       }
@@ -382,53 +467,51 @@
                       return html;
                   }
                 },
-                // 4. Destino: Con tooltip enriquecido de descripción/propósito
+                // 4. Destino: Con tooltip específico de ruta y descripción
                 { data: null, title: __( 'Destino', 'aura-suite' ), responsivePriority: 10000, width: '130px',
                   render: function( row ) {
                       var label = ( row.trip_type === 'rental' ) ? ( row.purpose || '—' ) : ( row.destination || row.maint_description || '—' );
-                      return '<span class="aura-tooltip-trigger" data-aura-tooltip="' + escHtml( buildTripTimingTipCard( row ) ) + '">'
+                      return '<span class="aura-tip-target" data-aura-tooltip="' + escHtml( buildTripDestinationTipCard( row ) ) + '">'
                            + escHtml( String( label ).slice( 0, 50 ) + ( String( label ).length > 50 ? '…' : '' ) )
                            + '</span>';
                   }
                 },
-                // 5. Salida: Fecha+hora + "(odómetro km)" + aura-tip-card
+                // 5. Salida: Fecha+hora + "(odómetro km)" + tooltip de salida
                 { data: null, title: __( 'Salida', 'aura-suite' ), responsivePriority: 3, width: '130px',
                   render: function( row ) {
                       var dt = row.departure_datetime ? fmtDate( row.departure_datetime ) : '—';
                       var odometer = row.departure_odometer ? '(' + Number( row.departure_odometer ).toLocaleString() + ' km)' : '';
-                      return '<div class="aura-tooltip-trigger" data-aura-tooltip="' + escHtml( buildTripTimingTipCard( row ) ) + '" style="line-height:1.4;">'
+                      return '<div class="aura-tip-target" data-aura-tooltip="' + escHtml( buildTripDepartureTipCard( row ) ) + '" style="line-height:1.4;">'
                            + '<div>' + dt + '</div>'
                            + ( odometer ? '<small style="color:var(--aura-text-muted, #64748b);font-size:11px;">' + odometer + '</small>' : '' )
                            + '</div>';
                   }
                 },
-                // 6. Retorno: Idem Salida, o "—" si no retornó
+                // 6. Retorno: Idem Salida con tooltip de retorno
                 { data: null, title: __( 'Retorno', 'aura-suite' ), responsivePriority: 10000, width: '130px',
                   render: function( row ) {
                       if ( !row.return_datetime ) {
-                          return '<span class="aura-tooltip-trigger" data-aura-tooltip="' + escHtml( buildTripTimingTipCard( row ) ) + '">—</span>';
+                          return '<span class="aura-tip-target" data-aura-tooltip="' + escHtml( buildTripReturnTipCard( row ) ) + '">—</span>';
                       }
                       var dt = fmtDate( row.return_datetime );
                       var odometer = row.return_odometer ? '(' + Number( row.return_odometer ).toLocaleString() + ' km)' : '';
-                      return '<div class="aura-tooltip-trigger" data-aura-tooltip="' + escHtml( buildTripTimingTipCard( row ) ) + '" style="line-height:1.4;">'
+                      return '<div class="aura-tip-target" data-aura-tooltip="' + escHtml( buildTripReturnTipCard( row ) ) + '" style="line-height:1.4;">'
                            + '<div>' + dt + '</div>'
                            + ( odometer ? '<small style="color:var(--aura-text-muted, #64748b);font-size:11px;">' + odometer + '</small>' : '' )
                            + '</div>';
                   }
                 },
-                // 7. Km: Kilómetros con formato de miles
-                { data: null, title: 'KM', responsivePriority: 10000, width: '80px',
+                // 7. Km: Kilómetros con tooltip de recorrido e importes
+                { data: null, title: 'KM', responsivePriority: 10000, width: '90px',
                   render: function( row ) {
-                      if ( !row.km_traveled ) {
-                          return '—';
-                      }
-                      return Number( row.km_traveled ).toLocaleString() + ' km';
+                      var txt = row.km_traveled ? ( Number( row.km_traveled ).toLocaleString() + ' km' ) : '—';
+                      return '<span class="aura-tip-target" data-aura-tooltip="' + escHtml( buildTripKmTipCard( row ) ) + '">' + txt + '</span>';
                   }
                 },
-                // 8. Estado: Badge del estatus
-                { data: null, title: __( 'Estado', 'aura-suite' ), responsivePriority: 2, width: '100px',
+                // 8. Estado: Badge con tooltip de trazabilidad de estado
+                { data: null, title: __( 'Estado', 'aura-suite' ), responsivePriority: 2, width: '105px',
                   render: function( row ) {
-                      return statusBadge( row.status );
+                      return '<span class="aura-tip-target" data-aura-tooltip="' + escHtml( buildTripStatusTipCard( row ) ) + '">' + statusBadge( row.status ) + '</span>';
                   }
                 },
                 // 9. Acciones: Botones circulares contextuales

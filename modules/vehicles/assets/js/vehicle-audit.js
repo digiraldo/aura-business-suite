@@ -142,19 +142,61 @@
             .replace( /'/g, '&#39;' );
     }
 
-    function buildAuditTipCard( row ) {
-        var opLabel = OP_LABELS[ row.operation ] || row.operation || '—';
+    function parseAuditDetails( raw ) {
+        if ( ! raw || raw === 'null' ) { return null; }
+        if ( typeof raw === 'object' ) { return raw; }
+        try { return JSON.parse( raw ); } catch ( e ) { return null; }
+    }
+
+    function buildAuditDateTipCard( row ) {
         return '<div class="aura-tip-card">'
             + '<div class="aura-tip-card-header">'
             +   '<div class="aura-tip-info">'
-            +     '<div class="aura-tip-title">' + escHtml( opLabel ) + '</div>'
+            +     '<div class="aura-tip-title">🕒 ' + escHtml( __( 'Fecha y Hora del Evento', 'aura-suite' ) ) + '</div>'
             +     '<div class="aura-tip-subtitle">' + escHtml( formatDate( row.created_at ) ) + '</div>'
             +   '</div>'
             + '</div>'
             + '<div class="aura-tip-card-body">'
-            +   '<div class="aura-tip-row"><span>👤 ' + escHtml( __( 'Usuario:', 'aura-suite' ) ) + '</span><strong>' + escHtml( row.user_name || __( '(sistema)', 'aura-suite' ) ) + '</strong></div>'
-            +   '<div class="aura-tip-row"><span>🗂️ ' + escHtml( __( 'Entidad:', 'aura-suite' ) ) + '</span><strong>' + escHtml( ( row.entity_type || '—' ) + ( row.entity_id ? ' #' + row.entity_id : '' ) ) + '</strong></div>'
-            +   '<div class="aura-tip-row"><span>🌐 IP:</span><strong>' + escHtml( row.ip_address || '—' ) + '</strong></div>'
+            +   '<div class="aura-tip-row"><span>🆔 ' + escHtml( __( 'Log ID:', 'aura-suite' ) ) + '</span><strong>#' + escHtml( String( row.id || '—' ) ) + '</strong></div>'
+            +   '<div class="aura-tip-row"><span>⚡ ' + escHtml( __( 'Operación:', 'aura-suite' ) ) + '</span><strong>' + escHtml( OP_LABELS[ row.operation ] || row.operation || '—' ) + '</strong></div>'
+            + '</div>'
+            + '</div>';
+    }
+
+    function buildAuditOpTipCard( row ) {
+        var opLabel  = OP_LABELS[ row.operation ] || row.operation || '—';
+        var parsed   = parseAuditDetails( row.details );
+        var rowsHtml = '<div class="aura-tip-row"><span>🔑 ' + escHtml( __( 'Código acción:', 'aura-suite' ) ) + '</span><strong>' + escHtml( row.operation || '—' ) + '</strong></div>';
+        if ( parsed && typeof parsed === 'object' ) {
+            var keys = Object.keys( parsed ).slice( 0, 4 );
+            $.each( keys, function ( idx, k ) {
+                var val = parsed[ k ];
+                if ( typeof val === 'object' && val !== null ) { val = JSON.stringify( val ); }
+                rowsHtml += '<div class="aura-tip-row"><span>' + escHtml( k ) + ':</span><strong>' + escHtml( String( val === undefined || val === null ? '—' : val ).slice( 0, 60 ) ) + '</strong></div>';
+            } );
+        }
+        return '<div class="aura-tip-card">'
+            + '<div class="aura-tip-card-header">'
+            +   '<div class="aura-tip-info">'
+            +     '<div class="aura-tip-title">⚡ ' + escHtml( opLabel ) + '</div>'
+            +     '<div class="aura-tip-subtitle">' + escHtml( __( 'Parámetros de la operación ejecutada', 'aura-suite' ) ) + '</div>'
+            +   '</div>'
+            + '</div>'
+            + '<div class="aura-tip-card-body">' + rowsHtml + '</div>'
+            + '</div>';
+    }
+
+    function buildAuditUserTipCard( row ) {
+        return '<div class="aura-tip-card">'
+            + '<div class="aura-tip-card-header">'
+            +   '<div class="aura-tip-info">'
+            +     '<div class="aura-tip-title">👤 ' + escHtml( row.user_name || __( '(sistema)', 'aura-suite' ) ) + '</div>'
+            +     '<div class="aura-tip-subtitle">' + escHtml( __( 'Autor del registro de auditoría', 'aura-suite' ) ) + '</div>'
+            +   '</div>'
+            + '</div>'
+            + '<div class="aura-tip-card-body">'
+            +   '<div class="aura-tip-row"><span>🆔 ' + escHtml( __( 'User ID:', 'aura-suite' ) ) + '</span><strong>' + escHtml( row.user_id ? '#' + row.user_id : __( 'Proceso automático', 'aura-suite' ) ) + '</strong></div>'
+            +   '<div class="aura-tip-row"><span>🌐 IP origen:</span><strong>' + escHtml( row.ip_address || '—' ) + '</strong></div>'
             + '</div>'
             + '</div>';
     }
@@ -166,8 +208,9 @@
                 {
                     data:              'created_at',
                     responsivePriority: 2,
-                    render:            function ( val ) {
-                        return '<span style="white-space:nowrap;font-size:12px;">' + formatDate( val ) + '</span>';
+                    render:            function ( val, type, row ) {
+                        if ( type !== 'display' ) { return val || ''; }
+                        return '<span class="aura-tip-target" data-aura-tooltip="' + escAttr( buildAuditDateTipCard( row ) ) + '" style="white-space:nowrap;font-size:12px;">' + formatDate( val ) + '</span>';
                     }
                 },
                 {
@@ -175,7 +218,7 @@
                     responsivePriority: 1,
                     render:            function ( val, type, row ) {
                         if ( type !== 'display' ) { return val || ''; }
-                        return '<span class="aura-tooltip-trigger" data-aura-tooltip="' + escAttr( buildAuditTipCard( row ) ) + '">' + getBadge( val ) + '</span>';
+                        return '<span class="aura-tip-target" data-aura-tooltip="' + escAttr( buildAuditOpTipCard( row ) ) + '">' + getBadge( val ) + '</span>';
                     }
                 },
                 {
@@ -183,7 +226,7 @@
                     responsivePriority: 3,
                     render:            function ( val, type, row ) {
                         if ( type !== 'display' ) { return val || ''; }
-                        return '<span class="aura-tooltip-trigger" style="font-size:12px;" data-aura-tooltip="' + escAttr( buildAuditTipCard( row ) ) + '">' + escHtml( val || __( '(sistema)', 'aura-suite' ) ) + '</span>';
+                        return '<span class="aura-tip-target" style="font-size:12px;" data-aura-tooltip="' + escAttr( buildAuditUserTipCard( row ) ) + '">' + escHtml( val || __( '(sistema)', 'aura-suite' ) ) + '</span>';
                     }
                 },
                 {
