@@ -13,6 +13,9 @@
     var STORAGE_KEY = 'aura_frontend_theme';
     var AURA_CONTAINER_SELECTOR = [
         '.aura-portal-wrap',
+        '.aura-academy-app',
+        '.aura-ac-standalone-shell',
+        '.aura-ac-classroom-root',
         '.aura-login-wrap',
         '.aura-student-schedule-wrap',
         '.aura-enroll-wrap',

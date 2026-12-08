@@ -8,6 +8,7 @@
 
 /* ── 1. TOKENS SCOPED (.aura-academy-app & .aura-ac-classroom-body) ── */
 .aura-academy-app,
+.aura-ac-standalone-shell,
 .aura-ac-classroom-root {
     --ac-bg:             var(--aura-theme-bg, #f8fafc);
     --ac-surface:        var(--aura-surface, #ffffff);
@@ -52,6 +53,9 @@
 .aura-academy-app *,
 .aura-academy-app *::before,
 .aura-academy-app *::after,
+.aura-ac-standalone-shell *,
+.aura-ac-standalone-shell *::before,
+.aura-ac-standalone-shell *::after,
 .aura-ac-classroom-root *,
 .aura-ac-classroom-root *::before,
 .aura-ac-classroom-root *::after {
@@ -60,8 +64,10 @@
 
 /* Dark Mode Overrides (compatible con todos los selectores de AURA) */
 :is([data-aura-theme="dark"], [data-theme="dark"], .aura-dark-theme, .aura-dark-mode, html.wp-dark-mode-active) .aura-academy-app,
+:is([data-aura-theme="dark"], [data-theme="dark"], .aura-dark-theme, .aura-dark-mode, html.wp-dark-mode-active) .aura-ac-standalone-shell,
 :is([data-aura-theme="dark"], [data-theme="dark"], .aura-dark-theme, .aura-dark-mode, html.wp-dark-mode-active) .aura-ac-classroom-root,
 .aura-academy-app:is([data-aura-theme="dark"], [data-theme="dark"], .aura-dark-theme),
+.aura-ac-standalone-shell:is([data-aura-theme="dark"], [data-theme="dark"], .aura-dark-theme),
 .aura-ac-classroom-root:is([data-aura-theme="dark"], [data-theme="dark"], .aura-dark-theme) {
     --ac-bg:             #0e121a;
     --ac-surface:        #162032;
@@ -90,10 +96,72 @@
 }
 
 /* ── 2. UTILIDADES, BOTONES, BADGES Y CARDS ─────────────────────────── */
+.aura-ac-standalone-shell {
+    width: 100%;
+    min-height: calc(100vh - 140px);
+    background-color: var(--ac-bg);
+    color: var(--ac-text);
+    padding: 8px 0 40px;
+    transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+:is(html[data-aura-theme="dark"], body[data-aura-theme="dark"], body.aura-dark-theme, html.wp-dark-mode-active) .aura-ac-standalone-shell,
+.aura-ac-standalone-shell:is([data-aura-theme="dark"], [data-theme="dark"], .aura-dark-theme),
+html[data-aura-theme="dark"] body.aura-ac-classroom-page,
+body.aura-ac-classroom-page:is([data-aura-theme="dark"], .aura-dark-theme),
+:is(html[data-aura-theme="dark"], body[data-aura-theme="dark"], body.aura-dark-theme) #main-content:has(.aura-academy-app, .aura-ac-standalone-shell, .aura-ac-classroom-root),
+:is(html[data-aura-theme="dark"], body[data-aura-theme="dark"], body.aura-dark-theme) #main-content > .container:has(.aura-academy-app, .aura-ac-standalone-shell),
+:is(html[data-aura-theme="dark"], body[data-aura-theme="dark"], body.aura-dark-theme) #content-area:has(.aura-academy-app, .aura-ac-standalone-shell),
+:is(html[data-aura-theme="dark"], body[data-aura-theme="dark"], body.aura-dark-theme) #left-area:has(.aura-academy-app, .aura-ac-standalone-shell),
+:is(html[data-aura-theme="dark"], body[data-aura-theme="dark"], body.aura-dark-theme) article.page:has(.aura-academy-app),
+:is(html[data-aura-theme="dark"], body[data-aura-theme="dark"], body.aura-dark-theme) article.et_pb_post:has(.aura-academy-app),
+:is(html[data-aura-theme="dark"], body[data-aura-theme="dark"], body.aura-dark-theme) .entry-content:has(.aura-academy-app),
+:is(html[data-aura-theme="dark"], body[data-aura-theme="dark"], body.aura-dark-theme) main.site-main:has(.aura-academy-app),
+:is(html[data-aura-theme="dark"], body[data-aura-theme="dark"], body.aura-dark-theme) #main-content .et_pb_section:has(.aura-academy-app),
+:is(html[data-aura-theme="dark"], body[data-aura-theme="dark"], body.aura-dark-theme) .et-l--post .et_pb_section:has(.aura-academy-app) {
+    background-color: var(--aura-theme-bg, #0e121a) !important;
+    color: var(--aura-text-primary, #f8fafc);
+}
+
+:is(html[data-aura-theme="dark"], body[data-aura-theme="dark"], body.aura-dark-theme) #main-content:has(.aura-academy-app) {
+    min-height: calc(100vh - 140px);
+}
+
+:is(html[data-aura-theme="dark"], body[data-aura-theme="dark"], body.aura-dark-theme) article.page:has(.aura-academy-app) .entry-title {
+    color: var(--aura-text-primary, #f8fafc) !important;
+}
+
+#main-content.aura-ac-standalone-shell,
+.aura-ac-standalone-shell,
+.aura-ac-classroom-root {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+}
+
 .aura-academy-app {
-    max-width: 1240px;
-    margin: 0 auto;
+    width: 100%;
+    max-width: 1240px !important;
+    margin: 0 auto !important;
     padding: 20px 16px 40px;
+    color: var(--ac-text);
+}
+
+.aura-academy-app :is(h1, h2, h3, h4, h5, h6),
+.aura-ac-card :is(h1, h2, h3, h4, h5, h6),
+.aura-ac-classroom-root :is(h1, h2, h3, h4, h5, h6) {
+    color: var(--ac-text);
+}
+
+.aura-academy-app .aura-ac-hero,
+.aura-academy-app .aura-ac-hero :is(h1, h2, h3, h4, h5, h6) {
+    color: #ffffff !important;
+}
+
+:is([data-aura-theme="dark"], [data-theme="dark"], .aura-dark-theme, .aura-dark-mode, html.wp-dark-mode-active) .aura-academy-app :is(h1, h2, h3, h4, h5, h6),
+:is([data-aura-theme="dark"], [data-theme="dark"], .aura-dark-theme, .aura-dark-mode, html.wp-dark-mode-active) .aura-ac-card :is(h1, h2, h3, h4, h5, h6),
+:is([data-aura-theme="dark"], [data-theme="dark"], .aura-dark-theme, .aura-dark-mode, html.wp-dark-mode-active) .aura-ac-classroom-root :is(h1, h2, h3, h4, h5, h6) {
+    color: #f8fafc !important;
 }
 
 .aura-ac-topbar {

@@ -13,7 +13,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 $is_standalone = isset( $is_standalone ) ? (bool) $is_standalone : true;
 if ( $is_standalone ) {
-	Aura_Academy_Frontend::enqueue_assets( true );
+	if ( did_action( 'wp_enqueue_scripts' ) ) {
+		Aura_Academy_Frontend::enqueue_assets( true );
+	} else {
+		add_action( 'wp_enqueue_scripts', static function () {
+			Aura_Academy_Frontend::enqueue_assets( true );
+		}, 1000 );
+	}
 }
 
 $slug = '';
@@ -34,10 +40,16 @@ if ( $course && 'published' !== $course->status && ! Aura_Academy_Roles::user_ca
 
 if ( $is_standalone && function_exists( 'get_header' ) ) {
 	get_header();
+	echo '<div id="main-content" class="aura-ac-standalone-shell">';
 }
 
 if ( ! $course ) : ?>
-	<div class="aura-academy-app aura-portal-wrap">
+	<div class="aura-academy-app">
+		<div class="aura-ac-topbar" style="margin-bottom:14px;justify-content:flex-end;">
+			<?php if ( class_exists( 'Aura_Page_Manager' ) ) : ?>
+				<?php echo Aura_Page_Manager::render_theme_toggle(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+			<?php endif; ?>
+		</div>
 		<div class="aura-ac-card" style="text-align:center;padding:48px 20px;">
 			<span class="dashicons dashicons-warning" style="font-size:44px;width:44px;height:44px;color:var(--ac-amber);"></span>
 			<h2 style="margin:12px 0 6px;"><?php esc_html_e( 'Curso no encontrado', 'aura-suite' ); ?></h2>
@@ -48,8 +60,11 @@ if ( ! $course ) : ?>
 		</div>
 	</div>
 	<?php
-	if ( $is_standalone && function_exists( 'get_footer' ) ) {
-		get_footer();
+	if ( $is_standalone ) {
+		echo '</div>';
+		if ( function_exists( 'get_footer' ) ) {
+			get_footer();
+		}
 	}
 	return;
 endif;
@@ -130,7 +145,7 @@ $type_icons = array(
 	'lesson'     => 'dashicons-text-page',
 );
 ?>
-<div class="aura-academy-app aura-portal-wrap"
+<div class="aura-academy-app"
      id="aura-academy-single-course"
      data-course-id="<?php echo esc_attr( (int) $course->id ); ?>"
      data-course-slug="<?php echo esc_attr( $course->slug ); ?>"
@@ -544,6 +559,9 @@ $type_icons = array(
 	<script type="application/json" id="aura-ac-preview-data"><?php echo wp_json_encode( $preview_map, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG ); ?></script>
 </div>
 <?php
-if ( $is_standalone && function_exists( 'get_footer' ) ) {
-	get_footer();
+if ( $is_standalone ) {
+	echo '</div>';
+	if ( function_exists( 'get_footer' ) ) {
+		get_footer();
+	}
 }

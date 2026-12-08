@@ -34,7 +34,7 @@ class Aura_Academy_Frontend {
 
 		add_action( 'template_redirect',  array( __CLASS__, 'handle_route_status' ), 5 );
 		add_filter( 'template_include',   array( __CLASS__, 'handle_template_include' ), 20 );
-		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_frontend_assets' ), 30 );
+		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_frontend_assets' ), 1000 );
 	}
 
 	// ─────────────────────────────────────────────────────────────

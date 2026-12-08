@@ -13,7 +13,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 $is_standalone = isset( $is_standalone ) ? (bool) $is_standalone : true;
 if ( $is_standalone ) {
-	Aura_Academy_Frontend::enqueue_assets( true );
+	if ( did_action( 'wp_enqueue_scripts' ) ) {
+		Aura_Academy_Frontend::enqueue_assets( true );
+	} else {
+		add_action( 'wp_enqueue_scripts', static function () {
+			Aura_Academy_Frontend::enqueue_assets( true );
+		}, 1000 );
+	}
 }
 
 $slug = '';
@@ -59,41 +65,50 @@ if ( $is_standalone ) :
 endif;
 
 if ( ! $course ) : ?>
-	<div class="aura-academy-app aura-portal-wrap">
-		<div class="aura-ac-card" style="text-align:center;padding:48px 20px;margin-top:40px;">
-			<h2><?php esc_html_e( 'Curso no encontrado', 'aura-suite' ); ?></h2>
-			<p style="color:var(--ac-text-muted);"><?php esc_html_e( 'El aula solicitada no existe o el curso aún no está publicado.', 'aura-suite' ); ?></p>
-			<a href="<?php echo esc_url( Aura_Academy_Frontend::get_catalog_url() ); ?>" class="aura-ac-btn aura-ac-btn-primary">
-				← <?php esc_html_e( 'Ir al catálogo', 'aura-suite' ); ?>
-			</a>
-		</div>
-	</div>
-<?php elseif ( ! $can_enter ) : ?>
-	<div class="aura-academy-app aura-portal-wrap" id="aura-academy-classroom-gate">
-		<div class="aura-ac-card" style="max-width:480px;margin:48px auto;padding:28px;">
-			<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-				<h2 style="margin:0;font-size:1.25rem;">🔒 <?php esc_html_e( 'Acceso al Aula Virtual', 'aura-suite' ); ?></h2>
+	<div class="aura-ac-classroom-root aura-ac-standalone-shell">
+		<div class="aura-academy-app">
+			<div class="aura-ac-topbar" style="margin-bottom:14px;justify-content:flex-end;">
 				<?php if ( class_exists( 'Aura_Page_Manager' ) ) : ?>
 					<?php echo Aura_Page_Manager::render_theme_toggle(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 				<?php endif; ?>
 			</div>
-			<?php if ( 0 === $uid ) : ?>
-				<p style="color:var(--ac-text-secondary);font-size:0.92rem;">
-					<?php esc_html_e( 'Inicia sesión con tu cuenta de estudiante para ingresar a este curso.', 'aura-suite' ); ?>
-				</p>
-				<form id="aura-ac-quick-login-form" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
-					<input type="text" id="aura-ac-login-user" class="aura-ac-input" placeholder="<?php esc_attr_e( 'Usuario o correo', 'aura-suite' ); ?>" required />
-					<input type="password" id="aura-ac-login-pass" class="aura-ac-input" placeholder="<?php esc_attr_e( 'Contraseña', 'aura-suite' ); ?>" required />
-					<button type="submit" class="aura-ac-btn aura-ac-btn-primary aura-ac-btn-lg"><?php esc_html_e( 'Iniciar sesión', 'aura-suite' ); ?></button>
-				</form>
-			<?php else : ?>
-				<p style="color:var(--ac-text-secondary);font-size:0.92rem;">
-					<?php esc_html_e( 'Debes tener una matrícula activa para ingresar al Aula Virtual de este curso.', 'aura-suite' ); ?>
-				</p>
-			<?php endif; ?>
-			<a href="<?php echo esc_url( Aura_Academy_Frontend::get_course_url( $course->slug ) ); ?>" class="aura-ac-btn aura-ac-btn-secondary aura-ac-btn-lg">
-				← <?php esc_html_e( 'Ver ficha del curso', 'aura-suite' ); ?>
-			</a>
+			<div class="aura-ac-card" style="text-align:center;padding:48px 20px;margin-top:16px;">
+				<h2><?php esc_html_e( 'Curso no encontrado', 'aura-suite' ); ?></h2>
+				<p style="color:var(--ac-text-muted);"><?php esc_html_e( 'El aula solicitada no existe o el curso aún no está publicado.', 'aura-suite' ); ?></p>
+				<a href="<?php echo esc_url( Aura_Academy_Frontend::get_catalog_url() ); ?>" class="aura-ac-btn aura-ac-btn-primary">
+					← <?php esc_html_e( 'Ir al catálogo', 'aura-suite' ); ?>
+				</a>
+			</div>
+		</div>
+	</div>
+<?php elseif ( ! $can_enter ) : ?>
+	<div class="aura-ac-classroom-root aura-ac-standalone-shell" id="aura-academy-classroom-gate-shell">
+		<div class="aura-academy-app" id="aura-academy-classroom-gate">
+			<div class="aura-ac-card" style="max-width:480px;margin:48px auto;padding:28px;">
+				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+					<h2 style="margin:0;font-size:1.25rem;">🔒 <?php esc_html_e( 'Acceso al Aula Virtual', 'aura-suite' ); ?></h2>
+					<?php if ( class_exists( 'Aura_Page_Manager' ) ) : ?>
+						<?php echo Aura_Page_Manager::render_theme_toggle(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+					<?php endif; ?>
+				</div>
+				<?php if ( 0 === $uid ) : ?>
+					<p style="color:var(--ac-text-secondary);font-size:0.92rem;">
+						<?php esc_html_e( 'Inicia sesión con tu cuenta de estudiante para ingresar a este curso.', 'aura-suite' ); ?>
+					</p>
+					<form id="aura-ac-quick-login-form" style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
+						<input type="text" id="aura-ac-login-user" class="aura-ac-input" placeholder="<?php esc_attr_e( 'Usuario o correo', 'aura-suite' ); ?>" required />
+						<input type="password" id="aura-ac-login-pass" class="aura-ac-input" placeholder="<?php esc_attr_e( 'Contraseña', 'aura-suite' ); ?>" required />
+						<button type="submit" class="aura-ac-btn aura-ac-btn-primary aura-ac-btn-lg"><?php esc_html_e( 'Iniciar sesión', 'aura-suite' ); ?></button>
+					</form>
+				<?php else : ?>
+					<p style="color:var(--ac-text-secondary);font-size:0.92rem;">
+						<?php esc_html_e( 'Debes tener una matrícula activa para ingresar al Aula Virtual de este curso.', 'aura-suite' ); ?>
+					</p>
+				<?php endif; ?>
+				<a href="<?php echo esc_url( Aura_Academy_Frontend::get_course_url( $course->slug ) ); ?>" class="aura-ac-btn aura-ac-btn-secondary aura-ac-btn-lg">
+					← <?php esc_html_e( 'Ver ficha del curso', 'aura-suite' ); ?>
+				</a>
+			</div>
 		</div>
 	</div>
 <?php else :
@@ -157,7 +172,7 @@ if ( ! $course ) : ?>
 		'certificate'     => $certificate,
 	);
 	?>
-	<div class="aura-ac-classroom-root aura-portal-wrap" id="aura-academy-classroom">
+	<div class="aura-ac-classroom-root" id="aura-academy-classroom">
 
 		<!-- Header Distraction-Free -->
 		<header class="aura-ac-player-header">

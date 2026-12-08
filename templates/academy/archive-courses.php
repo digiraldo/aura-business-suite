@@ -50,7 +50,7 @@ if ( class_exists( 'Aura_Page_Manager' ) ) {
 	}
 }
 ?>
-<div class="aura-academy-app aura-portal-wrap" id="aura-academy-catalog" data-per-page="<?php echo esc_attr( $per_page ); ?>">
+<div class="aura-academy-app" id="aura-academy-catalog" data-per-page="<?php echo esc_attr( $per_page ); ?>">
 
 	<div class="aura-ac-topbar">
 		<div>

@@ -331,6 +331,9 @@ class Aura_Page_Manager {
             'aura_student_portal',
             'aura_portal_estudiante',
             'aura_form',
+            'aura_academy_catalog',
+            'aura_academy_course',
+            'aura_academy_classroom',
             'aura_academy_portal',
         ] ) );
         foreach ( $tags as $tag ) {
