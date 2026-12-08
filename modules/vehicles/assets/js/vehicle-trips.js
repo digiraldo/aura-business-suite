@@ -1566,8 +1566,8 @@
                 $( '#aura-checkin-trip-id' ).val( trip.id );
                 $( '#aura-checkin-vehicle-id' ).val( trip.vehicle_id || 0 );
                 $( '#aura-checkin-trip-type' ).val( trip.trip_type );
-                $( '#checkin-doc-file' ).val( '' );
-                $( '#checkin-doc-title, #checkin-doc-filename' ).val( '' ).text( '' );
+                $( '#checkin-docs-lines' ).empty();
+                addCheckinDocRow( trip.trip_type === 'maintenance' ? 'repair' : 'fuel' );
                 $( '#aura-checkin-departure-odometer' ).val( trip.departure_odometer || 0 );
                 $( '#aura-checkin-rate-per-km' ).val( trip.rate_per_km || 0 );
                 $( '#aura-checkin-summary' ).empty().append( buildCheckinSummary( trip ) );
@@ -1686,6 +1686,57 @@
         return lines;
     }
 
+    var _checkinDocCount = 0;
+
+    function addCheckinDocRow( defaultCat ) {
+        _checkinDocCount++;
+        var idx     = _checkinDocCount;
+        var inputId = 'checkin-doc-file-' + idx;
+        var cats    = CFG.docCategories || {};
+        var catOpts = '';
+        $.each( cats, function( ck, cl ) {
+            catOpts += '<option value="' + escHtml( ck ) + '"' + ( ck === defaultCat ? ' selected' : '' ) + '>' + escHtml( cl ) + '</option>';
+        });
+
+        var $row = $( '<div class="aura-checkin-doc-line" style="display:flex;gap:8px;margin-bottom:8px;align-items:center;flex-wrap:wrap;padding:8px;border:1px solid var(--aura-border, #e2e8f0);border-radius:8px;background:var(--aura-surface-alt, rgba(148,163,184,0.06));">'
+            + '<select class="checkin-doc-cat" style="min-width:150px;">' + catOpts + '</select>'
+            + '<input type="text" class="regular-text checkin-doc-title" placeholder="' + escHtml( __( 'Concepto (ej. Caseta / Gasolina / Taller)', 'aura-suite' ) ) + '" style="flex:1 1 180px;">'
+            + '<input type="number" class="small-text checkin-doc-amount" min="0" step="0.01" placeholder="' + escHtml( __( 'Monto', 'aura-suite' ) ) + '" style="width:95px;">'
+            + '<label for="' + inputId + '" class="btn btn-secondary btn-sm" style="margin:0;"><span class="dashicons dashicons-paperclip"></span> ' + escHtml( __( 'Archivo', 'aura-suite' ) ) + '</label>'
+            + '<input type="file" id="' + inputId + '" class="checkin-doc-file" accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.xml,.zip" style="display:none;">'
+            + '<span class="checkin-doc-filename" style="font-size:12px;color:var(--aura-text-muted);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>'
+            + '<button type="button" class="btn btn-sm btn-rose aura-rm-checkin-doc" aria-label="' + escHtml( __( 'Quitar comprobante', 'aura-suite' ) ) + '">✕</button>'
+            + '</div>' );
+        $( '#checkin-docs-lines' ).append( $row );
+    }
+
+    function collectCheckinDocs() {
+        var docs = [];
+        $( '#checkin-docs-lines .aura-checkin-doc-line' ).each( function() {
+            var $r     = $( this );
+            var input  = $r.find( '.checkin-doc-file' )[0];
+            var file   = ( input && input.files && input.files[0] ) ? input.files[0] : null;
+            if ( file ) {
+                docs.push( {
+                    file     : file,
+                    category : $r.find( '.checkin-doc-cat' ).val() || 'other',
+                    title    : $r.find( '.checkin-doc-title' ).val().trim(),
+                    amount   : $r.find( '.checkin-doc-amount' ).val(),
+                } );
+            }
+        } );
+        return docs;
+    }
+
+    $( document ).on( 'click', '#checkin-add-doc', function() {
+        var t = $( '#aura-checkin-trip-type' ).val();
+        addCheckinDocRow( t === 'maintenance' ? 'repair' : 'toll' );
+    } );
+
+    $( document ).on( 'click', '.aura-rm-checkin-doc', function() {
+        $( this ).closest( '.aura-checkin-doc-line' ).remove();
+    } );
+
     $( document ).on( 'click', '#aura-checkin-submit', function() {
         var $btn   = $( this );
         var $err   = $( '#aura-checkin-error' );
@@ -1718,26 +1769,40 @@
 
         apiFetch( 'POST', 'vehicles/trips/' + tripId + '/checkin', data )
             .done( function() {
-                var vehId    = parseInt( $( '#aura-checkin-vehicle-id' ).val(), 10 ) || 0;
-                var docInput = $( '#checkin-doc-file' )[0];
-                var docFile  = ( docInput && docInput.files && docInput.files[0] ) ? docInput.files[0] : null;
-                var doneFn   = function( extraMsg ) {
+                var vehId      = parseInt( $( '#aura-checkin-vehicle-id' ).val(), 10 ) || 0;
+                var queuedDocs = collectCheckinDocs();
+                var retDate    = String( data.return_datetime || '' ).slice( 0, 10 );
+                var doneFn     = function( extraMsg ) {
                     closeAllModals();
                     var baseMsg = TXT.checked_in || __( 'Retorno registrado.', 'aura-suite' );
                     showNotice( extraMsg ? ( baseMsg + ' ' + extraMsg ) : baseMsg );
                     loadTrips();
                 };
 
-                if ( docFile && vehId ) {
-                    uploadTripAttachment( vehId, tripId, docFile, {
-                        category      : $( '#checkin-doc-category' ).val() || ( type === 'maintenance' ? 'repair' : 'invoice' ),
-                        title         : $( '#checkin-doc-title' ).val().trim(),
-                        document_date : String( data.return_datetime || '' ).slice( 0, 10 ),
-                        amount        : type === 'maintenance' ? data.maint_actual_cost : '',
-                    } ).done( function( dRes ) {
-                        doneFn( dRes && dRes.message ? dRes.message : '' );
-                    } ).fail( function() {
-                        doneFn( __( '(Retorno guardado, pero falló la subida del comprobante.)', 'aura-suite' ) );
+                if ( queuedDocs.length && vehId ) {
+                    $btn.text( sprintf( __( 'Subiendo %d comprobante(s)…', 'aura-suite' ), queuedDocs.length ) );
+                    var uploadedOk = 0;
+                    var failedCnt  = 0;
+                    var reqs = $.map( queuedDocs, function( item ) {
+                        return uploadTripAttachment( vehId, tripId, item.file, {
+                            category      : item.category,
+                            title         : item.title,
+                            document_date : retDate,
+                            amount        : item.amount !== '' ? item.amount : ( type === 'maintenance' && queuedDocs.length === 1 ? data.maint_actual_cost : '' ),
+                        } ).done( function() {
+                            uploadedOk++;
+                        } ).fail( function() {
+                            failedCnt++;
+                        } );
+                    } );
+                    $.when.apply( $, reqs ).always( function() {
+                        var msg = uploadedOk > 0
+                            ? sprintf( __( '%d comprobante(s) subido(s).', 'aura-suite' ), uploadedOk )
+                            : '';
+                        if ( failedCnt > 0 ) {
+                            msg += ' ' + sprintf( __( '(%d no se pudieron subir.)', 'aura-suite' ), failedCnt );
+                        }
+                        doneFn( msg.trim() );
                     } );
                 } else {
                     doneFn( '' );
@@ -2022,9 +2087,13 @@
         $( '#trip-doc-filename' ).text( f ? f.name : '' );
     });
 
-    $( document ).on( 'change', '#checkin-doc-file', function() {
-        var f = this.files[0];
-        $( '#checkin-doc-filename' ).text( f ? f.name : '' );
+    $( document ).on( 'change', '.checkin-doc-file', function() {
+        var f   = this.files[0];
+        var $r  = $( this ).closest( '.aura-checkin-doc-line' );
+        $r.find( '.checkin-doc-filename' ).text( f ? f.name : '' );
+        if ( f && ! $r.find( '.checkin-doc-title' ).val().trim() ) {
+            $r.find( '.checkin-doc-title' ).val( f.name.replace( /\.[^/.]+$/, '' ) );
+        }
     });
 
     $( document ).on( 'submit', '#aura-trip-detail-doc-form', function( e ) {

@@ -32,6 +32,8 @@ class Aura_Vehicle_Document_Manager {
      */
     public static function get_categories(): array {
         return array(
+            'fuel'         => __( 'Combustible', 'aura-suite' ),
+            'toll'         => __( 'Peajes / Casetas', 'aura-suite' ),
             'purchase'     => __( 'Compra / Adquisición', 'aura-suite' ),
             'accessory'    => __( 'Accesorios / Equipamiento', 'aura-suite' ),
             'maintenance'  => __( 'Mantenimiento', 'aura-suite' ),

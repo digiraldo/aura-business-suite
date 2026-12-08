@@ -1178,6 +1178,40 @@ body {
                                maxlength="500">
                     </div>
 
+                    <!-- Recibos / Comprobantes (Cámara o Galería/PDF — Google Drive prioritario) -->
+                    <div class="form-group" style="background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.28);border-radius:12px;padding:12px;">
+                        <label class="form-label" style="margin-bottom:8px;">
+                            📎 <?php esc_html_e( 'Comprobantes / Recibos (opcional — sube a Google Drive)', 'aura-suite' ); ?>
+                        </label>
+                        <div style="display:grid;grid-template-columns:1fr 90px;gap:8px;margin-bottom:8px;">
+                            <select id="qr-doc-category" class="form-control" style="margin:0;padding:8px 10px;font-size:13px;">
+                                <?php
+                                $qr_cats = class_exists( 'Aura_Vehicle_Document_Manager' ) ? Aura_Vehicle_Document_Manager::get_categories() : array(
+                                    'fuel' => __( 'Combustible', 'aura-suite' ),
+                                    'toll' => __( 'Peajes / Casetas', 'aura-suite' ),
+                                    'other' => __( 'Otro antecedente', 'aura-suite' ),
+                                );
+                                foreach ( $qr_cats as $ck => $cl ) :
+                                ?>
+                                <option value="<?php echo esc_attr( $ck ); ?>"><?php echo esc_html( $cl ); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <input type="number" id="qr-doc-amount" class="form-control" min="0" step="0.01" placeholder="<?php esc_attr_e( 'Monto', 'aura-suite' ); ?>" style="margin:0;padding:8px 10px;font-size:13px;">
+                        </div>
+                        <input type="text" id="qr-doc-title" class="form-control" placeholder="<?php esc_attr_e( 'Concepto (ej. Caseta autopista / Carga gasolina)', 'aura-suite' ); ?>" style="margin-bottom:8px;padding:8px 10px;font-size:13px;">
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <label for="qr-doc-camera" style="flex:1 1 130px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;border-radius:8px;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.4);color:#6ee7b7;font-size:12.5px;font-weight:700;cursor:pointer;">
+                                📷 <?php esc_html_e( 'Tomar Foto', 'aura-suite' ); ?>
+                            </label>
+                            <input type="file" id="qr-doc-camera" accept="image/*" capture="environment" style="display:none;">
+                            <label for="qr-doc-files" style="flex:1 1 130px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 10px;border-radius:8px;background:rgba(59,130,246,0.16);border:1px solid rgba(59,130,246,0.4);color:#93c5fd;font-size:12.5px;font-weight:700;cursor:pointer;">
+                                📎 <?php esc_html_e( 'Galería / PDF', 'aura-suite' ); ?>
+                            </label>
+                            <input type="file" id="qr-doc-files" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.xml" style="display:none;">
+                        </div>
+                        <div id="qr-doc-queue" style="margin-top:8px;display:flex;flex-direction:column;gap:6px;"></div>
+                    </div>
+
                     <button class="btn btn-warning" id="btn-return" onclick="submitTrip('return')">
                         <span>🏁</span> <?php esc_html_e( 'Registrar Retorno', 'aura-suite' ); ?>
                     </button>
@@ -1442,7 +1476,15 @@ body {
                 if (!IS_WP_USER && driverName) {
                     localStorage.setItem('aura-qr-driver', driverName);
                 }
-                showSuccessOverlay(action, r.data);
+                if (action === 'return' && qrDocQueue.length && r.data && r.data.trip_id) {
+                    uploadQrQueuedDocs(r.data.trip_id, driverName.trim(), $btn).then(function (upRes) {
+                        r.data.docs_uploaded = upRes.okCount;
+                        r.data.docs_failed   = upRes.failCount;
+                        showSuccessOverlay(action, r.data);
+                    });
+                } else {
+                    showSuccessOverlay(action, r.data);
+                }
             } else if (r.status === 403 && r.data && r.data.code === 'rest_cookie_invalid_nonce') {
                 showMsg('error', <?php echo wp_json_encode( __( 'Tu sesión expiró por inactividad. Recargando la página para continuar…', 'aura-suite' ) ); ?>);
                 setTimeout(function () { window.location.reload(); }, 1200);
@@ -1492,10 +1534,14 @@ body {
         document.getElementById('success-title').textContent =
             action === 'checkout' ? <?php echo wp_json_encode( __( '¡Salida registrada!', 'aura-suite' ) ); ?> : <?php echo wp_json_encode( __( '¡Retorno registrado!', 'aura-suite' ) ); ?>;
 
+        var retBody = <?php echo wp_json_encode( __( 'El retorno fue registrado. Gracias por usar el sistema.', 'aura-suite' ) ); ?>;
+        if (action === 'return' && data && data.docs_uploaded > 0) {
+            retBody += ' ' + <?php echo wp_json_encode( __( 'Comprobantes subidos:', 'aura-suite' ) ); ?> + ' ' + data.docs_uploaded + '.';
+        }
         document.getElementById('success-body').textContent =
             action === 'checkout'
                 ? <?php echo wp_json_encode( __( 'La salida del vehículo fue registrada correctamente. ¡Buen viaje!', 'aura-suite' ) ); ?>
-                : <?php echo wp_json_encode( __( 'El retorno fue registrado. Gracias por usar el sistema.', 'aura-suite' ) ); ?>;
+                : retBody;
 
         if (data && data.trip_id) {
             document.getElementById('success-trip-id').textContent = <?php echo wp_json_encode( __( 'ID de salida:', 'aura-suite' ) ); ?> + ' #' + data.trip_id;
@@ -1506,6 +1552,112 @@ body {
 
         // Haptic feedback if available
         if (navigator.vibrate) { navigator.vibrate([50, 30, 50]); }
+    }
+
+    // ── Cola de comprobantes / recibos en Retorno QR móvil ─────────
+    var qrDocQueue = [];
+
+    function renderQrDocQueue() {
+        var box = document.getElementById('qr-doc-queue');
+        if (!box) return;
+        box.innerHTML = '';
+        qrDocQueue.forEach(function (item, idx) {
+            var row = document.createElement('div');
+            row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:rgba(15,23,42,0.55);border:1px solid rgba(148,163,184,0.25);font-size:12px;';
+            var info = document.createElement('span');
+            info.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+            info.textContent = '[' + item.catLabel + '] ' + (item.title || item.file.name) + (item.amount ? (' · $' + item.amount) : '');
+            var rm = document.createElement('button');
+            rm.type = 'button';
+            rm.textContent = '✕';
+            rm.style.cssText = 'background:rgba(239,68,68,0.2);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:11px;';
+            rm.onclick = function () {
+                qrDocQueue.splice(idx, 1);
+                renderQrDocQueue();
+            };
+            row.appendChild(info);
+            row.appendChild(rm);
+            box.appendChild(row);
+        });
+    }
+
+    function enqueueQrFiles(fileList) {
+        if (!fileList || !fileList.length) return;
+        var catEl   = document.getElementById('qr-doc-category');
+        var titleEl = document.getElementById('qr-doc-title');
+        var amtEl   = document.getElementById('qr-doc-amount');
+        var cat     = catEl ? catEl.value : 'other';
+        var catLbl  = (catEl && catEl.options[catEl.selectedIndex]) ? catEl.options[catEl.selectedIndex].text : cat;
+        var title   = titleEl ? titleEl.value.trim() : '';
+        var amount  = amtEl ? amtEl.value.trim() : '';
+
+        Array.prototype.forEach.call(fileList, function (f) {
+            qrDocQueue.push({
+                file     : f,
+                category : cat,
+                catLabel : catLbl,
+                title    : title || f.name.replace(/\.[^/.]+$/, ''),
+                amount   : amount,
+            });
+        });
+
+        if (titleEl) titleEl.value = '';
+        if (amtEl) amtEl.value = '';
+        renderQrDocQueue();
+    }
+
+    var camIn = document.getElementById('qr-doc-camera');
+    var filIn = document.getElementById('qr-doc-files');
+    if (camIn) {
+        camIn.addEventListener('change', function () {
+            enqueueQrFiles(this.files);
+            this.value = '';
+        });
+    }
+    if (filIn) {
+        filIn.addEventListener('change', function () {
+            enqueueQrFiles(this.files);
+            this.value = '';
+        });
+    }
+
+    function uploadQrQueuedDocs(tripId, driverName, btn) {
+        var okCount   = 0;
+        var failCount = 0;
+        var seq       = Promise.resolve();
+
+        qrDocQueue.forEach(function (item, idx) {
+            seq = seq.then(function () {
+                if (btn) {
+                    btn.innerHTML = '<div class="spinner"></div> ' + <?php echo wp_json_encode( esc_html__( 'Subiendo comprobante', 'aura-suite' ) ); ?> + ' (' + (idx + 1) + '/' + qrDocQueue.length + ')…';
+                }
+                var fd = new FormData();
+                fd.append('file', item.file);
+                fd.append('trip_id', String(tripId));
+                fd.append('driver_name', driverName);
+                fd.append('category', item.category);
+                fd.append('title', item.title);
+                if (item.amount) fd.append('amount', item.amount);
+
+                var h = {};
+                if (IS_WP_USER && REST_NONCE) h['X-WP-Nonce'] = REST_NONCE;
+
+                return fetch(API_BASE + 'vehicles/qr/' + QR_TOKEN + '/documents', {
+                    method      : 'POST',
+                    credentials : 'same-origin',
+                    headers     : h,
+                    body        : fd,
+                }).then(function (r) {
+                    if (r.ok) okCount++; else failCount++;
+                }).catch(function () {
+                    failCount++;
+                });
+            });
+        });
+
+        return seq.then(function () {
+            return { okCount: okCount, failCount: failCount };
+        });
     }
 
 })();

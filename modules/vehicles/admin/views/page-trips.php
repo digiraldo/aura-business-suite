@@ -909,37 +909,21 @@ $trips_cfg = wp_json_encode( array(
                 </div>
             </div>
 
-            <!-- Adjuntar comprobante / factura de cierre (Google Drive prioritario) -->
+            <!-- Adjuntar múltiples comprobantes / recibos de retorno (Google Drive prioritario) -->
             <div class="aura-veh-form-section" style="margin-top:12px;">
-                <div class="aura-veh-form-section-title">
-                    <span class="dashicons dashicons-cloud-upload"></span>
-                    <?php esc_html_e( 'Comprobante o Factura de Cierre (opcional — Google Drive prioritario)', 'aura-suite' ); ?>
+                <div class="aura-veh-form-section-title" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                    <span style="display:inline-flex;align-items:center;gap:6px;">
+                        <span class="dashicons dashicons-cloud-upload"></span>
+                        <?php esc_html_e( 'Comprobantes y Recibos de Retorno (opcional — Google Drive prioritario)', 'aura-suite' ); ?>
+                    </span>
+                    <button type="button" id="checkin-add-doc" class="btn btn-secondary btn-sm">
+                        + <?php esc_html_e( 'Agregar comprobante', 'aura-suite' ); ?>
+                    </button>
                 </div>
-                <div class="aura-veh-form-row">
-                    <div class="aura-veh-form-col">
-                        <label for="checkin-doc-category"><?php esc_html_e( 'Categoría', 'aura-suite' ); ?></label>
-                        <select id="checkin-doc-category">
-                            <?php foreach ( $trip_doc_cats as $ckey => $clabel ) : ?>
-                            <option value="<?php echo esc_attr( $ckey ); ?>" <?php selected( $ckey, 'invoice' ); ?>><?php echo esc_html( $clabel ); ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="aura-veh-form-col">
-                        <label for="checkin-doc-title"><?php esc_html_e( 'Título del comprobante', 'aura-suite' ); ?></label>
-                        <input type="text" id="checkin-doc-title" class="regular-text" placeholder="<?php esc_attr_e( 'Ej.: Factura de taller / Recibo gasolina', 'aura-suite' ); ?>">
-                    </div>
-                    <div class="aura-veh-form-col">
-                        <label for="checkin-doc-file"><?php esc_html_e( 'Archivo (Imagen, PDF, Office — máx. 15 MB)', 'aura-suite' ); ?></label>
-                        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                            <label for="checkin-doc-file" class="btn btn-secondary btn-sm">
-                                <span class="dashicons dashicons-paperclip"></span>
-                                <?php esc_html_e( 'Adjuntar archivo', 'aura-suite' ); ?>
-                            </label>
-                            <input type="file" id="checkin-doc-file" accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.xml,.zip" style="display:none;">
-                            <span id="checkin-doc-filename" style="font-size:12px;color:var(--aura-text-muted);"></span>
-                        </div>
-                    </div>
-                </div>
+                <p class="description" style="margin:0 0 8px;">
+                    <?php esc_html_e( 'Anexa tantos recibos como necesites en este retorno (casetas/peajes, combustible, accesorios, entrega de taller o facturas).', 'aura-suite' ); ?>
+                </p>
+                <div id="checkin-docs-lines"></div>
             </div>
 
             <div id="aura-checkin-error" class="notice notice-error" style="display:none;margin:10px 0;padding:8px 12px;"></div>

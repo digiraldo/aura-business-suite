@@ -116,6 +116,16 @@ class Aura_Vehicle_Rest_Qr {
                 'driver_name' => array( 'required' => true, 'sanitize_callback' => 'sanitize_text_field' ),
             ),
         ) );
+
+        // POST /vehicles/qr/{token}/documents — adjuntar recibo/comprobante al retornar vía QR
+        register_rest_route( self::NAMESPACE, '/vehicles/qr/(?P<token>[a-fA-F0-9]{8,64})/documents', array(
+            'methods'             => WP_REST_Server::CREATABLE,
+            'callback'            => array( __CLASS__, 'upload_document_via_qr' ),
+            'permission_callback' => '__return_true',
+            'args'                => array(
+                'token' => array( 'required' => true, 'sanitize_callback' => 'sanitize_text_field' ),
+            ),
+        ) );
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -634,6 +644,81 @@ class Aura_Vehicle_Rest_Qr {
                 'message' => __( 'Retorno registrado correctamente.', 'aura-suite' ),
             ), 200 );
         }
+    }
+
+    /**
+     * POST /vehicles/qr/{token}/documents — sube comprobantes desde la vista QR móvil
+     * (prioriza Google Drive y usa almacenamiento local protegido como respaldo).
+     */
+    public static function upload_document_via_qr( WP_REST_Request $req ): WP_REST_Response {
+        global $wpdb;
+
+        if ( ! class_exists( 'Aura_Vehicle_Document_Manager' ) ) {
+            return new WP_REST_Response( array( 'message' => __( 'Gestor documental no disponible.', 'aura-suite' ) ), 500 );
+        }
+
+        $token = strtolower( sanitize_text_field( $req['token'] ) );
+        $vehicle = $wpdb->get_row( $wpdb->prepare(
+            "SELECT id, plate, status FROM {$wpdb->prefix}aura_vehicles WHERE qr_token = %s AND active = 1",
+            $token
+        ) );
+        if ( ! $vehicle ) {
+            return new WP_REST_Response( array( 'message' => __( 'Token QR no válido o vehículo inactivo.', 'aura-suite' ) ), 404 );
+        }
+
+        $body        = $req->get_body_params();
+        $trip_id     = absint( $body['trip_id'] ?? 0 );
+        $driver_name = sanitize_text_field( $body['driver_name'] ?? '' );
+
+        if ( $trip_id <= 0 ) {
+            return new WP_REST_Response( array( 'message' => __( 'Se requiere el ID de salida para adjuntar el comprobante.', 'aura-suite' ) ), 422 );
+        }
+
+        $trip = $wpdb->get_row( $wpdb->prepare(
+            "SELECT id, trip_type FROM {$wpdb->prefix}aura_vehicle_trips WHERE id = %d AND vehicle_id = %d AND deleted = 0 LIMIT 1",
+            $trip_id,
+            $vehicle->id
+        ) );
+        if ( ! $trip ) {
+            return new WP_REST_Response( array( 'message' => __( 'Salida no encontrada para este vehículo.', 'aura-suite' ) ), 404 );
+        }
+
+        if ( 'rental' === $trip->trip_type ) {
+            if ( ! is_user_logged_in() || ! self::can_manage_rental_return() ) {
+                return new WP_REST_Response( array( 'message' => __( 'Sin permisos para adjuntar comprobantes de Renta.', 'aura-suite' ) ), 403 );
+            }
+        }
+
+        $files = $req->get_file_params();
+        $file  = $files['file'] ?? null;
+        if ( ! $file || empty( $file['tmp_name'] ) ) {
+            return new WP_REST_Response( array( 'message' => __( 'No se recibió ningún archivo.', 'aura-suite' ) ), 422 );
+        }
+
+        $meta = array(
+            'category'      => $body['category'] ?? 'other',
+            'title'         => $body['title'] ?? '',
+            'document_date' => current_time( 'Y-m-d' ),
+            'amount'        => $body['amount'] ?? '',
+            'provider_name' => sanitize_text_field( $body['provider_name'] ?? '' ),
+            'trip_id'       => (int) $trip->id,
+            'description'   => $driver_name
+                ? sprintf( __( 'Comprobante subido vía QR móvil por: %s', 'aura-suite' ), $driver_name )
+                : __( 'Comprobante subido vía QR móvil', 'aura-suite' ),
+        );
+
+        $doc = Aura_Vehicle_Document_Manager::upload( (int) $vehicle->id, $file, $meta );
+        if ( is_wp_error( $doc ) ) {
+            return new WP_REST_Response( array( 'message' => $doc->get_error_message() ), 422 );
+        }
+
+        return new WP_REST_Response( array(
+            'id'             => (int) $doc->id,
+            'storage_driver' => $doc->storage_driver,
+            'message'        => ( 'google_drive' === $doc->storage_driver )
+                ? __( 'Comprobante subido a Google Drive.', 'aura-suite' )
+                : __( 'Comprobante guardado en almacenamiento local.', 'aura-suite' ),
+        ), 201 );
     }
 
     /** Genera un token hex de 32 chars verificando que no exista en wp_aura_vehicles */
