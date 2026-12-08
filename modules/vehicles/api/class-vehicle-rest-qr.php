@@ -126,6 +126,25 @@ class Aura_Vehicle_Rest_Qr {
         return current_user_can( 'aura_vehicles_edit' ) || current_user_can( 'manage_options' );
     }
 
+    /** Usuario autenticado autorizado para registrar salidas de Renta vía QR */
+    public static function can_create_rental(): bool {
+        return is_user_logged_in() && (
+            current_user_can( 'aura_vehicles_exits_create' )
+            || current_user_can( 'manage_options' )
+        );
+    }
+
+    /** Usuario autenticado autorizado para recibir / cerrar una Renta vía QR */
+    public static function can_manage_rental_return(): bool {
+        if ( ! is_user_logged_in() ) {
+            return false;
+        }
+        return current_user_can( 'aura_vehicles_exits_edit_all' )
+            || current_user_can( 'aura_vehicles_exits_edit_own' )
+            || current_user_can( 'aura_vehicles_km_update' )
+            || current_user_can( 'manage_options' );
+    }
+
     // ─────────────────────────────────────────────────────────────
     // CALLBACKS
     // ─────────────────────────────────────────────────────────────
@@ -284,6 +303,24 @@ class Aura_Vehicle_Rest_Qr {
             'other'      => __( 'Otro', 'aura-suite' ),
         );
 
+        $active_trip_data = null;
+        if ( $active_trip ) {
+            $is_rental_locked = ( 'rental' === $active_trip->trip_type ) && ! self::can_manage_rental_return();
+            $driver_label     = $active_trip->responsible_name ?: $active_trip->client_name;
+
+            $active_trip_data = array(
+                'id'                 => (int) $active_trip->id,
+                'trip_type'          => $active_trip->trip_type,
+                'is_rental_locked'   => $is_rental_locked,
+                'driver_name'        => $is_rental_locked ? null : $driver_label,
+                'responsible_name'   => $is_rental_locked ? null : $active_trip->responsible_name,
+                'client_name'        => $is_rental_locked ? null : $active_trip->client_name,
+                'departure_datetime' => $active_trip->departure_datetime,
+                'destination'        => $is_rental_locked ? null : $active_trip->destination,
+                'purpose'            => $is_rental_locked ? null : $active_trip->purpose,
+            );
+        }
+
         return new WP_REST_Response( array(
             'valid'      => true,
             'vehicle'    => array(
@@ -299,15 +336,7 @@ class Aura_Vehicle_Rest_Qr {
                 'mileage'   => (int) $vehicle->mileage,
                 'photo_url' => $photo_url,
             ),
-            'active_trip' => $active_trip ? array(
-                'id'                 => (int) $active_trip->id,
-                'trip_type'          => $active_trip->trip_type,
-                'responsible_name'   => $active_trip->responsible_name,
-                'client_name'        => $active_trip->client_name,
-                'departure_datetime' => $active_trip->departure_datetime,
-                'destination'        => $active_trip->destination,
-                'purpose'            => $active_trip->purpose,
-            ) : null,
+            'active_trip' => $active_trip_data,
         ), 200 );
     }
 
@@ -395,6 +424,22 @@ class Aura_Vehicle_Rest_Qr {
             $trip_type     = sanitize_text_field( $req->get_param( 'trip_type' ) ?? '' );
             if ( ! in_array( $trip_type, $allowed_types, true ) ) {
                 $trip_type = 'errand';
+            }
+
+            // Renta requiere usuario registrado autenticado y con permiso estándar de creación de salidas
+            if ( 'rental' === $trip_type ) {
+                if ( ! is_user_logged_in() ) {
+                    return new WP_REST_Response(
+                        array( 'message' => __( 'Debes iniciar sesión con tu cuenta registrada para registrar una salida de Renta.', 'aura-suite' ) ),
+                        401
+                    );
+                }
+                if ( ! self::can_create_rental() ) {
+                    return new WP_REST_Response(
+                        array( 'message' => __( 'Tu usuario no tiene permisos para registrar salidas de Renta.', 'aura-suite' ) ),
+                        403
+                    );
+                }
             }
 
             // Respetar bloqueo por mantenimiento vencido en salidas rental
@@ -518,6 +563,22 @@ class Aura_Vehicle_Rest_Qr {
 
             if ( ! $active_trip ) {
                 return new WP_REST_Response( array( 'message' => __( 'No se encontró salida activa para este vehículo.', 'aura-suite' ) ), 404 );
+            }
+
+            // Si el viaje activo es de Renta, solo personal autenticado y autorizado puede recibir/cerrar el vehículo
+            if ( 'rental' === $active_trip->trip_type ) {
+                if ( ! is_user_logged_in() ) {
+                    return new WP_REST_Response(
+                        array( 'message' => __( 'Este vehículo está en Renta activa. Debes iniciar sesión con un usuario autorizado para registrar su devolución.', 'aura-suite' ) ),
+                        401
+                    );
+                }
+                if ( ! self::can_manage_rental_return() ) {
+                    return new WP_REST_Response(
+                        array( 'message' => __( 'Tu cuenta no tiene permisos para recibir vehículos de Renta.', 'aura-suite' ) ),
+                        403
+                    );
+                }
             }
 
             $raw_mileage = $req->get_param( 'mileage' );

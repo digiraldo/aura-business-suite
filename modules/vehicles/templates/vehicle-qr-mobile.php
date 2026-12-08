@@ -67,9 +67,18 @@ $login_url_wp   = esc_url( set_url_scheme( admin_url( 'admin-ajax.php' ), $_sche
 $redirect_back  = esc_url( set_url_scheme( home_url( add_query_arg( 'vqr', get_query_var('vqr',''), '/' ) ), $_scheme ) );
 
 // WP user info if logged in
-$current_user      = wp_get_current_user();
-$logged_in         = is_user_logged_in();
-$user_display_name = $logged_in ? esc_html( $current_user->display_name ) : '';
+$current_user        = wp_get_current_user();
+$logged_in           = is_user_logged_in();
+$user_display_name   = $logged_in ? esc_html( $current_user->display_name ) : '';
+$can_rental_checkout = $logged_in && ( current_user_can( 'aura_vehicles_exits_create' ) || current_user_can( 'manage_options' ) );
+$can_rental_return   = $logged_in && (
+    current_user_can( 'aura_vehicles_exits_edit_all' )
+    || current_user_can( 'aura_vehicles_exits_edit_own' )
+    || current_user_can( 'aura_vehicles_km_update' )
+    || current_user_can( 'manage_options' )
+);
+$is_active_rental    = $has_active_trip && ( ( $vehicle['active_trip']['trip_type'] ?? '' ) === 'rental' );
+$is_rental_locked    = $is_active_rental && ! $can_rental_return;
 
 ?><!DOCTYPE html>
 <html lang="es">
@@ -768,6 +777,29 @@ body {
     padding: 8px 12px;
 }
 .login-error.show { display: block; }
+.trip-type-card.is-locked .trip-type-label {
+    opacity: 0.6;
+    border-style: dashed;
+    cursor: not-allowed;
+}
+.trip-type-lock-badge {
+    display: inline-block;
+    margin-top: 3px;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--warning);
+}
+.rental-lock-banner {
+    background: rgba(139,92,246,0.12);
+    border: 1.5px solid rgba(139,92,246,0.38);
+    border-radius: var(--radius-sm);
+    padding: 18px 16px;
+    text-align: center;
+    margin-bottom: 16px;
+}
+.rental-lock-banner .lock-icon { font-size: 32px; margin-bottom: 8px; }
+.rental-lock-banner h3 { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+.rental-lock-banner p { font-size: 13px; color: var(--text-muted); line-height: 1.45; }
 </style>
 </head>
 <body>
@@ -876,10 +908,20 @@ body {
         <?php if ( $has_active_trip ) : ?>
         <!-- Active trip indicator -->
         <div class="trip-indicator">
-            <span class="trip-icon">🚀</span>
+            <span class="trip-icon"><?php echo $is_active_rental ? '🔒' : '🚀'; ?></span>
             <div class="trip-text">
-                <strong><?php esc_html_e( 'Salida activa en curso', 'aura-suite' ); ?></strong>
-                <span><?php esc_html_e( 'Conductor:', 'aura-suite' ); ?> <?php echo esc_html( $vehicle['active_trip']['driver_name'] ?? __( 'Desconocido', 'aura-suite' ) ); ?></span>
+                <strong>
+                    <?php echo $is_active_rental
+                        ? esc_html__( 'Vehículo en Renta activa', 'aura-suite' )
+                        : esc_html__( 'Salida activa en curso', 'aura-suite' ); ?>
+                </strong>
+                <span>
+                    <?php if ( $is_rental_locked ) : ?>
+                        <?php esc_html_e( 'Solo personal autorizado con sesión iniciada puede registrar su devolución.', 'aura-suite' ); ?>
+                    <?php else : ?>
+                        <?php esc_html_e( 'Conductor:', 'aura-suite' ); ?> <?php echo esc_html( $vehicle['active_trip']['driver_name'] ?? __( 'Desconocido', 'aura-suite' ) ); ?>
+                    <?php endif; ?>
+                </span>
             </div>
         </div>
         <?php endif; ?>
@@ -916,6 +958,43 @@ body {
                     <div class="alert alert-error show">
                         ⚠️ <?php esc_html_e( 'Este vehículo no está disponible para uso en este momento.', 'aura-suite' ); ?>
                     </div>
+                <?php elseif ( $is_rental_locked ) : ?>
+
+                    <!-- Renta activa: bloqueado para visitantes o usuarios sin permiso de recepción -->
+                    <div class="rental-lock-banner">
+                        <div class="lock-icon">🔐</div>
+                        <h3><?php esc_html_e( 'Devolución restringida a personal autorizado', 'aura-suite' ); ?></h3>
+                        <p>
+                            <?php if ( $logged_in ) : ?>
+                                <?php esc_html_e( 'Tu cuenta no cuenta con permisos para recibir vehículos en Renta. Contacta al encargado de flota.', 'aura-suite' ); ?>
+                            <?php else : ?>
+                                <?php esc_html_e( 'Este vehículo se encuentra actualmente rentado. El arrendatario no puede cerrar la salida desde este QR; solo un usuario autorizado que haya iniciado sesión puede recibirlo.', 'aura-suite' ); ?>
+                            <?php endif; ?>
+                        </p>
+                    </div>
+
+                    <?php if ( ! $logged_in ) : ?>
+                    <div class="login-panel open" id="login-panel">
+                        <div class="login-panel-title">🔐 <?php esc_html_e( '¿Recibiendo el vehículo? Inicia sesión', 'aura-suite' ); ?></div>
+                        <input type="text"
+                               id="login-user"
+                               class="form-control"
+                               placeholder="<?php esc_attr_e( 'Usuario o correo electrónico', 'aura-suite' ); ?>"
+                               autocomplete="username"
+                               autocapitalize="none"
+                               spellcheck="false">
+                        <input type="password"
+                               id="login-pass"
+                               class="form-control"
+                               placeholder="<?php esc_attr_e( 'Contraseña', 'aura-suite' ); ?>"
+                               autocomplete="current-password">
+                        <button type="button" class="btn-login-submit" id="btn-login-submit" onclick="doWpLogin()">
+                            <span id="login-btn-text">→ <?php esc_html_e( 'Entrar para recibir vehículo', 'aura-suite' ); ?></span>
+                        </button>
+                        <div class="login-error" id="login-error"></div>
+                    </div>
+                    <?php endif; ?>
+
                 <?php else : ?>
 
                     <!-- Driver identity block -->
@@ -988,16 +1067,25 @@ body {
                     <div class="form-group">
                         <label class="form-label">🏷️ <?php esc_html_e( 'Tipo de salida', 'aura-suite' ); ?></label>
                         <div class="trip-type-grid" id="trip-type-grid">
-                            <label class="trip-type-card type-rental">
-                                <input type="radio" name="trip-type" value="rental" checked>
+                            <label class="trip-type-card type-rental <?php echo ! $can_rental_checkout ? 'is-locked' : ''; ?>"
+                                   <?php if ( ! $can_rental_checkout ) : ?>onclick="handleLockedRentalClick(event)"<?php endif; ?>>
+                                <input type="radio"
+                                       name="trip-type"
+                                       value="rental"
+                                       <?php echo $can_rental_checkout ? 'checked' : 'disabled'; ?>>
                                 <span class="trip-type-label">
-                                    <span class="trip-type-icon">💼</span>
+                                    <span class="trip-type-icon"><?php echo $can_rental_checkout ? '💼' : '🔒'; ?></span>
                                     <span class="trip-type-name"><?php esc_html_e( 'Renta', 'aura-suite' ); ?></span>
                                     <span class="trip-type-desc"><?php esc_html_e( 'Alquiler externo', 'aura-suite' ); ?></span>
+                                    <?php if ( ! $can_rental_checkout ) : ?>
+                                        <span class="trip-type-lock-badge">
+                                            <?php echo $logged_in ? esc_html__( 'Sin permiso', 'aura-suite' ) : esc_html__( 'Requiere sesión', 'aura-suite' ); ?>
+                                        </span>
+                                    <?php endif; ?>
                                 </span>
                             </label>
                             <label class="trip-type-card type-errand">
-                                <input type="radio" name="trip-type" value="errand">
+                                <input type="radio" name="trip-type" value="errand" <?php echo ! $can_rental_checkout ? 'checked' : ''; ?>>
                                 <span class="trip-type-label">
                                     <span class="trip-type-icon">📋</span>
                                     <span class="trip-type-name"><?php esc_html_e( 'Encargo', 'aura-suite' ); ?></span>
@@ -1199,6 +1287,21 @@ body {
         if (isOpen) {
             var el = document.getElementById('login-user');
             if (el) el.focus();
+        }
+    };
+
+    window.handleLockedRentalClick = function (e) {
+        if (e) e.preventDefault();
+        if (!IS_WP_USER) {
+            showMsg('error', <?php echo wp_json_encode( __( 'Las salidas de Renta requieren iniciar sesión con un usuario autorizado.', 'aura-suite' ) ); ?>);
+            var panel = document.getElementById('login-panel');
+            if (panel && !panel.classList.contains('open')) {
+                window.toggleLoginPanel();
+            } else if (panel) {
+                panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        } else {
+            showMsg('error', <?php echo wp_json_encode( __( 'Tu usuario no tiene permisos para registrar salidas de Renta.', 'aura-suite' ) ); ?>);
         }
     };
 

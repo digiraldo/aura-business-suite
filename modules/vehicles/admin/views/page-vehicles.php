@@ -680,14 +680,16 @@ $veh_cfg = wp_json_encode( array(
                     <span class="dashicons dashicons-clipboard" style="vertical-align:middle;"></span>
                     <?php esc_html_e( 'Copiar URL', 'aura-suite' ); ?>
                 </button>
-                <button type="button" id="aura-veh-qr-print" class="button aura-veh-qr-print-btn" title="<?php esc_attr_e( 'Genera una etiqueta lista para recortar y pegar en el tablero o colgar del vehículo', 'aura-suite' ); ?>">
+                <button type="button" id="aura-veh-qr-print" class="button aura-veh-qr-print-btn" title="<?php esc_attr_e( 'Genera una hoja tamaño Carta a color con varios tipos de etiquetas para recortar', 'aura-suite' ); ?>">
                     <span class="dashicons dashicons-printer" style="vertical-align:middle;"></span>
                     <?php esc_html_e( 'Imprimir etiqueta', 'aura-suite' ); ?>
                 </button>
+                <?php if ( $can_edit ) : ?>
                 <button type="button" id="aura-veh-qr-invalidate" class="button" style="color:#c00;">
                     <span class="dashicons dashicons-update" style="vertical-align:middle;"></span>
                     <?php esc_html_e( 'Regenerar QR', 'aura-suite' ); ?>
                 </button>
+                <?php endif; ?>
             </div>
         </div>
 

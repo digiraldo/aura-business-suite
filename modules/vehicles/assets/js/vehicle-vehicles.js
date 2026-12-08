@@ -1147,6 +1147,11 @@
         $modal.find( '#aura-veh-qr-actions' ).hide();
         $modal.find( '#aura-veh-qr-msg' ).hide();
         $modal.find( '#aura-veh-qr-generate' ).hide();
+        if ( ! CFG.canEdit ) {
+            $modal.find( '#aura-veh-qr-invalidate' ).hide();
+        } else {
+            $modal.find( '#aura-veh-qr-invalidate' ).show();
+        }
 
         openModal( '#aura-veh-modal-qr' );
 
@@ -1157,14 +1162,18 @@
             if ( res.has_qr ) {
                 renderQrCode( res.qr_token, res.qr_url );
             } else {
-                // Sin QR: mostrar botón generar
+                // Sin QR: mostrar botón generar solo si tiene permiso de edición
                 $modal.find( '#aura-veh-qr-empty' ).show();
-                $modal.find( '#aura-veh-qr-generate' ).show();
+                if ( CFG.canEdit ) {
+                    $modal.find( '#aura-veh-qr-generate' ).show();
+                }
             }
         } ).fail( function () {
             $modal.find( '#aura-veh-qr-loader' ).hide();
             $modal.find( '#aura-veh-qr-empty' ).show();
-            $modal.find( '#aura-veh-qr-generate' ).show();
+            if ( CFG.canEdit ) {
+                $modal.find( '#aura-veh-qr-generate' ).show();
+            }
         } );
     }
 
@@ -1263,8 +1272,9 @@
         } );
     } );
 
-    // Invalidar / regenerar QR
+    // Invalidar / regenerar QR (solo usuarios con permiso aura_vehicles_edit)
     $( document ).on( 'click', '#aura-veh-qr-invalidate', function () {
+        if ( ! CFG.canEdit ) { return; }
         if ( ! confirm( __( '¿Regenerar el QR? El código impreso anterior quedará inválido.', 'aura-suite' ) ) ) { return; }
         var vehicleId = $( '#aura-veh-qr-vehicle-id' ).val();
         var $btn = $( this ).prop( 'disabled', true ).text( '…' );
@@ -1301,7 +1311,7 @@
         }
     } );
 
-    // Imprimir QR — etiqueta lista para recortar y pegar/colgar en tablero
+    // Imprimir QR — Hoja Carta a todo color con múltiples formatos elegantes de etiquetas
     $( document ).on( 'click', '#aura-veh-qr-print', function () {
         var $img = $( '#aura-veh-qr-canvas img' ).first();
         if ( ! $img.length ) { return; }
@@ -1312,7 +1322,7 @@
         var url         = _qrUrl;
         var siteName    = document.title.replace( /[–—].*/, '' ).trim() || 'AURA';
 
-        // Preparar QR en alta resolución para impresión (evita pixelado al escalar)
+        // Preparar QR en alta resolución (1024×1024px) para impresión nítida en todas las etiquetas
         var qrCanvasEl = $( '#aura-veh-qr-canvas canvas' ).first().get( 0 );
         if ( qrCanvasEl ) {
             try {
@@ -1331,200 +1341,312 @@
         }
 
         // Extraer placa del nombre (formato «PLACA — Marca Modelo»)
-        var plateMatch = vehicleName.match( /^([A-Z0-9\-]+)\s*[–—]/ );
+        var plateMatch = vehicleName.match( /^([A-Z0-9\-]+)\s*[–—]\s*(.*)$/ );
         var plate      = plateMatch ? plateMatch[1] : vehicleName;
-        var fullName   = vehicleName;
+        var modelName  = ( plateMatch && plateMatch[2] ) ? plateMatch[2] : vehicleName;
 
-        var w = window.open( '', '_blank', 'width=820,height=640' );
+        var safePlate = escHtml( plate );
+        var safeModel = escHtml( modelName );
+        var safeSite  = escHtml( siteName );
+        var safeUrl   = escHtml( url );
+        var safeQr    = escHtml( printQrSrc );
+
+        function buildBoardCard() {
+            return '<div class="lbl-card">' +
+                '<div class="lbl-card-top">' +
+                    '<div class="lbl-card-brand">' +
+                        '<span class="lbl-pill">' + escHtml( __( 'CONTROL QR · FLOTA', 'aura-suite' ) ) + '</span>' +
+                        '<span class="lbl-site">' + safeSite + '</span>' +
+                    '</div>' +
+                    '<div class="lbl-plate-badge">' + safePlate + '</div>' +
+                '</div>' +
+                '<div class="lbl-card-body">' +
+                    '<div class="lbl-qr-frame"><img src="' + safeQr + '" alt="QR"></div>' +
+                    '<div class="lbl-card-info">' +
+                        '<div class="lbl-model">' + safeModel + '</div>' +
+                        '<div class="lbl-tip">📱 ' + escHtml( __( 'Escanea con tu celular para registrar salida o retorno.', 'aura-suite' ) ) + '</div>' +
+                        '<div class="lbl-url">' + safeUrl + '</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="lbl-card-foot">' +
+                    '<span>🚗 ' + escHtml( __( 'Tablero / Guantera', 'aura-suite' ) ) + '</span>' +
+                    '<span>✂ ' + escHtml( __( '85 × 54 mm', 'aura-suite' ) ) + '</span>' +
+                '</div>' +
+            '</div>';
+        }
+
+        function buildHangTag() {
+            return '<div class="lbl-hang">' +
+                '<div class="lbl-hang-head">' +
+                    '<div class="lbl-hole"></div>' +
+                    '<span class="lbl-hang-kicker">' + safeSite + '</span>' +
+                    '<div class="lbl-plate-badge lbl-plate-badge--lg">' + safePlate + '</div>' +
+                '</div>' +
+                '<div class="lbl-hang-body">' +
+                    '<div class="lbl-qr-frame"><img src="' + safeQr + '" alt="QR"></div>' +
+                    '<div class="lbl-model">' + safeModel + '</div>' +
+                    '<div class="lbl-tip">' + escHtml( __( 'Escanea para bitácora rápida', 'aura-suite' ) ) + '</div>' +
+                '</div>' +
+                '<div class="lbl-hang-foot">' + escHtml( __( 'Colgante Volante / Espejo', 'aura-suite' ) ) + '</div>' +
+            '</div>';
+        }
+
+        function buildWindshieldSticker() {
+            return '<div class="lbl-sticker">' +
+                '<div class="lbl-sticker-head">' +
+                    '<span class="lbl-sticker-tag">' + escHtml( __( 'ESCANEA AQUÍ', 'aura-suite' ) ) + '</span>' +
+                    '<span class="lbl-sticker-plate">' + safePlate + '</span>' +
+                '</div>' +
+                '<div class="lbl-sticker-qr"><img src="' + safeQr + '" alt="QR"></div>' +
+                '<div class="lbl-sticker-foot">' +
+                    '<strong>' + safeModel + '</strong>' +
+                    '<span>' + safeSite + ' · ' + escHtml( __( 'Parabrisas / Puerta', 'aura-suite' ) ) + '</span>' +
+                '</div>' +
+            '</div>';
+        }
+
+        function buildKeyFob() {
+            return '<div class="lbl-key">' +
+                '<div class="lbl-key-top">' +
+                    '<span class="lbl-hole lbl-hole--sm"></span>' +
+                    '<span class="lbl-key-plate">' + safePlate + '</span>' +
+                '</div>' +
+                '<div class="lbl-key-qr"><img src="' + safeQr + '" alt="QR"></div>' +
+                '<div class="lbl-key-foot">' + safeSite + '</div>' +
+            '</div>';
+        }
+
+        function buildVisorBanner() {
+            return '<div class="lbl-visor">' +
+                '<div class="lbl-visor-left">' +
+                    '<div class="lbl-visor-badges">' +
+                        '<span class="lbl-pill">' + safeSite + '</span>' +
+                        '<span class="lbl-plate-badge lbl-plate-badge--lg">' + safePlate + '</span>' +
+                    '</div>' +
+                    '<div class="lbl-visor-model">' + safeModel + '</div>' +
+                    '<div class="lbl-visor-steps">' +
+                        '<span><strong>1.</strong> ' + escHtml( __( 'Escanea el código QR', 'aura-suite' ) ) + '</span>' +
+                        '<span><strong>2.</strong> ' + escHtml( __( 'Registra salida o retorno', 'aura-suite' ) ) + '</span>' +
+                        '<span><strong>3.</strong> ' + escHtml( __( 'Renta requiere inicio de sesión', 'aura-suite' ) ) + '</span>' +
+                    '</div>' +
+                    '<div class="lbl-url">' + safeUrl + '</div>' +
+                '</div>' +
+                '<div class="lbl-visor-right">' +
+                    '<div class="lbl-qr-frame"><img src="' + safeQr + '" alt="QR"></div>' +
+                    '<span class="lbl-visor-caption">' + escHtml( __( 'Ficha Visera / Carpeta', 'aura-suite' ) ) + '</span>' +
+                '</div>' +
+            '</div>';
+        }
+
+        var w = window.open( '', '_blank', 'width=940,height=780' );
         if ( ! w ) { return; }
 
         w.document.write( '<!DOCTYPE html><html lang="es"><head>' +
             '<meta charset="UTF-8">' +
-            '<title>' + escHtml( sprintf( __( 'Etiqueta QR · %s', 'aura-suite' ), plate ) ) + '</title>' +
+            '<title>' + escHtml( sprintf( __( 'Etiquetas QR Carta · %s', 'aura-suite' ), plate ) ) + '</title>' +
             '<style>' +
 
-            /* ── Reset & base ─────────────────────────────── */
-            '*{box-sizing:border-box;margin:0;padding:0;}' +
-              'body{font-family:"Segoe UI",Arial,sans-serif;background:linear-gradient(180deg,#eef2f7 0%,#e2e8f0 100%);' +
-                  'display:flex;flex-direction:column;align-items:center;padding:18px 10px 10px;min-height:100vh;color:#0f172a;}' +
+            '*{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important;}' +
 
-            /* ── Toolbar de impresión (solo pantalla) ─────── */
-            '.print-toolbar{background:#0f172a;color:#fff;padding:10px 14px;border-radius:12px;' +
-                           'display:flex;align-items:center;gap:10px;margin-bottom:10px;width:100%;max-width:840px;' +
-                           'box-shadow:0 8px 24px rgba(15,23,42,.18);}' +
-            '.print-toolbar h1{font-size:14px;font-weight:700;flex:1;letter-spacing:.2px;}' +
-            '.print-toolbar .tip{font-size:11px;color:#cbd5e1;flex:2;}' +
-            '.print-btn{background:#0e7577;color:#fff;border:none;padding:8px 14px;border-radius:999px;' +
-                       'font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;}' +
-            '.print-btn:hover{background:#0b5d5f;}' +
-            '.print-btn svg{width:16px;height:16px;fill:currentColor;}' +
-
-            /* ── Hoja A4 simulada ─────────────────────────── */
-            '.page{background:#fff;width:210mm;max-width:100%;padding:5mm;' +
-                'border-radius:10px;box-shadow:0 8px 32px rgba(15,23,42,.18);}' +
-
-            /* ── Instrucciones (solo pantalla) ────────────── */
-            '.instructions{border:1px dashed #94a3b8;border-radius:8px;padding:8px 10px;' +
-                           'margin-bottom:8px;font-size:10px;color:#475569;line-height:1.45;background:#f8fafc;}' +
-            '.instructions strong{color:#1e293b;}' +
-
-            /* ── Grid de etiquetas ────────────────────────── */
-            '.labels-grid{display:grid;grid-template-columns:repeat(2,auto);justify-content:center;align-items:start;column-gap:3mm;row-gap:2mm;}' +
-
-            /* ── Etiqueta tarjeta (horizontal, tablero) ───── */
-            '.label-card{width:72mm;max-width:72mm;border:1px solid #334155;border-radius:8px;overflow:hidden;' +
-                         'display:flex;flex-direction:column;}' +
-            '.label-card-header{background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:#fff;padding:4px 6px;' +
-                                'display:flex;align-items:center;justify-content:space-between;}' +
-            '.label-card-header .brand{font-size:9px;font-weight:600;letter-spacing:.35px;opacity:.72;}' +
-            '.label-card-header .plate{font-size:14px;font-weight:800;letter-spacing:1px;}' +
-            '.label-card-body{display:flex;align-items:center;gap:5px;padding:4px 5px;background:#fff;}' +
-            '.label-card-body img{width:70px;height:70px;display:block;flex-shrink:0;}' +
-            '.label-card-info{flex:1;display:flex;flex-direction:column;gap:2px;}' +
-            '.label-card-info .veh-name{font-size:8.7px;font-weight:700;color:#1e293b;line-height:1.2;}' +
-            '.label-card-info .scan-tip{font-size:7.2px;color:#64748b;line-height:1.2;}' +
-            '.label-card-info .url-small{font-size:6.2px;color:#94a3b8;word-break:break-all;margin-top:1px;}' +
-            '.label-card-footer{background:#f1f5f9;padding:2px 5px;' +
-                                'display:flex;align-items:center;justify-content:space-between;}' +
-            '.label-card-footer .site{font-size:6.5px;color:#94a3b8;}' +
-            '.label-card-footer .cut-hint{font-size:6.5px;color:#94a3b8;font-style:italic;}' +
-
-            /* ── Etiqueta colgante (vertical, volante) ─────── */
-            '.label-hang{width:46mm;max-width:46mm;border:1px solid #334155;border-radius:8px;overflow:hidden;' +
-                         'display:flex;flex-direction:column;align-items:center;text-align:center;}' +
-            '.label-hang-hole{width:100%;background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);padding:5px 6px 4px;' +
-                              'display:flex;flex-direction:column;align-items:center;gap:4px;}' +
-            '.label-hang-hole .hole{width:11px;height:11px;border-radius:50%;background:#fff;border:1.3px solid #94a3b8;}' +
-            '.label-hang-hole .plate{font-size:15px;font-weight:800;letter-spacing:1px;color:#fff;}' +
-            '.label-hang-hole .brand{font-size:7px;font-weight:600;color:#94a3b8;letter-spacing:.3px;}' +
-            '.label-hang-body{padding:4px 5px;background:#fff;display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;}' +
-            '.label-hang-body img{width:98px;height:98px;display:block;image-rendering:crisp-edges;image-rendering:pixelated;}' +
-            '.label-hang-body .veh-name{font-size:8.5px;font-weight:700;color:#1e293b;line-height:1.15;}' +
-            '.label-hang-body .scan-tip{font-size:7px;color:#64748b;line-height:1.2;}' +
-            '.label-hang-body .url-small{font-size:6px;color:#94a3b8;word-break:break-all;}' +
-            '.label-hang-footer{background:#f1f5f9;width:100%;padding:2px 5px;font-size:6.3px;color:#94a3b8;text-align:center;}' +
-
-            /* ── Líneas de corte ──────────────────────────── */
-            '.cut-line{border:0;border-top:1px dashed #94a3b8;margin:2mm 0;position:relative;}' +
-            '.cut-line::before{content:"✂  ' + escHtml( __( 'recorte aquí', 'aura-suite' ) ) + '";position:absolute;top:-8px;left:50%;transform:translateX(-50%);' +
-                               'background:#fff;padding:0 5px;font-size:7px;color:#94a3b8;white-space:nowrap;}' +
-
-            /* ── Media print ──────────────────────────────── */
-            '@page{size:A4 portrait;margin:2mm;}' +
-            '@media print{' +
-                '.print-toolbar,.instructions{display:none!important;}' +
-                'body{background:#fff!important;padding:0;}' +
-                '.page{box-shadow:none;border-radius:0;padding:0.5mm;}' +
-                '.cut-line{border-top:1px dashed #aaa;}' +
+            ':root{' +
+                '--c1:#4f46e5;--c2:#7c3aed;--c3:#0ea5e9;--c-dark:#1e1b4b;' +
+                '--c-soft:#eef2ff;--c-border:#c7d2fe;--c-foot:#f8fafc;--c-badge:#fde047;--c-badge-txt:#1e1b4b;' +
+            '}' +
+            'body[data-theme="emerald"]{' +
+                '--c1:#059669;--c2:#0d9488;--c3:#10b981;--c-dark:#064e3b;' +
+                '--c-soft:#ecfdf5;--c-border:#a7f3d0;--c-foot:#f0fdfa;--c-badge:#fef08a;--c-badge-txt:#064e3b;' +
+            '}' +
+            'body[data-theme="ocean"]{' +
+                '--c1:#1d4ed8;--c2:#0284c7;--c3:#06b6d4;--c-dark:#0f172a;' +
+                '--c-soft:#eff6ff;--c-border:#bfdbfe;--c-foot:#f8fafc;--c-badge:#fde68a;--c-badge-txt:#0f172a;' +
             '}' +
 
-            '</style></head><body>' +
+            'body{font-family:"Inter","Segoe UI",Arial,sans-serif;background:linear-gradient(180deg,#e2e8f0 0%,#cbd5e1 100%);' +
+                'display:flex;flex-direction:column;align-items:center;padding:16px 12px 24px;min-height:100vh;color:#0f172a;}' +
 
-            /* ── Barra de herramientas ──────────────────────── */
+            /* ── Toolbar (solo pantalla) ─────────────────────── */
+            '.print-toolbar{background:#0f172a;color:#fff;padding:10px 14px;border-radius:12px;' +
+                'display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px;width:215.9mm;max-width:100%;' +
+                'box-shadow:0 10px 28px rgba(15,23,42,.24);}' +
+            '.print-toolbar h1{font-size:14px;font-weight:700;margin-right:auto;}' +
+            '.tb-group{display:flex;align-items:center;gap:6px;font-size:12px;color:#cbd5e1;}' +
+            '.tb-select{background:#1e293b;color:#fff;border:1px solid #334155;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer;}' +
+            '.print-btn{background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;border:none;padding:8px 16px;border-radius:999px;' +
+                'font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;box-shadow:0 4px 12px rgba(79,70,229,.35);}' +
+            '.print-btn:hover{filter:brightness(1.08);}' +
+            '.print-btn svg{width:15px;height:15px;fill:currentColor;}' +
+
+            /* ── Hoja Tamaño Carta (215.9mm × 279.4mm) ─────── */
+            '.page{background:#fff;width:215.9mm;min-height:267mm;max-width:100%;padding:6mm 7mm;' +
+                'border-radius:10px;box-shadow:0 12px 36px rgba(15,23,42,.18);display:flex;flex-direction:column;gap:4mm;}' +
+
+            '.sheet-banner{display:flex;justify-content:space-between;align-items:center;padding:5px 10px;' +
+                'background:var(--c-soft);border:1px solid var(--c-border);border-radius:8px;font-size:10px;color:#334155;}' +
+            '.sheet-banner strong{color:var(--c-dark);}' +
+
+            '.sec-block{display:flex;flex-direction:column;gap:2.5mm;}' +
+            '.sec-label{font-size:8.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:#64748b;' +
+                'display:flex;align-items:center;gap:6px;}' +
+            '.sec-label::after{content:"";flex:1;height:1px;border-top:1px dashed #cbd5e1;}' +
+
+            '.row-2{display:flex;justify-content:space-between;gap:5mm;flex-wrap:wrap;}' +
+            '.row-4{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;align-items:stretch;}' +
+            '.row-mix{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm;align-items:stretch;}' +
+
+            '.lbl-qr-frame{background:#fff;padding:4px;border-radius:8px;border:1px solid var(--c-border);box-shadow:0 2px 6px rgba(15,23,42,.08);display:inline-flex;align-items:center;justify-content:center;}' +
+            '.lbl-qr-frame img,.lbl-sticker-qr img,.lbl-key-qr img{display:block;image-rendering:crisp-edges;image-rendering:pixelated;}' +
+            '.lbl-pill{font-size:7px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;background:rgba(255,255,255,.18);color:#fff;padding:2px 6px;border-radius:999px;border:1px solid rgba(255,255,255,.28);}' +
+            '.lbl-plate-badge{background:var(--c-badge);color:var(--c-badge-txt);font-family:"Courier New",monospace;font-weight:900;' +
+                'font-size:12px;letter-spacing:1px;padding:2px 8px;border-radius:5px;border:1.5px solid rgba(15,23,42,.22);}' +
+            '.lbl-plate-badge--lg{font-size:13.5px;padding:3px 10px;}' +
+            '.lbl-hole{width:12px;height:12px;border-radius:50%;background:#fff;border:1.5px dashed #64748b;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);}' +
+            '.lbl-hole--sm{width:9px;height:9px;}' +
+
+            /* ── Tipo 1: Tarjeta Tablero / Guantera (85×54mm) ─ */
+            '.lbl-card{width:96mm;border:1.5px solid var(--c1);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;background:#fff;break-inside:avoid;}' +
+            '.lbl-card-top{background:linear-gradient(135deg,var(--c1) 0%,var(--c2) 100%);color:#fff;padding:6px 9px;display:flex;align-items:center;justify-content:space-between;gap:6px;}' +
+            '.lbl-card-brand{display:flex;flex-direction:column;gap:2px;}' +
+            '.lbl-site{font-size:8.5px;font-weight:700;opacity:.92;}' +
+            '.lbl-card-body{display:flex;align-items:center;gap:8px;padding:7px 9px;background:#fff;flex:1;}' +
+            '.lbl-card-body .lbl-qr-frame img{width:76px;height:76px;}' +
+            '.lbl-card-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}' +
+            '.lbl-model{font-size:9.5px;font-weight:800;color:#0f172a;line-height:1.2;}' +
+            '.lbl-tip{font-size:7.6px;color:#475569;line-height:1.25;}' +
+            '.lbl-url{font-size:6.3px;color:var(--c1);word-break:break-all;font-weight:600;}' +
+            '.lbl-card-foot{background:var(--c-foot);border-top:1px solid var(--c-border);padding:3px 9px;display:flex;justify-content:space-between;font-size:7px;font-weight:600;color:#475569;}' +
+
+            /* ── Tipo 2: Colgante Volante / Espejo ──────────── */
+            '.lbl-hang{border:1.5px solid var(--c2);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;background:#fff;break-inside:avoid;}' +
+            '.lbl-hang-head{width:100%;background:linear-gradient(160deg,var(--c-dark) 0%,var(--c1) 60%,var(--c2) 100%);color:#fff;padding:6px 6px 7px;display:flex;flex-direction:column;align-items:center;gap:4px;}' +
+            '.lbl-hang-kicker{font-size:7px;font-weight:700;letter-spacing:.5px;opacity:.9;text-transform:uppercase;}' +
+            '.lbl-hang-body{padding:7px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;justify-content:center;}' +
+            '.lbl-hang-body .lbl-qr-frame img{width:84px;height:84px;}' +
+            '.lbl-hang-foot{width:100%;background:var(--c-soft);border-top:1px solid var(--c-border);padding:3px 6px;font-size:6.8px;font-weight:700;color:var(--c-dark);}' +
+
+            /* ── Tipo 3: Sticker Cuadrado Parabrisas ────────── */
+            '.lbl-sticker{border:2px solid var(--c1);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;align-items:center;text-align:center;background:linear-gradient(180deg,var(--c-soft) 0%,#fff 45%);break-inside:avoid;}' +
+            '.lbl-sticker-head{width:100%;background:linear-gradient(90deg,var(--c1),var(--c3));color:#fff;padding:5px 7px;display:flex;align-items:center;justify-content:space-between;gap:4px;}' +
+            '.lbl-sticker-tag{font-size:7px;font-weight:800;letter-spacing:.5px;}' +
+            '.lbl-sticker-plate{font-family:"Courier New",monospace;font-size:11px;font-weight:900;background:#fff;color:var(--c-dark);padding:1px 6px;border-radius:4px;}' +
+            '.lbl-sticker-qr{margin:7px auto 5px;background:#fff;padding:5px;border-radius:10px;border:1.5px solid var(--c-border);}' +
+            '.lbl-sticker-qr img{width:88px;height:88px;}' +
+            '.lbl-sticker-foot{width:100%;padding:4px 6px 6px;display:flex;flex-direction:column;gap:1px;}' +
+            '.lbl-sticker-foot strong{font-size:8.2px;color:#0f172a;}' +
+            '.lbl-sticker-foot span{font-size:6.7px;color:#475569;}' +
+
+            /* ── Tipo 4: Mini Etiqueta Llavero ──────────────── */
+            '.lbl-key{border:1.5px dashed var(--c1);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;align-items:center;background:#fff;break-inside:avoid;}' +
+            '.lbl-key-top{width:100%;background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;padding:4px 6px;display:flex;align-items:center;justify-content:center;gap:5px;}' +
+            '.lbl-key-plate{font-family:"Courier New",monospace;font-size:10.5px;font-weight:900;letter-spacing:.6px;}' +
+            '.lbl-key-qr{padding:5px;background:#fff;}' +
+            '.lbl-key-qr img{width:64px;height:64px;}' +
+            '.lbl-key-foot{width:100%;background:var(--c-soft);border-top:1px solid var(--c-border);text-align:center;font-size:6.5px;font-weight:700;color:var(--c-dark);padding:2px 4px;}' +
+
+            /* ── Tipo 5: Ficha Panorámica Visera / Carpeta ──── */
+            '.lbl-visor{width:100%;border:1.5px solid var(--c-dark);border-radius:10px;overflow:hidden;display:flex;align-items:stretch;background:linear-gradient(125deg,var(--c-dark) 0%,var(--c1) 58%,var(--c2) 100%);color:#fff;break-inside:avoid;}' +
+            '.lbl-visor-left{flex:1;padding:8px 12px;display:flex;flex-direction:column;justify-content:center;gap:4px;}' +
+            '.lbl-visor-badges{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}' +
+            '.lbl-visor-model{font-size:12px;font-weight:800;letter-spacing:.2px;}' +
+            '.lbl-visor-steps{display:flex;flex-wrap:wrap;gap:8px;font-size:7.8px;color:#e2e8f0;margin-top:2px;}' +
+            '.lbl-visor-steps strong{color:var(--c-badge);}' +
+            '.lbl-visor .lbl-url{color:#e0e7ff;font-size:6.8px;margin-top:2px;}' +
+            '.lbl-visor-right{background:rgba(255,255,255,.12);padding:7px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-left:1px solid rgba(255,255,255,.18);}' +
+            '.lbl-visor-right .lbl-qr-frame img{width:76px;height:76px;}' +
+            '.lbl-visor-caption{font-size:6.8px;font-weight:700;color:#fff;opacity:.92;}' +
+
+            '.is-hidden{display:none!important;}' +
+
+            '@page{size:letter portrait;margin:4mm;}' +
+            '@media print{' +
+                '.print-toolbar,.sheet-banner{display:none!important;}' +
+                'body{background:#fff!important;padding:0;min-height:0;}' +
+                '.page{box-shadow:none;border-radius:0;padding:1mm 2mm;width:100%;min-height:0;}' +
+            '}' +
+
+            '</style></head><body data-theme="indigo">' +
+
             '<div class="print-toolbar">' +
-                '<h1>' + escHtml( sprintf( __( 'Etiqueta QR · %s', 'aura-suite' ), plate ) ) + '</h1>' +
-                '<span class="tip">' + escHtml( __( 'Diseño optimizado para recorte rápido con márgenes mínimos.', 'aura-suite' ) ) + '</span>' +
+                '<h1>' + escHtml( sprintf( __( 'Etiquetas QR Carta · %s', 'aura-suite' ), plate ) ) + '</h1>' +
+                '<label class="tb-group">' + escHtml( __( 'Color:', 'aura-suite' ) ) +
+                    '<select class="tb-select" onchange="document.body.setAttribute(\'data-theme\',this.value)">' +
+                        '<option value="indigo">' + escHtml( __( 'Índigo / Violeta (Aura)', 'aura-suite' ) ) + '</option>' +
+                        '<option value="emerald">' + escHtml( __( 'Esmeralda / Teal', 'aura-suite' ) ) + '</option>' +
+                        '<option value="ocean">' + escHtml( __( 'Azul Ejecutivo', 'aura-suite' ) ) + '</option>' +
+                    '</select>' +
+                '</label>' +
+                '<label class="tb-group">' + escHtml( __( 'Diseño:', 'aura-suite' ) ) +
+                    '<select class="tb-select" id="layout-mode" onchange="switchLayout(this.value)">' +
+                        '<option value="all">' + escHtml( __( 'Hoja Mixta Completa (Carta)', 'aura-suite' ) ) + '</option>' +
+                        '<option value="cards">' + escHtml( __( 'Solo Tablero / Guantera (6×)', 'aura-suite' ) ) + '</option>' +
+                        '<option value="hangs">' + escHtml( __( 'Solo Colgantes y Stickers (8×)', 'aura-suite' ) ) + '</option>' +
+                        '<option value="keys">' + escHtml( __( 'Solo Mini Llaveros (12×)', 'aura-suite' ) ) + '</option>' +
+                    '</select>' +
+                '</label>' +
                 '<button class="print-btn" onclick="window.print()">' +
                     '<svg viewBox="0 0 24 24"><path d="M6 9V2h12v7H6zm-1 3h14a1 1 0 0 1 1 1v5h-3v3H7v-3H4v-5a1 1 0 0 1 1-1zm11 6v-3H8v3h8z"/></svg>' +
-                    escHtml( __( 'Imprimir ahora', 'aura-suite' ) ) +
+                    escHtml( __( 'Imprimir Carta', 'aura-suite' ) ) +
                 '</button>' +
             '</div>' +
 
-            /* ── Hoja ───────────────────────────────────────── */
             '<div class="page">' +
-
-                /* Instrucciones */
-                '<div class="instructions">' +
-                    '<strong>' + escHtml( __( 'Instrucciones:', 'aura-suite' ) ) + '</strong> ' +
-                    escHtml( __( 'Imprima en papel normal o etiqueta autoadhesiva ·', 'aura-suite' ) ) + ' ' +
-                    escHtml( __( 'Recorte por la línea punteada ·', 'aura-suite' ) ) + ' ' +
-                    '<strong>' + escHtml( __( 'Tarjeta (izq.)', 'aura-suite' ) ) + '</strong>: ' + escHtml( __( 'pegue en el tablero o guantera ·', 'aura-suite' ) ) + ' ' +
-                    '<strong>' + escHtml( __( 'Colgante (der.)', 'aura-suite' ) ) + '</strong>: ' + escHtml( __( 'perfore el círculo y use con hilo o plástico de llave.', 'aura-suite' ) ) +
+                '<div class="sheet-banner">' +
+                    '<span><strong>' + escHtml( __( 'Formato Carta (8.5" × 11"):', 'aura-suite' ) ) + '</strong> ' + escHtml( __( 'Activa «Gráficos de fondo / Background graphics» en el diálogo de impresión para imprimir los colores completos.', 'aura-suite' ) ) + '</span>' +
+                    '<span><strong>' + safePlate + '</strong></span>' +
                 '</div>' +
 
-                /* Grid: tarjeta + colgante */
-                '<div class="labels-grid">' +
-
-                    /* ── Tarjeta (tablero) ─── */
-                    '<div class="label-card">' +
-                        '<div class="label-card-header">' +
-                            '<span class="brand">' + escHtml( __( 'VEHÍCULO', 'aura-suite' ) ) + '</span>' +
-                            '<span class="plate">' + plate + '</span>' +
-                        '</div>' +
-                        '<div class="label-card-body">' +
-                            '<img src="' + printQrSrc + '" alt="QR">' +
-                            '<div class="label-card-info">' +
-                                '<span class="veh-name">' + fullName + '</span>' +
-                                '<span class="scan-tip">📱 ' + escHtml( __( 'Escanea el QR con tu celular para registrar salidas y retornos.', 'aura-suite' ) ) + '</span>' +
-                                '<span class="url-small">' + url + '</span>' +
-                            '</div>' +
-                        '</div>' +
-                        '<div class="label-card-footer">' +
-                            '<span class="site">' + siteName + '</span>' +
-                            '<span class="cut-hint">✂ ' + escHtml( __( 'recorte y pegue en tablero', 'aura-suite' ) ) + '</span>' +
-                        '</div>' +
+                '<div id="preset-all">' +
+                    '<div class="sec-block">' +
+                        '<div class="sec-label">✂ ' + escHtml( __( 'Tarjetas para Tablero / Guantera (85 × 54 mm)', 'aura-suite' ) ) + '</div>' +
+                        '<div class="row-2">' + buildBoardCard() + buildBoardCard() + '</div>' +
                     '</div>' +
-
-                    /* ── Colgante (volante/llavero) ─── */
-                    '<div class="label-hang">' +
-                        '<div class="label-hang-hole">' +
-                            '<div class="hole"></div>' +
-                            '<span class="plate">' + plate + '</span>' +
-                            '<span class="brand">' + escHtml( __( 'VEHÍCULO', 'aura-suite' ) ) + '</span>' +
-                        '</div>' +
-                        '<div class="label-hang-body">' +
-                            '<img src="' + printQrSrc + '" alt="QR">' +
-                            '<span class="veh-name">' + fullName + '</span>' +
-                            '<span class="scan-tip">📱 ' + escHtml( __( 'Escanea para registrar salidas / retornos', 'aura-suite' ) ) + '</span>' +
-                            '<span class="url-small">' + url + '</span>' +
-                        '</div>' +
-                        '<div class="label-hang-footer">' + siteName + ' · ' + escHtml( __( 'Perfore el círculo para colgar', 'aura-suite' ) ) + '</div>' +
+                    '<div class="sec-block" style="margin-top:3mm;">' +
+                        '<div class="sec-label">✂ ' + escHtml( __( 'Colgantes (Volante / Espejo) y Stickers (Parabrisas / Puerta)', 'aura-suite' ) ) + '</div>' +
+                        '<div class="row-mix">' + buildHangTag() + buildWindshieldSticker() + buildHangTag() + buildWindshieldSticker() + '</div>' +
                     '</div>' +
-
-                '</div>' + /* /labels-grid */
-
-                /* Línea de corte */
-                '<hr class="cut-line">' +
-
-                /* Segunda fila: 2 tarjetas extra para no desperdiciar papel */
-                '<div class="labels-grid">' +
-                    '<div class="label-card">' +
-                        '<div class="label-card-header">' +
-                            '<span class="brand">' + escHtml( __( 'VEHÍCULO', 'aura-suite' ) ) + '</span>' +
-                            '<span class="plate">' + plate + '</span>' +
-                        '</div>' +
-                        '<div class="label-card-body">' +
-                            '<img src="' + imgSrc + '" alt="QR">' +
-                            '<div class="label-card-info">' +
-                                '<span class="veh-name">' + fullName + '</span>' +
-                                '<span class="scan-tip">📱 ' + escHtml( __( 'Escanea el QR con tu celular para registrar salidas y retornos.', 'aura-suite' ) ) + '</span>' +
-                                '<span class="url-small">' + url + '</span>' +
-                            '</div>' +
-                        '</div>' +
-                        '<div class="label-card-footer">' +
-                            '<span class="site">' + siteName + '</span>' +
-                            '<span class="cut-hint">✂ ' + escHtml( __( 'recorte y pegue en tablero', 'aura-suite' ) ) + '</span>' +
-                        '</div>' +
+                    '<div class="sec-block" style="margin-top:3mm;">' +
+                        '<div class="sec-label">✂ ' + escHtml( __( 'Mini Etiquetas para Llaveros / Duplicados', 'aura-suite' ) ) + '</div>' +
+                        '<div class="row-4">' + buildKeyFob() + buildKeyFob() + buildKeyFob() + buildKeyFob() + '</div>' +
                     '</div>' +
-                    '<div class="label-hang">' +
-                        '<div class="label-hang-hole">' +
-                            '<div class="hole"></div>' +
-                            '<span class="plate">' + plate + '</span>' +
-                            '<span class="brand">' + escHtml( __( 'VEHÍCULO', 'aura-suite' ) ) + '</span>' +
-                        '</div>' +
-                        '<div class="label-hang-body">' +
-                            '<img src="' + imgSrc + '" alt="QR">' +
-                            '<span class="veh-name">' + fullName + '</span>' +
-                            '<span class="scan-tip">📱 ' + escHtml( __( 'Escanea para registrar salidas / retornos', 'aura-suite' ) ) + '</span>' +
-                            '<span class="url-small">' + url + '</span>' +
-                        '</div>' +
-                        '<div class="label-hang-footer">' + siteName + ' · ' + escHtml( __( 'Perfore el círculo para colgar', 'aura-suite' ) ) + '</div>' +
+                    '<div class="sec-block" style="margin-top:3mm;">' +
+                        '<div class="sec-label">✂ ' + escHtml( __( 'Ficha Ejecutiva Panorámica (Visera / Carpeta de Documentos)', 'aura-suite' ) ) + '</div>' +
+                        buildVisorBanner() +
                     '</div>' +
-                '</div>' + /* /labels-grid 2 */
+                '</div>' +
 
-            '</div>' + /* /page */
+                '<div id="preset-cards" class="is-hidden">' +
+                    '<div class="sec-label">✂ ' + escHtml( __( 'Tarjetas Tablero / Guantera (6 unidades en hoja Carta)', 'aura-suite' ) ) + '</div>' +
+                    '<div class="row-2" style="row-gap:5mm;margin-top:2mm;">' +
+                        buildBoardCard() + buildBoardCard() + buildBoardCard() + buildBoardCard() + buildBoardCard() + buildBoardCard() +
+                    '</div>' +
+                '</div>' +
 
-            '<script>window.onload=function(){window.print();}<\/script>' +
+                '<div id="preset-hangs" class="is-hidden">' +
+                    '<div class="sec-label">✂ ' + escHtml( __( 'Colgantes y Stickers (8 unidades en hoja Carta)', 'aura-suite' ) ) + '</div>' +
+                    '<div class="row-mix" style="row-gap:5mm;margin-top:2mm;">' +
+                        buildHangTag() + buildWindshieldSticker() + buildHangTag() + buildWindshieldSticker() +
+                        buildHangTag() + buildWindshieldSticker() + buildHangTag() + buildWindshieldSticker() +
+                    '</div>' +
+                '</div>' +
+
+                '<div id="preset-keys" class="is-hidden">' +
+                    '<div class="sec-label">✂ ' + escHtml( __( 'Mini Etiquetas para Llaveros (12 unidades en hoja Carta)', 'aura-suite' ) ) + '</div>' +
+                    '<div class="row-4" style="row-gap:5mm;margin-top:2mm;">' +
+                        buildKeyFob() + buildKeyFob() + buildKeyFob() + buildKeyFob() +
+                        buildKeyFob() + buildKeyFob() + buildKeyFob() + buildKeyFob() +
+                        buildKeyFob() + buildKeyFob() + buildKeyFob() + buildKeyFob() +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
+
+            '<script>' +
+                'function switchLayout(mode){' +
+                    '["all","cards","hangs","keys"].forEach(function(k){' +
+                        'var el=document.getElementById("preset-"+k);' +
+                        'if(el){el.classList.toggle("is-hidden",k!==mode);}' +
+                    '});' +
+                '}' +
+                'window.onload=function(){setTimeout(function(){window.print();},250);};' +
+            '<\/script>' +
             '</body></html>'
         );
         w.document.close();
