@@ -32,6 +32,9 @@ class Aura_Vehicle_Rest_Settings {
         'aura_vehicles_fin_income_category_id'  => array( 'type' => 'int',     'default' => 0 ),
         'aura_vehicles_fin_expense_category_id' => array( 'type' => 'int',     'default' => 0 ),
         'aura_vehicles_fin_sync_trip_expenses'  => array( 'type' => 'bool',    'default' => false ),
+        // Expediente Digital / Google Drive
+        'aura_vehicles_use_google_drive'        => array( 'type' => 'bool',    'default' => true ),
+        'aura_vehicles_drive_folder_name'       => array( 'type' => 'string',  'default' => 'Vehículos' ),
     );
 
     // ------------------------------------------------------------------
@@ -251,6 +254,9 @@ class Aura_Vehicle_Rest_Settings {
             'aura_vehicles_fin_income_category_id'   => array( 'type' => 'integer', 'sanitize_callback' => 'absint' ),
             'aura_vehicles_fin_expense_category_id'  => array( 'type' => 'integer', 'sanitize_callback' => 'absint' ),
             'aura_vehicles_fin_sync_trip_expenses'   => array( 'type' => 'boolean' ),
+            // Expediente Digital / Google Drive
+            'aura_vehicles_use_google_drive'         => array( 'type' => 'boolean' ),
+            'aura_vehicles_drive_folder_name'        => array( 'type' => 'string',  'sanitize_callback' => 'sanitize_text_field' ),
         );
     }
 }

@@ -33,6 +33,8 @@ class Aura_Vehicle_Bundle {
         'aura_vehicles_fin_income_category_id',
         'aura_vehicles_fin_expense_category_id',
         'aura_vehicles_fin_sync_trip_expenses',
+        'aura_vehicles_use_google_drive',
+        'aura_vehicles_drive_folder_name',
     );
 
     /**
@@ -52,7 +54,7 @@ class Aura_Vehicle_Bundle {
         $providers[ self::PROVIDER_ID ] = array(
             'id'               => self::PROVIDER_ID,
             'label'            => __( 'Vehículos y Flota', 'aura-suite' ),
-            'description'      => __( 'Flota completa, QR, historial de salidas/mantenimientos, áreas asignadas, catálogos, bitácora, ajustes y fotos.', 'aura-suite' ),
+            'description'      => __( 'Flota completa, QR, historial de salidas/mantenimientos, áreas asignadas, catálogos, bitácora, ajustes, fotos y expediente digital (Drive/Local).', 'aura-suite' ),
             'icon'             => '🚗',
             'required_cap'     => 'aura_vehicles_settings',
             'dependencies'     => array( 'areas', 'users' ),
@@ -79,6 +81,7 @@ class Aura_Vehicle_Bundle {
         $t_trips    = $wpdb->prefix . 'aura_vehicle_trips';
         $t_cats     = $wpdb->prefix . 'aura_vehicle_catalogs';
         $t_audit    = $wpdb->prefix . 'aura_vehicle_audit';
+        $t_docs     = $wpdb->prefix . 'aura_vehicle_documents';
         $t_areas    = $wpdb->prefix . 'aura_areas';
         $t_contacts = $wpdb->prefix . 'aura_contacts';
 
@@ -203,6 +206,30 @@ class Aura_Vehicle_Bundle {
             }
         }
 
+        // 5b. Expediente digital / Comprobantes (descarga desde Drive o disco local para que el .ZIP sea autónomo)
+        $documents = array();
+        if ( $wpdb->get_var( "SHOW TABLES LIKE '{$t_docs}'" ) === $t_docs ) {
+            $rows = $wpdb->get_results( "SELECT * FROM `{$t_docs}` ORDER BY id ASC", ARRAY_A ) ?: array();
+            foreach ( $rows as $r ) {
+                $doc_id = (int) $r['id'];
+                $r['uploaded_by_login'] = $resolve_login( (int) ( $r['uploaded_by'] ?? 0 ) );
+                $r['document_zip_path'] = '';
+
+                if ( class_exists( 'Aura_Vehicle_Document_Manager' ) ) {
+                    $bytes = Aura_Vehicle_Document_Manager::read_document_bytes( $r );
+                    if ( false !== $bytes && '' !== $bytes ) {
+                        $safe_orig = sanitize_file_name( (string) ( $r['original_filename'] ?: ( 'doc-' . $doc_id ) ) );
+                        $zip_path  = "media/modules/vehicles/documents/doc_{$doc_id}_{$safe_orig}";
+                        if ( $zip->addFromString( $zip_path, $bytes ) ) {
+                            $r['document_zip_path'] = $zip_path;
+                            $media_count++;
+                        }
+                    }
+                }
+                $documents[] = $r;
+            }
+        }
+
         // 6. Opciones de configuración
         $settings = array();
         foreach ( self::$option_keys as $opt_key ) {
@@ -213,10 +240,11 @@ class Aura_Vehicle_Bundle {
         }
 
         $summary_counts = array(
-            'vehicles' => array( 'label' => __( 'Vehículos', 'aura-suite' ), 'count' => count( $vehicles ) ),
-            'trips'    => array( 'label' => __( 'Salidas', 'aura-suite' ),   'count' => count( $trips ) ),
-            'catalogs' => array( 'label' => __( 'Catálogos', 'aura-suite' ), 'count' => count( $catalogs ) ),
-            'audit'    => array( 'label' => __( 'Auditoría', 'aura-suite' ), 'count' => count( $audit ) ),
+            'vehicles'  => array( 'label' => __( 'Vehículos', 'aura-suite' ),    'count' => count( $vehicles ) ),
+            'trips'     => array( 'label' => __( 'Salidas', 'aura-suite' ),      'count' => count( $trips ) ),
+            'documents' => array( 'label' => __( 'Comprobantes', 'aura-suite' ), 'count' => count( $documents ) ),
+            'catalogs'  => array( 'label' => __( 'Catálogos', 'aura-suite' ),    'count' => count( $catalogs ) ),
+            'audit'     => array( 'label' => __( 'Auditoría', 'aura-suite' ),    'count' => count( $audit ) ),
         );
 
         return array(
@@ -230,6 +258,7 @@ class Aura_Vehicle_Bundle {
                 'vehicles'      => $vehicles,
                 'vehicle_areas' => $vehicle_areas,
                 'trips'         => $trips,
+                'documents'     => $documents,
                 'catalogs'      => $catalogs,
                 'audit'         => $audit,
                 'settings'      => $settings,
@@ -247,6 +276,7 @@ class Aura_Vehicle_Bundle {
     public static function inspect( array $payload, string $extract_dir ): array {
         $veh_cnt   = count( $payload['vehicles'] ?? array() );
         $trip_cnt  = count( $payload['trips'] ?? array() );
+        $doc_cnt   = count( $payload['documents'] ?? array() );
         $cat_cnt   = count( $payload['catalogs'] ?? array() );
         $audit_cnt = count( $payload['audit'] ?? array() );
         $photo_cnt = 0;
@@ -259,13 +289,19 @@ class Aura_Vehicle_Bundle {
                 $photo_cnt += count( $v['gallery_media_paths'] );
             }
         }
+        foreach ( ( $payload['documents'] ?? array() ) as $doc ) {
+            if ( ! empty( $doc['document_zip_path'] ) && file_exists( $extract_dir . '/' . ltrim( $doc['document_zip_path'], '/\\' ) ) ) {
+                $photo_cnt++;
+            }
+        }
 
         return array(
-            'vehicles' => array( 'label' => __( 'Vehículos', 'aura-suite' ), 'count' => $veh_cnt ),
-            'trips'    => array( 'label' => __( 'Salidas', 'aura-suite' ),   'count' => $trip_cnt ),
-            'catalogs' => array( 'label' => __( 'Catálogos', 'aura-suite' ), 'count' => $cat_cnt ),
-            'audit'    => array( 'label' => __( 'Auditoría', 'aura-suite' ), 'count' => $audit_cnt ),
-            'photos'   => array( 'label' => __( 'Fotos', 'aura-suite' ),     'count' => $photo_cnt ),
+            'vehicles'  => array( 'label' => __( 'Vehículos', 'aura-suite' ),      'count' => $veh_cnt ),
+            'trips'     => array( 'label' => __( 'Salidas', 'aura-suite' ),        'count' => $trip_cnt ),
+            'documents' => array( 'label' => __( 'Comprobantes', 'aura-suite' ),   'count' => $doc_cnt ),
+            'catalogs'  => array( 'label' => __( 'Catálogos', 'aura-suite' ),      'count' => $cat_cnt ),
+            'audit'     => array( 'label' => __( 'Auditoría', 'aura-suite' ),      'count' => $audit_cnt ),
+            'photos'    => array( 'label' => __( 'Archivos/Fotos', 'aura-suite' ), 'count' => $photo_cnt ),
         );
     }
 
@@ -293,21 +329,24 @@ class Aura_Vehicle_Bundle {
         $t_trips    = $wpdb->prefix . 'aura_vehicle_trips';
         $t_cats     = $wpdb->prefix . 'aura_vehicle_catalogs';
         $t_audit    = $wpdb->prefix . 'aura_vehicle_audit';
+        $t_docs     = $wpdb->prefix . 'aura_vehicle_documents';
         $t_areas    = $wpdb->prefix . 'aura_areas';
         $t_contacts = $wpdb->prefix . 'aura_contacts';
 
         $stats = array(
-            'label'            => __( 'Vehículos y Flota', 'aura-suite' ),
-            'vehicles_created' => 0,
-            'vehicles_updated' => 0,
-            'trips_imported'   => 0,
-            'catalogs_synced'  => 0,
-            'audit_imported'   => 0,
-            'images'           => 0,
+            'label'              => __( 'Vehículos y Flota', 'aura-suite' ),
+            'vehicles_created'   => 0,
+            'vehicles_updated'   => 0,
+            'trips_imported'     => 0,
+            'documents_imported' => 0,
+            'catalogs_synced'    => 0,
+            'audit_imported'     => 0,
+            'images'             => 0,
         );
 
         // Si el modo es 'replace', vaciar primero las tablas de Vehículos en orden seguro
         if ( 'replace' === $mode ) {
+            $wpdb->query( "DELETE FROM `{$t_docs}`" );
             $wpdb->query( "DELETE FROM `{$t_audit}`" );
             $wpdb->query( "DELETE FROM `{$t_trips}`" );
             $wpdb->query( "DELETE FROM `{$t_var}`" );
@@ -653,6 +692,103 @@ class Aura_Vehicle_Bundle {
             }
         }
 
+        // 4b. Restaurar expediente digital y comprobantes (sube a Google Drive si está listo o guarda local protegido)
+        foreach ( ( $payload['documents'] ?? array() ) as $doc ) {
+            $old_vid = (int) ( $doc['vehicle_id'] ?? 0 );
+            $new_vid = $vehicle_old_to_new[ $old_vid ] ?? 0;
+            if ( ! $new_vid ) {
+                continue;
+            }
+
+            $old_tid     = ! empty( $doc['trip_id'] ) ? (int) $doc['trip_id'] : 0;
+            $new_trip_id = ( $old_tid > 0 && isset( $trip_old_to_new[ $old_tid ] ) ) ? (int) $trip_old_to_new[ $old_tid ] : null;
+
+            $orig_fn  = sanitize_file_name( (string) ( $doc['original_filename'] ?? 'documento' ) );
+            $title    = sanitize_text_field( (string) ( $doc['title'] ?? $orig_fn ) );
+            $doc_date = sanitize_text_field( (string) ( $doc['document_date'] ?? '' ) );
+            $drive_id = sanitize_text_field( (string) ( $doc['drive_file_id'] ?? '' ) );
+
+            if ( 'merge' === $mode ) {
+                $dup_doc = 0;
+                if ( $drive_id ) {
+                    $dup_doc = (int) $wpdb->get_var( $wpdb->prepare(
+                        "SELECT id FROM `{$t_docs}` WHERE vehicle_id = %d AND drive_file_id = %s LIMIT 1",
+                        $new_vid,
+                        $drive_id
+                    ) );
+                }
+                if ( ! $dup_doc ) {
+                    $dup_doc = (int) $wpdb->get_var( $wpdb->prepare(
+                        "SELECT id FROM `{$t_docs}` WHERE vehicle_id = %d AND original_filename = %s AND title = %s LIMIT 1",
+                        $new_vid,
+                        $orig_fn,
+                        $title
+                    ) );
+                }
+                if ( $dup_doc > 0 ) {
+                    continue;
+                }
+            }
+
+            $storage_driver    = sanitize_key( (string) ( $doc['storage_driver'] ?? 'local' ) ) ?: 'local';
+            $drive_file_id     = $drive_id;
+            $drive_view_url    = esc_url_raw( (string) ( $doc['drive_view_url'] ?? '' ) );
+            $drive_preview_url = esc_url_raw( (string) ( $doc['drive_preview_url'] ?? '' ) );
+            $drive_dl_url      = esc_url_raw( (string) ( $doc['drive_download_url'] ?? '' ) );
+            $local_rel_path    = '';
+
+            $zip_doc_rel = ltrim( (string) ( $doc['document_zip_path'] ?? '' ), '/\\' );
+            $zip_doc_abs = $zip_doc_rel ? ( $extract_dir . '/' . $zip_doc_rel ) : '';
+
+            if ( $zip_doc_abs && file_exists( $zip_doc_abs ) && class_exists( 'Aura_Vehicle_Document_Manager' ) ) {
+                $dest_plate = (string) ( $wpdb->get_var( $wpdb->prepare( "SELECT plate FROM `{$t_vehicles}` WHERE id = %d", $new_vid ) ) ?: '' );
+                $stored     = Aura_Vehicle_Document_Manager::store_binary(
+                    $zip_doc_abs,
+                    $orig_fn,
+                    sanitize_mime_type( (string) ( $doc['mime_type'] ?? 'application/octet-stream' ) ),
+                    $new_vid,
+                    $dest_plate,
+                    $doc_date
+                );
+                if ( ! is_wp_error( $stored ) ) {
+                    $storage_driver    = $stored['storage_driver'];
+                    $drive_file_id     = $stored['drive_file_id'];
+                    $drive_view_url    = $stored['drive_view_url'];
+                    $drive_preview_url = $stored['drive_preview_url'];
+                    $drive_dl_url      = $stored['drive_download_url'];
+                    $local_rel_path    = $stored['local_rel_path'];
+                    $stats['images']++;
+                }
+            }
+
+            $uploaded_by = $resolve_user( (string) ( $doc['uploaded_by_login'] ?? '' ), (int) ( $doc['uploaded_by'] ?? 0 ), $current_uid );
+            $wpdb->insert( $t_docs, array(
+                'vehicle_id'         => $new_vid,
+                'trip_id'            => $new_trip_id,
+                'category'           => sanitize_key( (string) ( $doc['category'] ?? 'other' ) ) ?: 'other',
+                'title'              => $title,
+                'description'        => $doc['description'] ?? null,
+                'document_date'      => preg_match( '/^\d{4}-\d{2}-\d{2}$/', $doc_date ) ? $doc_date : null,
+                'amount'             => ( isset( $doc['amount'] ) && '' !== (string) $doc['amount'] ) ? (float) $doc['amount'] : null,
+                'provider_name'      => $doc['provider_name'] ?? null,
+                'original_filename'  => $orig_fn,
+                'mime_type'          => sanitize_mime_type( (string) ( $doc['mime_type'] ?? 'application/octet-stream' ) ),
+                'file_size'          => max( 0, (int) ( $doc['file_size'] ?? 0 ) ),
+                'storage_driver'     => $storage_driver,
+                'drive_file_id'      => $drive_file_id ?: null,
+                'drive_view_url'     => $drive_view_url ?: null,
+                'drive_preview_url'  => $drive_preview_url ?: null,
+                'drive_download_url' => $drive_dl_url ?: null,
+                'local_rel_path'     => $local_rel_path ?: null,
+                'uploaded_by'        => $uploaded_by ?: $current_uid,
+                'created_at'         => ! empty( $doc['created_at'] ) ? sanitize_text_field( (string) $doc['created_at'] ) : current_time( 'mysql' ),
+                'updated_at'         => ! empty( $doc['updated_at'] ) ? sanitize_text_field( (string) $doc['updated_at'] ) : null,
+            ) );
+            if ( $wpdb->insert_id ) {
+                $stats['documents_imported']++;
+            }
+        }
+
         // 5. Restaurar auditoría
         foreach ( ( $payload['audit'] ?? array() ) as $aud ) {
             $op          = sanitize_key( $aud['operation'] ?? '' );
@@ -719,11 +855,12 @@ class Aura_Vehicle_Bundle {
         }
 
         $stats['summary_text'] = sprintf(
-            /* translators: 1: creados, 2: actualizados, 3: salidas, 4: fotos */
-            __( '%1$d creados, %2$d actualizados, %3$d salidas, %4$d fotos vinculadas.', 'aura-suite' ),
+            /* translators: 1: creados, 2: actualizados, 3: salidas, 4: comprobantes, 5: fotos/archivos */
+            __( '%1$d creados, %2$d actualizados, %3$d salidas, %4$d comprobantes, %5$d archivos vinculados.', 'aura-suite' ),
             $stats['vehicles_created'],
             $stats['vehicles_updated'],
             $stats['trips_imported'],
+            $stats['documents_imported'],
             $stats['images']
         );
 

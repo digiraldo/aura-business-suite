@@ -232,10 +232,12 @@ $veh_cfg = wp_json_encode( array(
     'tripsUrl'  => admin_url( 'admin.php?page=aura-vehicles-trips' ),
     'currency'  => function_exists( 'aura_get_currency_symbol' ) ? aura_get_currency_symbol() : '$',
     'qrIconUrl' => AURA_PLUGIN_URL . 'assets/images/qr.svg',
-    'vehNonce'  => wp_create_nonce( 'aura_vehicles_nonce' ),
-    'canCreate' => $can_create,
-    'canEdit'   => $can_edit,
-    'canDelete' => $can_delete,
+    'vehNonce'      => wp_create_nonce( 'aura_vehicles_nonce' ),
+    'canCreate'     => $can_create,
+    'canEdit'       => $can_edit,
+    'canDelete'     => $can_delete,
+    'driveStatus'   => class_exists( 'Aura_Vehicle_Document_Manager' ) ? Aura_Vehicle_Document_Manager::get_drive_status() : array( 'ready' => false, 'folder' => 'Vehículos', 'settings_url' => admin_url( 'admin.php?page=aura-settings&tab=gdrive' ) ),
+    'docCategories' => class_exists( 'Aura_Vehicle_Document_Manager' ) ? Aura_Vehicle_Document_Manager::get_categories() : array(),
     'txt'       => array(
         'loading'          => __( 'Cargando…', 'aura-suite' ),
         'no_results'       => __( 'No se encontraron vehículos.', 'aura-suite' ),
@@ -690,6 +692,144 @@ $veh_cfg = wp_json_encode( array(
             <button type="button" class="btn btn-secondary aura-veh-modal-close"><?php esc_html_e( 'Cerrar', 'aura-suite' ); ?></button>
         </div>
 
+    </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════════
+     MODAL: Expediente Digital y Comprobantes (Google Drive / Local)
+══════════════════════════════════════════════════════════════ -->
+<div id="aura-veh-modal-documents" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-docs-title">
+    <div class="aura-veh-modal-overlay"></div>
+    <div class="aura-veh-modal-content aura-veh-modal-large aura-veh-view-modal-content">
+
+        <div class="aura-veh-modal-header aura-veh-view-header">
+            <h2 id="aura-veh-modal-docs-title">
+                <span class="dashicons dashicons-media-document" style="vertical-align:middle;"></span>
+                <?php esc_html_e( 'Expediente Digital y Comprobantes', 'aura-suite' ); ?>
+                <span id="aura-veh-docs-veh-badge" class="badge badge-indigo" style="margin-left:8px;"></span>
+            </h2>
+            <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
+        </div>
+
+        <div class="aura-veh-modal-body">
+            <input type="hidden" id="aura-veh-docs-vehicle-id" value="">
+
+            <div id="aura-veh-docs-drive-banner" class="alert-card alert-info aura-veh-docs-banner"></div>
+
+            <?php if ( $can_edit ) : ?>
+            <div class="aura-veh-docs-upload-box">
+                <h4>
+                    <span class="dashicons dashicons-cloud-upload"></span>
+                    <?php esc_html_e( 'Subir comprobante, factura, compra o antecedente', 'aura-suite' ); ?>
+                </h4>
+                <form id="aura-veh-doc-upload-form" autocomplete="off">
+                    <div class="aura-veh-form-row">
+                        <div class="aura-veh-form-col">
+                            <label for="aura-veh-doc-category"><strong><?php esc_html_e( 'Categoría *', 'aura-suite' ); ?></strong></label>
+                            <select id="aura-veh-doc-category" name="category" required>
+                                <?php
+                                $doc_cats = class_exists( 'Aura_Vehicle_Document_Manager' ) ? Aura_Vehicle_Document_Manager::get_categories() : array();
+                                foreach ( $doc_cats as $ckey => $clabel ) :
+                                ?>
+                                <option value="<?php echo esc_attr( $ckey ); ?>"><?php echo esc_html( $clabel ); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="aura-veh-form-col" style="flex:2 1 240px;">
+                            <label for="aura-veh-doc-title"><strong><?php esc_html_e( 'Título / Concepto *', 'aura-suite' ); ?></strong></label>
+                            <input type="text" id="aura-veh-doc-title" name="title" class="regular-text" maxlength="180" required placeholder="<?php esc_attr_e( 'Ej.: Factura compra llantas / Póliza seguro 2026', 'aura-suite' ); ?>">
+                        </div>
+                        <div class="aura-veh-form-col">
+                            <label for="aura-veh-doc-date"><?php esc_html_e( 'Fecha documento', 'aura-suite' ); ?></label>
+                            <input type="date" id="aura-veh-doc-date" name="document_date" value="<?php echo esc_attr( current_time( 'Y-m-d' ) ); ?>">
+                        </div>
+                    </div>
+
+                    <div class="aura-veh-form-row">
+                        <div class="aura-veh-form-col">
+                            <label for="aura-veh-doc-provider"><?php esc_html_e( 'Proveedor / Taller / Emisor', 'aura-suite' ); ?></label>
+                            <input type="text" id="aura-veh-doc-provider" name="provider_name" class="regular-text" maxlength="150" placeholder="<?php esc_attr_e( 'Ej.: Agencia, Refaccionaria, Aseguradora', 'aura-suite' ); ?>">
+                        </div>
+                        <div class="aura-veh-form-col">
+                            <label for="aura-veh-doc-amount"><?php esc_html_e( 'Monto (opcional)', 'aura-suite' ); ?></label>
+                            <input type="number" id="aura-veh-doc-amount" name="amount" class="small-text" min="0" step="0.01" placeholder="0.00">
+                        </div>
+                        <div class="aura-veh-form-col" style="flex:2 1 240px;">
+                            <label for="aura-veh-doc-trip"><?php esc_html_e( 'Vincular a salida / mantenimiento (opcional)', 'aura-suite' ); ?></label>
+                            <select id="aura-veh-doc-trip" name="trip_id">
+                                <option value="0"><?php esc_html_e( '— General del vehículo (sin salida específica) —', 'aura-suite' ); ?></option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="aura-veh-form-row">
+                        <div class="aura-veh-form-col" style="flex:2 1 320px;">
+                            <label for="aura-veh-doc-desc"><?php esc_html_e( 'Notas / Antecedentes', 'aura-suite' ); ?></label>
+                            <input type="text" id="aura-veh-doc-desc" name="description" class="large-text" placeholder="<?php esc_attr_e( 'Garantía, número de factura, observaciones…', 'aura-suite' ); ?>">
+                        </div>
+                        <div class="aura-veh-form-col" style="flex:1 1 260px;">
+                            <label for="aura-veh-doc-file"><strong><?php esc_html_e( 'Archivo (Imagen, PDF, Office, XML — máx. 15 MB) *', 'aura-suite' ); ?></strong></label>
+                            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                                <label for="aura-veh-doc-file" class="btn btn-secondary btn-sm">
+                                    <span class="dashicons dashicons-paperclip"></span>
+                                    <?php esc_html_e( 'Elegir archivo', 'aura-suite' ); ?>
+                                </label>
+                                <input type="file" id="aura-veh-doc-file" accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.xml,.zip" style="display:none;">
+                                <span id="aura-veh-doc-filename" style="font-size:12px;color:var(--aura-text-muted);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;justify-content:flex-end;gap:10px;align-items:center;margin-top:8px;">
+                        <span id="aura-veh-docs-msg" style="font-size:12.5px;"></span>
+                        <button type="submit" id="aura-veh-doc-upload-btn" class="btn btn-primary btn-sm btn-shimmer">
+                            <span class="dashicons dashicons-cloud-upload"></span>
+                            <?php esc_html_e( 'Subir Comprobante', 'aura-suite' ); ?>
+                        </button>
+                    </div>
+                </form>
+            </div>
+            <?php endif; ?>
+
+            <div class="aura-veh-docs-toolbar">
+                <strong style="font-size:13.5px;"><?php esc_html_e( 'Archivos registrados', 'aura-suite' ); ?></strong>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <select id="aura-veh-docs-filter-cat" class="form-select" style="min-width:200px;">
+                        <option value=""><?php esc_html_e( 'Todas las categorías', 'aura-suite' ); ?></option>
+                        <?php foreach ( $doc_cats as $ckey => $clabel ) : ?>
+                        <option value="<?php echo esc_attr( $ckey ); ?>"><?php echo esc_html( $clabel ); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+
+            <div id="aura-veh-docs-list" class="aura-dt-wrapper"></div>
+        </div>
+
+        <div class="aura-veh-modal-footer">
+            <button type="button" class="btn btn-secondary aura-veh-modal-close"><?php esc_html_e( 'Cerrar', 'aura-suite' ); ?></button>
+        </div>
+
+    </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════════════
+     MODAL: Visor de Documento (PDF / Vista previa)
+══════════════════════════════════════════════════════════════ -->
+<div id="aura-veh-modal-doc-preview" class="aura-veh-modal aura-veh-modal--nested" data-nested-modal="true" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-doc-preview-title">
+    <div class="aura-veh-modal-overlay"></div>
+    <div class="aura-veh-modal-content aura-veh-modal-large aura-veh-view-modal-content">
+        <div class="aura-veh-modal-header">
+            <h2 id="aura-veh-doc-preview-title"><?php esc_html_e( 'Vista previa de documento', 'aura-suite' ); ?></h2>
+            <a id="aura-veh-doc-preview-download" href="#" class="btn btn-sm btn-glass" target="_blank" rel="noopener" style="margin-left:auto;margin-right:8px;">
+                <span class="dashicons dashicons-download"></span>
+                <?php esc_html_e( 'Descargar', 'aura-suite' ); ?>
+            </a>
+            <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
+        </div>
+        <div class="aura-veh-modal-body" id="aura-veh-doc-preview-body"></div>
     </div>
 </div>
 

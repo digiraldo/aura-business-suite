@@ -53,6 +53,9 @@
         'aura_vehicles_fin_income_category_id'  : '#veh_fin_income_cat',
         'aura_vehicles_fin_expense_category_id' : '#veh_fin_expense_cat',
         'aura_vehicles_fin_sync_trip_expenses'  : '#veh_fin_sync_expenses',
+        // Expediente Digital / Google Drive
+        'aura_vehicles_use_google_drive'        : '#veh_use_google_drive',
+        'aura_vehicles_drive_folder_name'       : '#veh_drive_folder_name',
     };
 
     // IDs guardados para pre-seleccionar tras cargar las opciones de los selects

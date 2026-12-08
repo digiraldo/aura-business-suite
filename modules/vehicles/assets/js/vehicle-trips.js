@@ -1140,7 +1140,32 @@
         $( '#aura-trips-form-error' ).hide().text( '' );
         $( '#aura-trips-form-title' ).text( __( 'Nueva Salida', 'aura-suite' ) );
         $( '#aura-trips-form-submit' ).text( __( 'Registrar Salida', 'aura-suite' ) ).prop( 'disabled', false );
+        $( '#trip-doc-file' ).val( '' );
+        $( '#trip-doc-title, #trip-doc-filename' ).val( '' ).text( '' );
         renderTripCatalogs();
+    }
+
+    function uploadTripAttachment( vehicleId, tripId, fileObj, meta ) {
+        if ( ! vehicleId || ! fileObj ) {
+            return $.Deferred().resolve().promise();
+        }
+        var fd = new FormData();
+        fd.append( 'file', fileObj );
+        fd.append( 'trip_id', String( tripId || 0 ) );
+        fd.append( 'category', ( meta && meta.category ) ? meta.category : 'other' );
+        fd.append( 'title', ( meta && meta.title ) ? meta.title : fileObj.name.replace( /\.[^/.]+$/, '' ) );
+        if ( meta && meta.document_date ) { fd.append( 'document_date', meta.document_date ); }
+        if ( meta && meta.provider_name ) { fd.append( 'provider_name', meta.provider_name ); }
+        if ( meta && meta.amount !== undefined && meta.amount !== '' ) { fd.append( 'amount', String( meta.amount ) ); }
+
+        return $.ajax( {
+            url         : CFG.apiBase + 'vehicles/' + vehicleId + '/documents',
+            method      : 'POST',
+            headers     : { 'X-WP-Nonce': CFG.nonce },
+            data        : fd,
+            processData : false,
+            contentType : false,
+        } );
     }
 
     function showTypeSection( type ) {
@@ -1465,10 +1490,32 @@
         $btn.prop( 'disabled', true ).text( __( 'Guardando…', 'aura-suite' ) );
 
         apiFetch( editId ? 'PUT' : 'POST', editId ? 'vehicles/trips/' + editId : 'vehicles/trips', data )
-            .done( function() {
-                closeAllModals();
-                showNotice( editId ? ( TXT.updated || __( 'Salida actualizada.', 'aura-suite' ) ) : ( TXT.saved || __( 'Salida registrada.', 'aura-suite' ) ) );
-                loadTrips();
+            .done( function( res ) {
+                var savedTripId = editId || ( res && res.id ? res.id : 0 );
+                var docInput    = $( '#trip-doc-file' )[0];
+                var docFile     = ( docInput && docInput.files && docInput.files[0] ) ? docInput.files[0] : null;
+                var doneFn      = function( extraMsg ) {
+                    closeAllModals();
+                    var baseMsg = editId ? ( TXT.updated || __( 'Salida actualizada.', 'aura-suite' ) ) : ( TXT.saved || __( 'Salida registrada.', 'aura-suite' ) );
+                    showNotice( extraMsg ? ( baseMsg + ' ' + extraMsg ) : baseMsg );
+                    loadTrips();
+                };
+
+                if ( docFile && savedTripId ) {
+                    uploadTripAttachment( data.vehicle_id, savedTripId, docFile, {
+                        category      : $( '#trip-doc-category' ).val() || ( data.trip_type === 'maintenance' ? 'maintenance' : 'other' ),
+                        title         : $( '#trip-doc-title' ).val().trim(),
+                        document_date : String( data.departure_datetime || '' ).slice( 0, 10 ),
+                        provider_name : data.maint_provider || data.responsible_name || data.client_name || '',
+                        amount        : data.maint_estimated_cost || '',
+                    } ).done( function( dRes ) {
+                        doneFn( dRes && dRes.message ? dRes.message : '' );
+                    } ).fail( function() {
+                        doneFn( __( '(No se pudo adjuntar el archivo; puedes subirlo en el detalle.)', 'aura-suite' ) );
+                    } );
+                } else {
+                    doneFn( '' );
+                }
             })
             .fail( function( xhr ) {
                 var msg = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : ( TXT.error || __( 'Error.', 'aura-suite' ) );
@@ -1517,7 +1564,10 @@
             .done( function( resp ) {
                 var trip = resp.trip || resp;
                 $( '#aura-checkin-trip-id' ).val( trip.id );
+                $( '#aura-checkin-vehicle-id' ).val( trip.vehicle_id || 0 );
                 $( '#aura-checkin-trip-type' ).val( trip.trip_type );
+                $( '#checkin-doc-file' ).val( '' );
+                $( '#checkin-doc-title, #checkin-doc-filename' ).val( '' ).text( '' );
                 $( '#aura-checkin-departure-odometer' ).val( trip.departure_odometer || 0 );
                 $( '#aura-checkin-rate-per-km' ).val( trip.rate_per_km || 0 );
                 $( '#aura-checkin-summary' ).empty().append( buildCheckinSummary( trip ) );
@@ -1668,9 +1718,30 @@
 
         apiFetch( 'POST', 'vehicles/trips/' + tripId + '/checkin', data )
             .done( function() {
-                closeAllModals();
-                showNotice( TXT.checked_in || __( 'Retorno registrado.', 'aura-suite' ) );
-                loadTrips();
+                var vehId    = parseInt( $( '#aura-checkin-vehicle-id' ).val(), 10 ) || 0;
+                var docInput = $( '#checkin-doc-file' )[0];
+                var docFile  = ( docInput && docInput.files && docInput.files[0] ) ? docInput.files[0] : null;
+                var doneFn   = function( extraMsg ) {
+                    closeAllModals();
+                    var baseMsg = TXT.checked_in || __( 'Retorno registrado.', 'aura-suite' );
+                    showNotice( extraMsg ? ( baseMsg + ' ' + extraMsg ) : baseMsg );
+                    loadTrips();
+                };
+
+                if ( docFile && vehId ) {
+                    uploadTripAttachment( vehId, tripId, docFile, {
+                        category      : $( '#checkin-doc-category' ).val() || ( type === 'maintenance' ? 'repair' : 'invoice' ),
+                        title         : $( '#checkin-doc-title' ).val().trim(),
+                        document_date : String( data.return_datetime || '' ).slice( 0, 10 ),
+                        amount        : type === 'maintenance' ? data.maint_actual_cost : '',
+                    } ).done( function( dRes ) {
+                        doneFn( dRes && dRes.message ? dRes.message : '' );
+                    } ).fail( function() {
+                        doneFn( __( '(Retorno guardado, pero falló la subida del comprobante.)', 'aura-suite' ) );
+                    } );
+                } else {
+                    doneFn( '' );
+                }
             })
             .fail( function( xhr ) {
                 var msg = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : ( TXT.error || __( 'Error.', 'aura-suite' ) );
@@ -1863,12 +1934,138 @@
                         + '</div>';
                 }
 
+                // Sección de Comprobantes y Evidencias vinculadas (Google Drive prioritario)
+                html += '<div id="aura-trips-detail-docs" class="aura-veh-view-card aura-veh-view-trips-card" style="margin-top:12px;">'
+                    + '<div class="aura-veh-view-trips-head">'
+                    +   '<h4><span class="dashicons dashicons-media-document"></span> ' + escHtml( __( 'Comprobantes y Evidencias', 'aura-suite' ) )
+                    +     ( CFG.driveStatus && CFG.driveStatus.ready ? ' <span class="aura-veh-doc-storage-badge is-drive" style="margin-left:8px;">☁️ Google Drive Prioritario</span>' : ' <span class="aura-veh-doc-storage-badge is-local" style="margin-left:8px;">🔒 Local Protegido</span>' )
+                    +   '</h4>'
+                    + '</div>'
+                    + '<div id="aura-trips-detail-docs-list"><div style="text-align:center;padding:12px;"><span class="spinner is-active"></span></div></div>';
+
+                if ( CFG.canEdit ) {
+                    var catOpts = '';
+                    $.each( CFG.docCategories || {}, function( ck, cl ) {
+                        var sel = ( t.trip_type === 'maintenance' && ck === 'maintenance' ) || ( t.trip_type !== 'maintenance' && ck === 'invoice' );
+                        catOpts += '<option value="' + escHtml( ck ) + '"' + ( sel ? ' selected' : '' ) + '>' + escHtml( cl ) + '</option>';
+                    });
+                    var defAmt = t.trip_type === 'maintenance' ? ( t.maint_actual_cost || t.maint_estimated_cost || '' ) : ( t.total_expenses || t.total_amount || '' );
+                    var defProv = t.maint_provider || t.responsible_name || t.client_name || '';
+                    var defDate = String( t.return_datetime || t.departure_datetime || '' ).slice( 0, 10 );
+
+                    html += '<form id="aura-trip-detail-doc-form" data-vehicle-id="' + escHtml( t.vehicle_id ) + '" data-trip-id="' + escHtml( t.id ) + '" style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--aura-border, #e2e8f0);">'
+                        + '<div class="aura-veh-form-row">'
+                        +   '<div class="aura-veh-form-col"><select id="td-doc-cat">' + catOpts + '</select></div>'
+                        +   '<div class="aura-veh-form-col" style="flex:2 1 180px;"><input type="text" id="td-doc-title" placeholder="' + escHtml( __( 'Título del comprobante / factura', 'aura-suite' ) ) + '" required></div>'
+                        +   '<div class="aura-veh-form-col"><input type="date" id="td-doc-date" value="' + escHtml( defDate ) + '"></div>'
+                        +   '<div class="aura-veh-form-col"><input type="number" id="td-doc-amount" min="0" step="0.01" value="' + escHtml( defAmt ) + '" placeholder="' + escHtml( __( 'Monto', 'aura-suite' ) ) + '"></div>'
+                        + '</div>'
+                        + '<div class="aura-veh-form-row" style="align-items:center;">'
+                        +   '<div class="aura-veh-form-col"><input type="text" id="td-doc-provider" value="' + escHtml( defProv ) + '" placeholder="' + escHtml( __( 'Proveedor / Taller', 'aura-suite' ) ) + '"></div>'
+                        +   '<div class="aura-veh-form-col" style="flex:2 1 220px;"><input type="file" id="td-doc-file" accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.xml,.zip" required></div>'
+                        +   '<div style="display:flex;align-items:center;"><button type="submit" id="td-doc-submit" class="btn btn-sm btn-primary btn-shimmer"><span class="dashicons dashicons-cloud-upload"></span> ' + escHtml( __( 'Subir', 'aura-suite' ) ) + '</button></div>'
+                        + '</div>'
+                        + '</form>';
+                }
+
+                html += '</div>';
+
                 $( '#aura-trips-detail-content' ).html( html );
+                loadTripDetailDocuments( t.vehicle_id, t.id );
             })
             .fail( function() {
                 $( '#aura-trips-detail-content' ).html( '<div class="alert-card alert-danger"><p>' + escHtml( TXT.error || __( 'Error al cargar el detalle.', 'aura-suite' ) ) + '</p></div>' );
             });
     }
+
+    function loadTripDetailDocuments( vehicleId, tripId ) {
+        var $wrap = $( '#aura-trips-detail-docs-list' );
+        apiFetch( 'GET', 'vehicles/' + vehicleId + '/documents?trip_id=' + tripId )
+            .done( function( res ) {
+                var docs = res.items || [];
+                if ( ! docs.length ) {
+                    $wrap.html( '<p class="aura-veh-muted-empty" style="margin:6px 0;">' + escHtml( __( 'Sin comprobantes adjuntos en esta salida todavía.', 'aura-suite' ) ) + '</p>' );
+                    return;
+                }
+                var tHtml = '<div class="aura-dt-wrapper"><table class="aura-table aura-veh-view-trips-table"><thead><tr>'
+                    + '<th>' + escHtml( __( 'Archivo', 'aura-suite' ) ) + '</th>'
+                    + '<th>' + escHtml( __( 'Categoría', 'aura-suite' ) ) + '</th>'
+                    + '<th>' + escHtml( __( 'Fecha / Monto', 'aura-suite' ) ) + '</th>'
+                    + '<th>' + escHtml( __( 'Nube / Local', 'aura-suite' ) ) + '</th>'
+                    + '<th>' + escHtml( __( 'Acciones', 'aura-suite' ) ) + '</th>'
+                    + '</tr></thead><tbody>';
+                $.each( docs, function( i, d ) {
+                    var badgeCls = d.storage_driver === 'google_drive' ? 'is-drive' : 'is-local';
+                    var badgeTxt = d.storage_driver === 'google_drive' ? '☁️ Google Drive' : '🔒 Local';
+                    tHtml += '<tr>'
+                        + '<td><strong>' + escHtml( d.title || d.original_filename ) + '</strong><small>' + escHtml( d.original_filename + ( d.file_size_human ? ' · ' + d.file_size_human : '' ) ) + '</small></td>'
+                        + '<td><span class="badge badge-indigo">' + escHtml( d.category_label || d.category ) + '</span></td>'
+                        + '<td>' + escHtml( d.document_date || '—' ) + ( d.amount ? ' · <strong>' + escHtml( fmtCurrency( d.amount ) ) + '</strong>' : '' ) + '</td>'
+                        + '<td><span class="aura-veh-doc-storage-badge ' + badgeCls + '">' + escHtml( badgeTxt ) + '</span></td>'
+                        + '<td><div class="aura-veh-actions">'
+                        +   '<a href="' + escHtml( d.preview_url ) + '" target="_blank" rel="noopener" class="btn btn-sm aura-veh-action aura-veh-action--view" title="' + escHtml( __( 'Ver archivo', 'aura-suite' ) ) + '"><span class="dashicons dashicons-visibility"></span></a> '
+                        +   '<a href="' + escHtml( d.download_url ) + '" class="btn btn-sm aura-veh-action aura-veh-action--edit" title="' + escHtml( __( 'Descargar', 'aura-suite' ) ) + '"><span class="dashicons dashicons-download"></span></a> '
+                        +   ( d.drive_view_url ? '<a href="' + escHtml( d.drive_view_url ) + '" target="_blank" rel="noopener" class="btn btn-sm aura-veh-action aura-veh-action--docs" title="' + escHtml( __( 'Abrir en Google Drive', 'aura-suite' ) ) + '"><span class="dashicons dashicons-cloud"></span></a> ' : '' )
+                        +   ( CFG.canEdit ? '<button type="button" class="btn btn-sm aura-veh-action aura-veh-action--delete aura-trip-doc-del" data-doc-id="' + escHtml( d.id ) + '" data-veh-id="' + escHtml( vehicleId ) + '" data-trip-id="' + escHtml( tripId ) + '" title="' + escHtml( __( 'Eliminar', 'aura-suite' ) ) + '"><span class="dashicons dashicons-trash"></span></button>' : '' )
+                        + '</div></td></tr>';
+                });
+                tHtml += '</tbody></table></div>';
+                $wrap.html( tHtml );
+            })
+            .fail( function() {
+                $wrap.html( '<p class="aura-veh-muted-empty">' + escHtml( __( 'No se pudieron cargar los comprobantes.', 'aura-suite' ) ) + '</p>' );
+            });
+    }
+
+    $( document ).on( 'change', '#trip-doc-file', function() {
+        var f = this.files[0];
+        $( '#trip-doc-filename' ).text( f ? f.name : '' );
+    });
+
+    $( document ).on( 'change', '#checkin-doc-file', function() {
+        var f = this.files[0];
+        $( '#checkin-doc-filename' ).text( f ? f.name : '' );
+    });
+
+    $( document ).on( 'submit', '#aura-trip-detail-doc-form', function( e ) {
+        e.preventDefault();
+        var $f    = $( this );
+        var vehId = $f.data( 'vehicle-id' );
+        var trId  = $f.data( 'trip-id' );
+        var file  = $( '#td-doc-file' )[0].files[0];
+        if ( ! file ) { return; }
+
+        var $btn = $( '#td-doc-submit' ).prop( 'disabled', true );
+        uploadTripAttachment( vehId, trId, file, {
+            category      : $( '#td-doc-cat' ).val(),
+            title         : $( '#td-doc-title' ).val().trim(),
+            document_date : $( '#td-doc-date' ).val(),
+            provider_name : $( '#td-doc-provider' ).val().trim(),
+            amount        : $( '#td-doc-amount' ).val(),
+        } ).done( function( res ) {
+            showNotice( res && res.message ? res.message : __( 'Comprobante subido.', 'aura-suite' ) );
+            $f[0].reset();
+            loadTripDetailDocuments( vehId, trId );
+        } ).fail( function( xhr ) {
+            var msg = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : __( 'Error al subir archivo.', 'aura-suite' );
+            showNotice( msg, 'error' );
+        } ).always( function() {
+            $btn.prop( 'disabled', false );
+        } );
+    });
+
+    $( document ).on( 'click', '.aura-trip-doc-del', function() {
+        var $b = $( this );
+        if ( ! confirm( __( '¿Eliminar este comprobante?', 'aura-suite' ) ) ) { return; }
+        apiFetch( 'DELETE', 'vehicles/documents/' + $b.data( 'doc-id' ) )
+            .done( function() {
+                showNotice( __( 'Comprobante eliminado.', 'aura-suite' ) );
+                loadTripDetailDocuments( $b.data( 'veh-id' ), $b.data( 'trip-id' ) );
+            })
+            .fail( function() {
+                showNotice( __( 'No se pudo eliminar el comprobante.', 'aura-suite' ), 'error' );
+            });
+    });
 
     // ── Delegación de eventos del DOM ─────────────────────────
 

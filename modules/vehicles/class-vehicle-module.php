@@ -56,7 +56,8 @@ class Aura_Vehicle_Module {
         // no romper hooks existentes; se adaptarán en fases 6 y 8.
         Aura_Vehicle_Alerts::init();
 
-        // Fase 2: REST de vehículos
+        // Fase 2: REST de vehículos y expediente documental
+        Aura_Vehicle_Document_Manager::init();
         Aura_Vehicle_Rest_Vehicles::init();
 
         // Fase 3: REST de salidas

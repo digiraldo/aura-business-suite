@@ -21,6 +21,11 @@ $rate_per_km    = (float) get_option( 'aura_vehicles_rate_per_km', 0 );
 $audit_days     = (int) get_option( 'aura_vehicles_audit_retention_days', 365 );
 $module_name    = sanitize_text_field( get_option( 'aura_vehicles_module_name', '' ) );
 
+// Expediente Digital / Google Drive
+$use_gdrive       = (bool) get_option( 'aura_vehicles_use_google_drive', true );
+$gdrive_folder    = sanitize_text_field( get_option( 'aura_vehicles_drive_folder_name', 'Vehículos' ) );
+$gdrive_status    = class_exists( 'Aura_Vehicle_Document_Manager' ) ? Aura_Vehicle_Document_Manager::get_drive_status() : array( 'ready' => false, 'settings_url' => admin_url( 'admin.php?page=aura-settings&tab=gdrive' ) );
+
 // Fase 10 — integración financiera
 $fin_enabled      = (bool) get_option( 'aura_vehicles_fin_integration_enabled', false );
 $fin_income_cat   = (int) get_option( 'aura_vehicles_fin_income_category_id', 0 );
@@ -217,6 +222,62 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
                                 <span class="aura-veh-toggle__track"></span>
                                 <span class="aura-veh-toggle__label"><?php esc_html_e( 'No permitir registrar salidas tipo rental si el vehículo tiene mantenimiento vencido.', 'aura-suite' ); ?></span>
                             </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tarjeta: Expediente Digital y Almacenamiento en Nube (Google Drive) -->
+                <div class="aura-glass-card aura-veh-stcard" style="margin-top:18px;">
+                    <h3 class="aura-veh-stcard__title" style="margin-top:0;display:flex;align-items:center;gap:8px;">
+                        <span class="dashicons dashicons-cloud-upload"></span>
+                        <?php esc_html_e( 'Expediente Digital y Nube (Google Drive)', 'aura-suite' ); ?>
+                        <?php if ( ! empty( $gdrive_status['ready'] ) ) : ?>
+                            <span class="badge badge-emerald" style="margin-left:auto;"><?php esc_html_e( '☁️ Google Drive Conectado', 'aura-suite' ); ?></span>
+                        <?php else : ?>
+                            <span class="badge badge-amber" style="margin-left:auto;"><?php esc_html_e( 'Respaldo Local Activo', 'aura-suite' ); ?></span>
+                        <?php endif; ?>
+                    </h3>
+                    <div class="aura-veh-strow">
+                        <div class="aura-veh-strow__label aura-veh-label-flex">
+                            <span><?php esc_html_e( 'Priorizar Google Drive', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Sube comprobantes de compras, accesorios, reparaciones y mantenimientos primero a Google Drive sincronizado; si no está disponible usa carpeta local protegida.', 'aura-suite' ); ?>">?</span>
+                        </div>
+                        <div class="aura-veh-strow__control">
+                            <label class="aura-veh-toggle">
+                                <input type="checkbox"
+                                       id="veh_use_google_drive"
+                                       name="aura_vehicles_use_google_drive"
+                                       value="1"
+                                       <?php checked( $use_gdrive ); ?>>
+                                <span class="aura-veh-toggle__track"></span>
+                                <span class="aura-veh-toggle__label"><?php esc_html_e( 'Priorizar almacenamiento en la nube de Google Drive sincronizada para comprobantes y documentos de vehículos.', 'aura-suite' ); ?></span>
+                            </label>
+                            <p class="description" style="margin-top:6px;">
+                                <?php if ( ! empty( $gdrive_status['ready'] ) ) : ?>
+                                    <?php esc_html_e( 'Estado global: Google Drive listo y autenticado.', 'aura-suite' ); ?>
+                                <?php else : ?>
+                                    <?php esc_html_e( 'Estado global: Google Drive aún no está configurado en AURA (se usará almacenamiento local protegido como respaldo).', 'aura-suite' ); ?>
+                                <?php endif; ?>
+                                <a href="<?php echo esc_url( $gdrive_status['settings_url'] ); ?>" style="margin-left:6px;font-weight:600;">
+                                    <?php esc_html_e( 'Configurar Google Drive en AURA →', 'aura-suite' ); ?>
+                                </a>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="aura-veh-strow">
+                        <label class="aura-veh-strow__label aura-veh-label-flex" for="veh_drive_folder_name">
+                            <span><?php esc_html_e( 'Carpeta en Google Drive', 'aura-suite' ); ?></span>
+                            <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Subcarpeta raíz donde se organizarán automáticamente los documentos por Año/Mes.', 'aura-suite' ); ?>">?</span>
+                        </label>
+                        <div class="aura-veh-strow__control">
+                            <input type="text"
+                                   id="veh_drive_folder_name"
+                                   name="aura_vehicles_drive_folder_name"
+                                   class="regular-text"
+                                   maxlength="80"
+                                   value="<?php echo esc_attr( $gdrive_folder ); ?>"
+                                   placeholder="Vehículos">
+                            <p class="description"><?php esc_html_e( 'Estructura en Drive: [Carpeta]/[Año]/[Mes]/PLACA_archivo. Predeterminado: Vehículos.', 'aura-suite' ); ?></p>
                         </div>
                     </div>
                 </div>
@@ -487,6 +548,10 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
                 $bk_trips    = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$wpdb->prefix}aura_vehicle_trips` WHERE deleted = 0" );
                 $bk_cats     = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$wpdb->prefix}aura_vehicle_catalogs` WHERE active = 1" );
                 $bk_audit    = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$wpdb->prefix}aura_vehicle_audit`" );
+                $bk_docs_tbl = $wpdb->prefix . 'aura_vehicle_documents';
+                $bk_docs     = ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $bk_docs_tbl ) ) === $bk_docs_tbl )
+                    ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$bk_docs_tbl}`" )
+                    : 0;
                 $global_mig_url = admin_url( 'admin.php?page=aura-settings&tab=migration' );
             ?>
             <div id="tab-backup" class="aura-veh-settings-panel" role="tabpanel" style="display:none;">
@@ -519,6 +584,10 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
                         <div class="aura-veh-view-kpi">
                             <span><?php esc_html_e( 'Ítems de catálogo', 'aura-suite' ); ?></span>
                             <strong><?php echo esc_html( number_format_i18n( $bk_cats ) ); ?></strong>
+                        </div>
+                        <div class="aura-veh-view-kpi">
+                            <span><?php esc_html_e( 'Comprobantes / Docs', 'aura-suite' ); ?></span>
+                            <strong><?php echo esc_html( number_format_i18n( $bk_docs ) ); ?></strong>
                         </div>
                         <div class="aura-veh-view-kpi">
                             <span><?php esc_html_e( 'Logs de auditoría', 'aura-suite' ); ?></span>

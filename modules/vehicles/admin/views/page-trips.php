@@ -243,6 +243,9 @@ $trips_cfg = wp_json_encode( array(
     'canEditOwn' => $can_edit_own,
     'canDeleteAll' => $can_delete_all,
     'canDeleteOwn' => $can_delete_own,
+    'canEdit'    => ( current_user_can( 'aura_vehicles_edit' ) || current_user_can( 'manage_options' ) ),
+    'driveStatus'=> class_exists( 'Aura_Vehicle_Document_Manager' ) ? Aura_Vehicle_Document_Manager::get_drive_status() : array( 'ready' => false ),
+    'docCategories' => class_exists( 'Aura_Vehicle_Document_Manager' ) ? Aura_Vehicle_Document_Manager::get_categories() : array(),
     'txt'        => array(
         'loading'          => __( 'Cargando…', 'aura-suite' ),
         'no_results'       => __( 'No se encontraron salidas.', 'aura-suite' ),
@@ -694,6 +697,42 @@ $trips_cfg = wp_json_encode( array(
                 </div>
             </div>
 
+            <!-- Sección opcional: Comprobante / Evidencia inicial (Google Drive prioritario) -->
+            <div class="aura-veh-form-section">
+                <div class="aura-veh-form-section-title">
+                    <span class="dashicons dashicons-cloud-upload"></span>
+                    <?php esc_html_e( 'Comprobante o Evidencia (opcional — Google Drive prioritario)', 'aura-suite' ); ?>
+                </div>
+                <div class="aura-veh-form-row">
+                    <div class="aura-veh-form-col">
+                        <label for="trip-doc-category"><?php esc_html_e( 'Categoría', 'aura-suite' ); ?></label>
+                        <select id="trip-doc-category">
+                            <?php
+                            $trip_doc_cats = class_exists( 'Aura_Vehicle_Document_Manager' ) ? Aura_Vehicle_Document_Manager::get_categories() : array();
+                            foreach ( $trip_doc_cats as $ckey => $clabel ) :
+                            ?>
+                            <option value="<?php echo esc_attr( $ckey ); ?>" <?php selected( $ckey, 'maintenance' ); ?>><?php echo esc_html( $clabel ); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="aura-veh-form-col">
+                        <label for="trip-doc-title"><?php esc_html_e( 'Título del comprobante', 'aura-suite' ); ?></label>
+                        <input type="text" id="trip-doc-title" class="regular-text" placeholder="<?php esc_attr_e( 'Ej.: Orden de servicio / Factura / Foto', 'aura-suite' ); ?>">
+                    </div>
+                    <div class="aura-veh-form-col">
+                        <label for="trip-doc-file"><?php esc_html_e( 'Archivo (Imagen, PDF, Office — máx. 15 MB)', 'aura-suite' ); ?></label>
+                        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                            <label for="trip-doc-file" class="btn btn-secondary btn-sm">
+                                <span class="dashicons dashicons-paperclip"></span>
+                                <?php esc_html_e( 'Adjuntar archivo', 'aura-suite' ); ?>
+                            </label>
+                            <input type="file" id="trip-doc-file" accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.xml,.zip" style="display:none;">
+                            <span id="trip-doc-filename" style="font-size:12px;color:var(--aura-text-muted);"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <div id="aura-trips-form-error" class="notice notice-error" style="display:none;margin:10px 0;padding:8px 12px;"></div>
         </div><!-- .modal-body -->
 
@@ -721,6 +760,7 @@ $trips_cfg = wp_json_encode( array(
 
         <div class="aura-veh-modal-body">
             <input type="hidden" id="aura-checkin-trip-id" value="">
+            <input type="hidden" id="aura-checkin-vehicle-id" value="">
             <input type="hidden" id="aura-checkin-trip-type" value="">
             <input type="hidden" id="aura-checkin-departure-odometer" value="0">
             <input type="hidden" id="aura-checkin-rate-per-km" value="0">
@@ -865,6 +905,39 @@ $trips_cfg = wp_json_encode( array(
                 <div class="aura-veh-form-row" style="margin-top:8px;">
                     <div class="aura-veh-form-col">
                         <label><?php esc_html_e( 'Total gastos:', 'aura-suite' ); ?> <strong id="checkin-total-expenses">0.00</strong></label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Adjuntar comprobante / factura de cierre (Google Drive prioritario) -->
+            <div class="aura-veh-form-section" style="margin-top:12px;">
+                <div class="aura-veh-form-section-title">
+                    <span class="dashicons dashicons-cloud-upload"></span>
+                    <?php esc_html_e( 'Comprobante o Factura de Cierre (opcional — Google Drive prioritario)', 'aura-suite' ); ?>
+                </div>
+                <div class="aura-veh-form-row">
+                    <div class="aura-veh-form-col">
+                        <label for="checkin-doc-category"><?php esc_html_e( 'Categoría', 'aura-suite' ); ?></label>
+                        <select id="checkin-doc-category">
+                            <?php foreach ( $trip_doc_cats as $ckey => $clabel ) : ?>
+                            <option value="<?php echo esc_attr( $ckey ); ?>" <?php selected( $ckey, 'invoice' ); ?>><?php echo esc_html( $clabel ); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="aura-veh-form-col">
+                        <label for="checkin-doc-title"><?php esc_html_e( 'Título del comprobante', 'aura-suite' ); ?></label>
+                        <input type="text" id="checkin-doc-title" class="regular-text" placeholder="<?php esc_attr_e( 'Ej.: Factura de taller / Recibo gasolina', 'aura-suite' ); ?>">
+                    </div>
+                    <div class="aura-veh-form-col">
+                        <label for="checkin-doc-file"><?php esc_html_e( 'Archivo (Imagen, PDF, Office — máx. 15 MB)', 'aura-suite' ); ?></label>
+                        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                            <label for="checkin-doc-file" class="btn btn-secondary btn-sm">
+                                <span class="dashicons dashicons-paperclip"></span>
+                                <?php esc_html_e( 'Adjuntar archivo', 'aura-suite' ); ?>
+                            </label>
+                            <input type="file" id="checkin-doc-file" accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.xml,.zip" style="display:none;">
+                            <span id="checkin-doc-filename" style="font-size:12px;color:var(--aura-text-muted);"></span>
+                        </div>
                     </div>
                 </div>
             </div>

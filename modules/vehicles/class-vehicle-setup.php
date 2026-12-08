@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Aura_Vehicle_Setup {
 
-    const DB_VERSION        = '1.3.1';
+    const DB_VERSION        = '1.4.0';
     const DB_VERSION_OPTION = 'aura_vehicles_db_version';
 
     // ─────────────────────────────────────────────────────────────
@@ -65,6 +65,7 @@ class Aura_Vehicle_Setup {
         $t_trips     = $wpdb->prefix . 'aura_vehicle_trips';
         $t_catalogs  = $wpdb->prefix . 'aura_vehicle_catalogs';
         $t_audit     = $wpdb->prefix . 'aura_vehicle_audit';
+        $t_docs      = $wpdb->prefix . 'aura_vehicle_documents';
 
         // ── Tabla: vehículos ──────────────────────────────────────
         $sql_vehicles = "CREATE TABLE {$t_vehicles} (
@@ -201,6 +202,37 @@ class Aura_Vehicle_Setup {
             KEY idx_created     (created_at)
         ) {$charset_collate};";
 
+        // ── Tabla: expediente digital y comprobantes del vehículo ─
+        $sql_docs = "CREATE TABLE {$t_docs} (
+            id                  BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+            vehicle_id          BIGINT(20) UNSIGNED NOT NULL,
+            trip_id             BIGINT(20) UNSIGNED DEFAULT NULL,
+            category            VARCHAR(40)  NOT NULL DEFAULT 'other',
+            title               VARCHAR(180) NOT NULL,
+            description         TEXT         DEFAULT NULL,
+            document_date       DATE         DEFAULT NULL,
+            amount              DECIMAL(12,2) DEFAULT NULL,
+            provider_name       VARCHAR(150) DEFAULT NULL,
+            original_filename   VARCHAR(255) NOT NULL,
+            mime_type           VARCHAR(120) NOT NULL,
+            file_size           BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
+            storage_driver      ENUM('google_drive','local') NOT NULL DEFAULT 'local',
+            drive_file_id       VARCHAR(120) DEFAULT NULL,
+            drive_view_url      VARCHAR(500) DEFAULT NULL,
+            drive_preview_url   VARCHAR(500) DEFAULT NULL,
+            drive_download_url  VARCHAR(500) DEFAULT NULL,
+            local_rel_path      VARCHAR(255) DEFAULT NULL,
+            uploaded_by         BIGINT(20) UNSIGNED NOT NULL,
+            created_at          DATETIME     NOT NULL,
+            updated_at          DATETIME     DEFAULT NULL,
+            PRIMARY KEY  (id),
+            KEY idx_vehicle     (vehicle_id),
+            KEY idx_trip        (trip_id),
+            KEY idx_category    (category),
+            KEY idx_driver      (storage_driver),
+            KEY idx_doc_date    (document_date)
+        ) {$charset_collate};";
+
         // Normalizar tokens vacíos a NULL antes de aplicar índice único
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $wpdb->query( "UPDATE {$t_vehicles} SET qr_token = NULL WHERE qr_token = ''" );
@@ -210,6 +242,7 @@ class Aura_Vehicle_Setup {
         dbDelta( $sql_trips );
         dbDelta( $sql_catalogs );
         dbDelta( $sql_audit );
+        dbDelta( $sql_docs );
 
         // Guardar versión de BD
         update_option( self::DB_VERSION_OPTION, self::DB_VERSION );

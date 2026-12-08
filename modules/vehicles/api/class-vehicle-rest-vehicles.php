@@ -114,6 +114,26 @@ class Aura_Vehicle_Rest_Vehicles {
             ),
         ) );
 
+        // ── Documentos y comprobantes (Google Drive prioritario + local) ──
+        register_rest_route( $ns, '/' . $base . '/(?P<id>\d+)/documents', array(
+            array(
+                'methods'             => WP_REST_Server::READABLE,
+                'callback'            => array( __CLASS__, 'get_documents' ),
+                'permission_callback' => array( __CLASS__, 'can_view' ),
+            ),
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( __CLASS__, 'upload_document' ),
+                'permission_callback' => array( __CLASS__, 'can_edit' ),
+            ),
+        ) );
+
+        register_rest_route( $ns, '/' . $base . '/documents/(?P<doc_id>\d+)', array(
+            'methods'             => WP_REST_Server::DELETABLE,
+            'callback'            => array( __CLASS__, 'delete_document' ),
+            'permission_callback' => array( __CLASS__, 'can_edit' ),
+        ) );
+
         // ── Dropdown de áreas ─────────────────────────────────────
         register_rest_route( $ns, '/' . $base . '/areas-dropdown', array(
             'methods'             => WP_REST_Server::READABLE,
@@ -385,5 +405,67 @@ class Aura_Vehicle_Rest_Vehicles {
         ) ?: array();
 
         return rest_ensure_response( array( 'items' => $areas ) );
+    }
+
+    public static function get_documents( WP_REST_Request $request ): WP_REST_Response {
+        $vehicle_id = (int) $request->get_param( 'id' );
+        $args       = array(
+            'trip_id'  => absint( $request->get_param( 'trip_id' ) ?? 0 ),
+            'category' => sanitize_key( (string) ( $request->get_param( 'category' ) ?? '' ) ),
+        );
+
+        return rest_ensure_response( array(
+            'items'        => Aura_Vehicle_Document_Manager::get_by_vehicle( $vehicle_id, $args ),
+            'categories'   => Aura_Vehicle_Document_Manager::get_categories(),
+            'drive_status' => Aura_Vehicle_Document_Manager::get_drive_status(),
+        ) );
+    }
+
+    public static function upload_document( WP_REST_Request $request ) {
+        $vehicle_id = (int) $request->get_param( 'id' );
+        $files      = $request->get_file_params();
+        $file       = $files['file'] ?? null;
+
+        if ( ! $file || empty( $file['tmp_name'] ) ) {
+            return new WP_Error( 'missing_file', __( 'Debes adjuntar un archivo de imagen o documento.', 'aura-suite' ), array( 'status' => 422 ) );
+        }
+
+        $body = $request->get_body_params();
+        $meta = array(
+            'category'      => $body['category'] ?? 'other',
+            'title'         => $body['title'] ?? '',
+            'description'   => $body['description'] ?? '',
+            'document_date' => $body['document_date'] ?? '',
+            'amount'        => $body['amount'] ?? '',
+            'provider_name' => $body['provider_name'] ?? '',
+            'trip_id'       => $body['trip_id'] ?? 0,
+        );
+
+        $doc = Aura_Vehicle_Document_Manager::upload( $vehicle_id, $file, $meta );
+        if ( is_wp_error( $doc ) ) {
+            return new WP_Error( $doc->get_error_code(), $doc->get_error_message(), array( 'status' => 422 ) );
+        }
+
+        $msg = ( 'google_drive' === $doc->storage_driver )
+            ? __( 'Comprobante subido y sincronizado en Google Drive.', 'aura-suite' )
+            : __( 'Comprobante guardado en almacenamiento local protegido.', 'aura-suite' );
+
+        $response = rest_ensure_response( array(
+            'item'    => $doc,
+            'message' => $msg,
+        ) );
+        $response->set_status( 201 );
+        return $response;
+    }
+
+    public static function delete_document( WP_REST_Request $request ) {
+        $doc_id = (int) $request->get_param( 'doc_id' );
+        $result = Aura_Vehicle_Document_Manager::delete( $doc_id );
+
+        if ( is_wp_error( $result ) ) {
+            return new WP_Error( $result->get_error_code(), $result->get_error_message(), array( 'status' => 422 ) );
+        }
+
+        return rest_ensure_response( array( 'message' => __( 'Comprobante eliminado correctamente.', 'aura-suite' ) ) );
     }
 }

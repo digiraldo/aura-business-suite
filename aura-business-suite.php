@@ -143,6 +143,7 @@ require_once AURA_PLUGIN_DIR . 'modules/common/class-page-manager.php';
         // Módulo de Vehículos — Fase 2
         require_once AURA_PLUGIN_DIR . 'modules/vehicles/class-vehicle-audit-manager.php';
         require_once AURA_PLUGIN_DIR . 'modules/vehicles/class-vehicle-manager.php';
+        require_once AURA_PLUGIN_DIR . 'modules/vehicles/class-vehicle-document-manager.php';
         require_once AURA_PLUGIN_DIR . 'modules/vehicles/api/class-vehicle-rest-vehicles.php';
         // Módulo de Vehículos — Fase 3
         require_once AURA_PLUGIN_DIR . 'modules/vehicles/class-vehicle-trip-manager.php';
