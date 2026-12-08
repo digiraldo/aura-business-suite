@@ -23,10 +23,29 @@
     var API        = ( CFG.apiBase || '/wp-json/aura/v1/' );
     var NONCE      = CFG.nonce    || '';
     var TXT        = CFG.txt      || {};
-    var _table       = null;
-    var _tripsData   = [];
-    var _vehiclesMap = {};
-    var _tripCatalogs = { destination: [], purpose: [] };
+    var _table             = null;
+    var _tripsData         = [];
+    var _vehiclesMap       = {};
+    var _vehiclesList      = [];
+    var _vpickAreaFilter   = '';
+    var _vpickSearchTerm   = '';
+    var _autoFilledRate    = null;
+    var _loadVehSeq        = 0;
+    var _tripCatalogs      = { destination: [], purpose: [] };
+
+    function escHtml( str ) {
+        return String( str === null || str === undefined ? '' : str )
+            .replace( /&/g, '&amp;' )
+            .replace( /</g, '&lt;' )
+            .replace( />/g, '&gt;' )
+            .replace( /"/g, '&quot;' )
+            .replace( /'/g, '&#39;' );
+    }
+
+    function safeHexColor( color ) {
+        var c = String( color || '' ).trim();
+        return /^#[0-9a-fA-F]{3,8}$/.test( c ) ? c : '#2271b1';
+    }
 
     // ── Helpers ────────────────────────────────────────────────
 
@@ -57,6 +76,25 @@
                    '</div>';
         $( '.aura-vehicles-trips h1' ).after( html );
         $( document ).on( 'click', '.notice-dismiss', function() { $( this ).closest( '.notice' ).remove(); } );
+    }
+
+    function closeNestedModal( $modal ) {
+        if ( ! $modal || ! $modal.length || $modal.css( 'display' ) === 'none' ) { return; }
+        $modal.addClass( 'is-closing' );
+        setTimeout( function() {
+            $modal.css( 'display', 'none' ).removeClass( 'is-closing' );
+        }, 200 );
+    }
+
+    function openNestedModal( $modal ) {
+        if ( ! $modal || ! $modal.length ) { return; }
+        $modal.css( 'display', 'flex' ).removeClass( 'is-closing' );
+        $( 'body' ).css( 'overflow', 'hidden' );
+        if ( window.innerWidth > 768 ) {
+            setTimeout( function() {
+                $modal.find( '#aura-trips-vpick-search' ).trigger( 'focus' );
+            }, 180 );
+        }
     }
 
     function closeAllModals() {
@@ -343,58 +381,353 @@
 
     // ── Vehículos disponibles ─────────────────────────────────
 
-    function loadAvailableVehicles( tripType, selectedId ) {
-        var $sel = $( '#trip-vehicle_id' );
+    function updateAreaColorIndicator() {
+        var $opt  = $( '#trip-area_id option:selected' );
+        var color = safeHexColor( $opt.attr( 'data-color' ) || '#94a3b8' );
+        $( '#trip-area-color-dot' ).css( 'background-color', color );
+        $( '.aura-trips-area-select-wrap' ).css( '--aura-selected-area-color', color );
+    }
+
+    function updateVehicleTrigger( vehicleId, fallbackTrip ) {
+        var $trigger = $( '#trip-vehicle-picker-trigger' );
+        if ( ! $trigger.length ) { return; }
+
+        var v = vehicleId ? _vehiclesMap[ String( vehicleId ) ] : null;
+        if ( ! v && fallbackTrip && vehicleId ) {
+            v = {
+                id: vehicleId,
+                plate: fallbackTrip.plate || '',
+                brand: fallbackTrip.brand || '',
+                model: fallbackTrip.model || '',
+                year: fallbackTrip.year || null,
+                mileage: fallbackTrip.departure_odometer || 0,
+                status: 'in_use',
+                photo_thumb_url: '',
+                photo_url: '',
+                primary_area: null
+            };
+        }
+
+        if ( ! vehicleId || ! v ) {
+            $trigger
+                .addClass( 'is-empty' )
+                .css( '--aura-area-accent', '#2271b1' )
+                .html(
+                    '<span class="aura-trips-vpick-trigger__thumb"><span class="dashicons dashicons-car"></span></span>' +
+                    '<span class="aura-trips-vpick-trigger__body">' +
+                        '<span class="aura-trips-vpick-trigger__title">' + escHtml( __( 'Seleccionar vehículo…', 'aura-suite' ) ) + '</span>' +
+                        '<span class="aura-trips-vpick-trigger__meta">' + escHtml( __( 'Toca para ver tarjetas con foto, placa, km y área', 'aura-suite' ) ) + '</span>' +
+                    '</span>' +
+                    '<span class="aura-trips-vpick-trigger__cta">' +
+                        '<span class="dashicons dashicons-grid-view"></span>' +
+                        '<span>' + escHtml( __( 'Elegir', 'aura-suite' ) ) + '</span>' +
+                    '</span>'
+                );
+            return;
+        }
+
+        var areaColor = ( v.primary_area && v.primary_area.color ) ? safeHexColor( v.primary_area.color ) : '#2271b1';
+        var areaName  = ( v.primary_area && v.primary_area.name ) ? v.primary_area.name : __( 'Sin área asignada', 'aura-suite' );
+        var thumbUrl  = v.photo_thumb_url || v.photo_url || '';
+        var thumbHtml = thumbUrl
+            ? '<img src="' + escHtml( thumbUrl ) + '" alt="' + escHtml( v.plate || '' ) + '">'
+            : '<span class="dashicons dashicons-car"></span>';
+        var titleText = $.trim( ( v.brand || '' ) + ' ' + ( v.model || '' ) ) + ( v.year ? ' (' + v.year + ')' : '' );
+        var kmText    = Number( v.mileage || 0 ).toLocaleString() + ' km';
+        var ctaLabel  = $trigger.prop( 'disabled' ) ? __( 'Bloqueado', 'aura-suite' ) : __( 'Cambiar', 'aura-suite' );
+
+        $trigger
+            .removeClass( 'is-empty' )
+            .css( '--aura-area-accent', areaColor )
+            .html(
+                '<span class="aura-trips-vpick-trigger__thumb">' + thumbHtml + '</span>' +
+                '<span class="aura-trips-vpick-trigger__body">' +
+                    '<span class="aura-trips-vpick-trigger__top">' +
+                        '<span class="aura-trips-vpick-plate">' + escHtml( v.plate || '—' ) + '</span>' +
+                        '<span class="aura-trips-vpick-area-pill"><i class="aura-trips-vpick-dot"></i>' + escHtml( areaName ) + '</span>' +
+                    '</span>' +
+                    '<span class="aura-trips-vpick-trigger__title">' + escHtml( titleText || v.plate || '—' ) + '</span>' +
+                    '<span class="aura-trips-vpick-trigger__meta">' +
+                        '<span class="dashicons dashicons-dashboard"></span> ' + escHtml( kmText ) +
+                        ( v.rate_per_km && parseFloat( v.rate_per_km ) > 0
+                            ? ' · ' + escHtml( parseFloat( v.rate_per_km ).toFixed( 2 ) + '/km' )
+                            : '' ) +
+                    '</span>' +
+                '</span>' +
+                '<span class="aura-trips-vpick-trigger__cta">' +
+                    '<span class="dashicons ' + ( $trigger.prop( 'disabled' ) ? 'dashicons-lock' : 'dashicons-edit' ) + '"></span>' +
+                    '<span>' + escHtml( ctaLabel ) + '</span>' +
+                '</span>'
+            );
+    }
+
+    function renderVehiclePickerAreaChips() {
+        var $chips = $( '#aura-trips-vpick-area-chips' );
+        if ( ! $chips.length ) { return; }
+
+        var areasById = {};
+        var noAreaCount = 0;
+        $.each( _vehiclesList, function( i, v ) {
+            if ( v.primary_area && v.primary_area.id ) {
+                var key = String( v.primary_area.id );
+                if ( ! areasById[ key ] ) {
+                    areasById[ key ] = {
+                        id: key,
+                        name: v.primary_area.name || '',
+                        color: safeHexColor( v.primary_area.color ),
+                        count: 0
+                    };
+                }
+                areasById[ key ].count++;
+            } else {
+                noAreaCount++;
+            }
+        });
+
+        var areaList = $.map( areasById, function( item ) { return item; } );
+        areaList.sort( function( a, b ) { return a.name.localeCompare( b.name, 'es' ); } );
+
+        var html = '<button type="button" class="aura-trips-vpick-chip' + ( _vpickAreaFilter === '' ? ' is-active' : '' ) + '" data-area-id="">' +
+            escHtml( __( 'Todas', 'aura-suite' ) ) + ' <span class="aura-trips-vpick-chip__cnt">' + _vehiclesList.length + '</span></button>';
+
+        $.each( areaList, function( i, a ) {
+            var active = ( _vpickAreaFilter === a.id ) ? ' is-active' : '';
+            html += '<button type="button" class="aura-trips-vpick-chip' + active + '" data-area-id="' + escHtml( a.id ) + '" style="--aura-chip-color:' + escHtml( a.color ) + ';">' +
+                '<span class="aura-trips-vpick-dot" style="background:' + escHtml( a.color ) + ';"></span>' +
+                escHtml( a.name ) + ' <span class="aura-trips-vpick-chip__cnt">' + a.count + '</span></button>';
+        });
+
+        if ( noAreaCount > 0 ) {
+            var noneActive = ( _vpickAreaFilter === 'none' ) ? ' is-active' : '';
+            html += '<button type="button" class="aura-trips-vpick-chip' + noneActive + '" data-area-id="none">' +
+                '<span class="aura-trips-vpick-dot" style="background:#94a3b8;"></span>' +
+                escHtml( __( 'Sin área', 'aura-suite' ) ) + ' <span class="aura-trips-vpick-chip__cnt">' + noAreaCount + '</span></button>';
+        }
+
+        $chips.html( html );
+    }
+
+    function renderVehiclePickerGrid() {
+        var $grid  = $( '#aura-trips-vpick-grid' );
+        var $count = $( '#aura-trips-vpick-count' );
+        if ( ! $grid.length ) { return; }
+
+        var q = String( _vpickSearchTerm || '' ).toLowerCase().trim();
+        var selectedId = String( $( '#trip-vehicle_id' ).val() || '' );
+
+        var filtered = $.grep( _vehiclesList, function( v ) {
+            if ( _vpickAreaFilter === 'none' ) {
+                if ( v.primary_area && v.primary_area.id ) { return false; }
+            } else if ( _vpickAreaFilter !== '' ) {
+                if ( ! v.primary_area || String( v.primary_area.id ) !== _vpickAreaFilter ) { return false; }
+            }
+
+            if ( q ) {
+                var allAreaNames = $.map( v.areas || [], function( a ) { return a.name || ''; } ).join( ' ' );
+                var haystack = [
+                    v.plate || '',
+                    v.brand || '',
+                    v.model || '',
+                    v.year || '',
+                    v.color || '',
+                    v.type || '',
+                    v.primary_area ? v.primary_area.name : '',
+                    allAreaNames
+                ].join( ' ' ).toLowerCase();
+                if ( haystack.indexOf( q ) === -1 ) { return false; }
+            }
+            return true;
+        });
+
+        if ( ! _vehiclesList.length ) {
+            $count.text( __( '0 vehículos', 'aura-suite' ) );
+            $grid.html(
+                '<div class="aura-trips-vpick-empty">' +
+                    '<span class="dashicons dashicons-car"></span>' +
+                    '<p>' + escHtml( __( 'No hay vehículos disponibles para este tipo de salida.', 'aura-suite' ) ) + '</p>' +
+                '</div>'
+            );
+            return;
+        }
+
+        $count.text( sprintf( __( '%1$d de %2$d vehículos', 'aura-suite' ), filtered.length, _vehiclesList.length ) );
+
+        if ( ! filtered.length ) {
+            $grid.html(
+                '<div class="aura-trips-vpick-empty">' +
+                    '<span class="dashicons dashicons-search"></span>' +
+                    '<p>' + escHtml( __( 'Ningún vehículo coincide con el filtro o búsqueda.', 'aura-suite' ) ) + '</p>' +
+                '</div>'
+            );
+            return;
+        }
+
+        var html = '';
+        $.each( filtered, function( i, v ) {
+            var isSelected = ( selectedId !== '' && String( v.id ) === selectedId );
+            var areaColor  = ( v.primary_area && v.primary_area.color ) ? safeHexColor( v.primary_area.color ) : '#64748b';
+            var areaName   = ( v.primary_area && v.primary_area.name ) ? v.primary_area.name : __( 'Sin área asignada', 'aura-suite' );
+            var thumbUrl   = v.photo_thumb_url || v.photo_url || '';
+            var mediaHtml  = thumbUrl
+                ? '<img src="' + escHtml( thumbUrl ) + '" alt="' + escHtml( v.plate || '' ) + '" loading="lazy">'
+                : '<span class="aura-trips-vpick-card__noimg"><span class="dashicons dashicons-car"></span></span>';
+            var stLabel    = statusLabel( v.status );
+            var stClass    = 'aura-trips-vpick-status--' + escHtml( v.status || 'available' );
+            var titleText  = $.trim( ( v.brand || '' ) + ' ' + ( v.model || '' ) );
+            var kmText     = Number( v.mileage || 0 ).toLocaleString() + ' km';
+
+            html += '<button type="button" class="aura-trips-vpick-card' + ( isSelected ? ' is-selected' : '' ) + '"' +
+                ' data-vehicle-id="' + escHtml( v.id ) + '"' +
+                ' style="--aura-area-accent:' + escHtml( areaColor ) + ';">' +
+                '<div class="aura-trips-vpick-card__accent"></div>' +
+                '<div class="aura-trips-vpick-card__media">' +
+                    mediaHtml +
+                    '<span class="aura-trips-vpick-card__plate">' + escHtml( v.plate || '—' ) + '</span>' +
+                    '<span class="aura-trips-vpick-card__status ' + stClass + '">' + escHtml( stLabel ) + '</span>' +
+                    ( isSelected ? '<span class="aura-trips-vpick-card__check" aria-hidden="true"><span class="dashicons dashicons-yes"></span></span>' : '' ) +
+                '</div>' +
+                '<div class="aura-trips-vpick-card__body">' +
+                    '<div class="aura-trips-vpick-card__title">' + escHtml( titleText || v.plate || '—' ) + '</div>' +
+                    '<div class="aura-trips-vpick-card__sub">' +
+                        ( v.year ? '<span>' + escHtml( v.year ) + '</span>' : '' ) +
+                        ( v.color ? '<span>' + escHtml( v.color ) + '</span>' : '' ) +
+                        ( ! v.year && ! v.color && v.type ? '<span>' + escHtml( v.type ) + '</span>' : '' ) +
+                    '</div>' +
+                    '<div class="aura-trips-vpick-card__meta">' +
+                        '<span class="aura-trips-vpick-card__km"><span class="dashicons dashicons-dashboard"></span> ' + escHtml( kmText ) + '</span>' +
+                        ( v.rate_per_km && parseFloat( v.rate_per_km ) > 0
+                            ? '<span class="aura-trips-vpick-card__rate">' + escHtml( parseFloat( v.rate_per_km ).toFixed( 2 ) + '/km' ) + '</span>'
+                            : '' ) +
+                    '</div>' +
+                    '<div class="aura-trips-vpick-card__area">' +
+                        '<span class="aura-trips-vpick-dot"></span>' +
+                        '<span class="aura-trips-vpick-card__area-name">' + escHtml( areaName ) + '</span>' +
+                    '</div>' +
+                '</div>' +
+            '</button>';
+        });
+
+        $grid.html( html );
+    }
+
+    function openVehiclePickerModal() {
+        var $trigger = $( '#trip-vehicle-picker-trigger' );
+        if ( $trigger.prop( 'disabled' ) ) { return; }
+        _vpickAreaFilter = '';
+        _vpickSearchTerm = '';
+        $( '#aura-trips-vpick-search' ).val( '' );
+        $( '#aura-trips-vpick-search-clear' ).hide();
+        renderVehiclePickerAreaChips();
+        renderVehiclePickerGrid();
+        openNestedModal( $( '#aura-trips-modal-vehicle-picker' ) );
+    }
+
+    function loadAvailableVehicles( tripType, selectedId, fallbackTrip ) {
+        var $sel   = $( '#trip-vehicle_id' );
+        var prevId = selectedId ? String( selectedId ) : String( $sel.val() || '' );
+        var seq    = ++_loadVehSeq;
+
         $sel.empty().append( '<option value="">' + ( TXT.loading || __( 'Cargando…', 'aura-suite' ) ) + '</option>' );
         $( '#trip-vehicle-info' ).hide();
-        _vehiclesMap = {};
-        var qs = tripType ? '?type=' + tripType : '';
+
+        var params = [];
+        if ( tripType ) { params.push( 'type=' + encodeURIComponent( tripType ) ); }
+        if ( selectedId ) { params.push( 'include_id=' + encodeURIComponent( selectedId ) ); }
+        var qs = params.length ? ( '?' + params.join( '&' ) ) : '';
+
+        $( '#aura-trips-vpick-grid' ).html(
+            '<div class="aura-trips-vpick-empty"><span class="spinner is-active" style="float:none;margin:0 6px 0 0;"></span>' +
+            escHtml( TXT.loading || __( 'Cargando vehículos…', 'aura-suite' ) ) + '</div>'
+        );
+
         apiFetch( 'GET', 'vehicles/available-for-trip' + qs )
             .done( function( resp ) {
+                if ( seq !== _loadVehSeq ) { return; }
                 $sel.empty().append( '<option value="">' + $( '<span>' ).text( __( '— Seleccionar —', 'aura-suite' ) ).html() + '</option>' );
                 var vehicles = resp.items || [];
+                _vehiclesMap  = {};
+                _vehiclesList = vehicles;
+
                 $.each( vehicles, function( i, v ) {
                     _vehiclesMap[ String( v.id ) ] = v;
                     var text = v.plate + ' — ' + ( v.brand || '' ) + ' ' + ( v.model || '' );
                     var opt  = $( '<option>' ).val( v.id ).text( text );
-                    if ( selectedId && String( v.id ) === String( selectedId ) ) { opt.prop( 'selected', true ); }
+                    if ( prevId && String( v.id ) === prevId ) { opt.prop( 'selected', true ); }
                     $sel.append( opt );
                 });
-                if ( selectedId ) { showVehicleInfo( selectedId ); }
+
+                if ( prevId && ! _vehiclesMap[ prevId ] && fallbackTrip ) {
+                    var optFallback = $( '<option>' ).val( prevId ).text( ( fallbackTrip.plate || '' ) + ' — ' + ( fallbackTrip.brand || '' ) + ' ' + ( fallbackTrip.model || '' ) );
+                    optFallback.prop( 'selected', true );
+                    $sel.append( optFallback );
+                }
+
+                renderVehiclePickerAreaChips();
+                renderVehiclePickerGrid();
+
+                var activeId = String( $sel.val() || '' );
+                if ( activeId ) {
+                    showVehicleInfo( activeId, true, fallbackTrip );
+                } else {
+                    updateVehicleTrigger( '', null );
+                    if ( ! $( '#aura-trips-form-id' ).val() ) {
+                        $( '#trip-departure_odometer' ).val( '0' );
+                        $( '#trip-odometer-hint' ).text( __( 'Se completará automáticamente con el último kilometraje registrado.', 'aura-suite' ) );
+                    }
+                }
             })
             .fail( function() {
+                if ( seq !== _loadVehSeq ) { return; }
+                _vehiclesList = [];
                 $sel.empty().append( '<option value="">' + $( '<span>' ).text( __( 'Error al cargar', 'aura-suite' ) ).html() + '</option>' );
+                $( '#aura-trips-vpick-grid' ).html(
+                    '<div class="aura-trips-vpick-empty"><span class="dashicons dashicons-warning"></span><p>' +
+                    escHtml( __( 'Error al cargar vehículos disponibles.', 'aura-suite' ) ) + '</p></div>'
+                );
+                if ( fallbackTrip && selectedId ) {
+                    updateVehicleTrigger( selectedId, fallbackTrip );
+                }
             });
     }
 
-    function showVehicleInfo( vehicleId ) {
+    function showVehicleInfo( vehicleId, preserveOdometer, fallbackTrip ) {
         var $panel = $( '#trip-vehicle-info' );
         var v      = _vehiclesMap[ String( vehicleId ) ];
-        if ( ! vehicleId || ! v ) { $panel.hide(); return; }
+        var isEdit = !! $( '#aura-trips-form-id' ).val();
 
-        var mileage = ( v.mileage !== null && v.mileage !== undefined && v.mileage !== '' )
-            ? Number( v.mileage ).toLocaleString() + ' km' : '—';
-        var rate = ( v.rate_per_km && parseFloat( v.rate_per_km ) > 0 )
-            ? parseFloat( v.rate_per_km ).toFixed(2) + '/km' : null;
+        updateVehicleTrigger( vehicleId, fallbackTrip );
 
-        var html = '<span class="dashicons dashicons-car"></span> ' +
-            '<strong>' + $( '<span>' ).text( v.plate ).html() + '</strong>' +
-            ' — ' + $( '<span>' ).text( ( v.brand || '' ) + ' ' + ( v.model || '' ) ).html() +
-            ' &nbsp;·&nbsp; <span class="dashicons dashicons-dashboard"></span>' +
-            ' ' + $( '<span>' ).text( __( 'Odóm.:', 'aura-suite' ) ).html() + ' <strong>' + mileage + '</strong>';
-        if ( rate ) {
-            html += ' &nbsp;·&nbsp; ' + $( '<span>' ).text( __( 'Tarifa:', 'aura-suite' ) ).html() + ' <strong>' + rate + '</strong>';
+        if ( ! vehicleId || ! v ) {
+            $panel.hide();
+            if ( ! isEdit ) {
+                $( '#trip-odometer-hint' ).text( __( 'Se completará automáticamente con el último kilometraje registrado.', 'aura-suite' ) );
+            }
+            return;
         }
-        $panel.html( html ).show();
 
-        var currentOdo = parseInt( $( '#trip-departure_odometer' ).val(), 10 );
-        if ( v.mileage && ! currentOdo ) {
-            $( '#trip-departure_odometer' ).val( v.mileage );
+        // El selector visual ya muestra placa, foto, km y área principal.
+        $panel.hide();
+
+        var lastMileage = ( v.mileage !== null && v.mileage !== undefined && v.mileage !== '' )
+            ? parseInt( v.mileage, 10 ) : 0;
+
+        $( '#trip-odometer-hint' ).text(
+            sprintf( __( 'Último kilometraje registrado: %s km', 'aura-suite' ), Number( lastMileage || 0 ).toLocaleString() )
+        );
+
+        if ( ! preserveOdometer && ! isEdit ) {
+            $( '#trip-departure_odometer' ).val( lastMileage );
         }
-        if ( $( '#trip-trip_type' ).val() === 'rental' && v.rate_per_km ) {
-            var currentRate = parseFloat( $( '#trip-rate_per_km' ).val() );
-            if ( ! currentRate ) {
-                $( '#trip-rate_per_km' ).val( parseFloat( v.rate_per_km ).toFixed(2) );
+
+        if ( ! isEdit && $( '#trip-trip_type' ).val() === 'rental' ) {
+            var newRate = ( v.rate_per_km && parseFloat( v.rate_per_km ) > 0 )
+                ? parseFloat( v.rate_per_km ).toFixed( 2 )
+                : '';
+            var currentRateVal   = $.trim( $( '#trip-rate_per_km' ).val() );
+            var isUnmodifiedRate = ( currentRateVal === '' || currentRateVal === '0' || currentRateVal === '0.00' || ( _autoFilledRate !== null && currentRateVal === _autoFilledRate ) );
+            if ( newRate && isUnmodifiedRate ) {
+                $( '#trip-rate_per_km' ).val( newRate );
+                _autoFilledRate = newRate;
             }
         }
     }
@@ -492,15 +825,22 @@
     // ── Modal: Nueva salida ───────────────────────────────────
 
     function resetFormModal() {
+        _autoFilledRate = null;
+        _vehiclesList   = [];
+        _vehiclesMap    = {};
         $( '#aura-trips-form-id' ).val( '' );
         $( '#trip-vehicle_id' ).empty().append( '<option value="">' + $( '<span>' ).text( __( '— Seleccionar —', 'aura-suite' ) ).html() + '</option>' );
         $( '#trip-vehicle_id' ).prop( 'disabled', false );
+        $( '#trip-vehicle-picker-trigger' ).prop( 'disabled', false ).removeClass( 'is-disabled' );
+        updateVehicleTrigger( '', null );
         $( '#trip-vehicle-info' ).hide();
         $( '#trip-trip_type' ).val( '' );
         $( '.aura-trips-type-card' ).css( 'pointer-events', '' ).removeAttr( 'aria-disabled' );
         $( '#trip-area_id' ).val( '0' );
+        updateAreaColorIndicator();
         $( '#trip-departure_datetime' ).val( getNow() );
         $( '#trip-departure_odometer' ).val( '0' );
+        $( '#trip-odometer-hint' ).text( __( 'Se completará automáticamente con el último kilometraje registrado.', 'aura-suite' ) );
         $( '#trip-departure_fuel' ).val( '100' );
         updateFuelGauge( 100 );
         $( '#trip-client_name, #trip-client_phone, #trip-client_email, #trip-client_document' ).val( '' );
@@ -564,8 +904,10 @@
                 $( '#aura-trips-form-title' ).text( sprintf( __( 'Editar Salida #%s', 'aura-suite' ), trip.id ) );
                 $( '#aura-trips-form-submit' ).text( __( 'Guardar cambios', 'aura-suite' ) ).prop( 'disabled', false );
 
-                loadAvailableVehicles( trip.trip_type, trip.vehicle_id );
+                loadAvailableVehicles( trip.trip_type, trip.vehicle_id, trip );
                 $( '#trip-vehicle_id' ).prop( 'disabled', true );
+                $( '#trip-vehicle-picker-trigger' ).prop( 'disabled', true ).addClass( 'is-disabled' );
+                updateVehicleTrigger( trip.vehicle_id, trip );
 
                 $( '#trip-trip_type' ).val( trip.trip_type ).trigger( 'change' );
                 $( '.aura-trips-type-card' ).removeClass( 'is-active' );
@@ -573,6 +915,7 @@
                 $( '.aura-trips-type-card' ).css( 'pointer-events', 'none' ).attr( 'aria-disabled', 'true' );
 
                 $( '#trip-area_id' ).val( String( trip.area_id || 0 ) );
+                updateAreaColorIndicator();
                 loadTripCatalogs( {
                     destination: trip.destination || '',
                     purpose: trip.purpose || ''
@@ -628,10 +971,45 @@
     }
 
     $( document ).on( 'change', '#trip-area_id', function() {
+        updateAreaColorIndicator();
         loadTripCatalogs( {
             destination: $( '#trip-destination' ).val(),
             purpose: $( '#trip-purpose' ).val()
         } );
+    } );
+
+    $( document ).on( 'click', '#trip-vehicle-picker-trigger', function() {
+        openVehiclePickerModal();
+    } );
+
+    $( document ).on( 'click', '.aura-trips-vpick-card', function() {
+        var vid = String( $( this ).attr( 'data-vehicle-id' ) || '' );
+        if ( ! vid ) { return; }
+        $( '#trip-vehicle_id' ).val( vid ).trigger( 'change' );
+        closeNestedModal( $( '#aura-trips-modal-vehicle-picker' ) );
+        setTimeout( function() {
+            $( '#trip-vehicle-picker-trigger' ).trigger( 'focus' );
+        }, 120 );
+    } );
+
+    $( document ).on( 'click', '.aura-trips-vpick-chip', function() {
+        _vpickAreaFilter = String( $( this ).attr( 'data-area-id' ) || '' );
+        $( '.aura-trips-vpick-chip' ).removeClass( 'is-active' );
+        $( this ).addClass( 'is-active' );
+        renderVehiclePickerGrid();
+    } );
+
+    $( document ).on( 'input search', '#aura-trips-vpick-search', function() {
+        _vpickSearchTerm = $( this ).val() || '';
+        $( '#aura-trips-vpick-search-clear' ).toggle( _vpickSearchTerm.length > 0 );
+        renderVehiclePickerGrid();
+    } );
+
+    $( document ).on( 'click', '#aura-trips-vpick-search-clear', function() {
+        _vpickSearchTerm = '';
+        $( '#aura-trips-vpick-search' ).val( '' ).trigger( 'focus' );
+        $( this ).hide();
+        renderVehiclePickerGrid();
     } );
 
     $( document ).on( 'click', '.aura-trips-type-card', function() {
@@ -651,11 +1029,19 @@
         };
         showTypeSection( type );
         $( '#aura-trips-form-submit' ).text( btnMap[ type ] || __( 'Registrar Salida', 'aura-suite' ) );
-        if ( type ) { loadAvailableVehicles( type ); }
+        if ( type && ! $( '#aura-trips-form-id' ).val() ) {
+            loadAvailableVehicles( type );
+        }
+        if ( type === 'rental' && ! $( '#aura-trips-form-id' ).val() ) {
+            var currentVid = $( '#trip-vehicle_id' ).val();
+            if ( currentVid && _vehiclesMap[ String( currentVid ) ] ) {
+                showVehicleInfo( currentVid, true );
+            }
+        }
     } );
 
     $( document ).on( 'change', '#trip-vehicle_id', function() {
-        showVehicleInfo( $( this ).val() );
+        showVehicleInfo( $( this ).val(), false );
         $( this ).closest( '.aura-veh-form-col' ).removeClass( 'has-error' );
     } );
 
@@ -1153,12 +1539,28 @@
     });
 
     // Cerrar modales al hacer clic en overlay o botón .aura-veh-modal-close
-    $( document ).on( 'click', '.aura-veh-modal-overlay, .aura-veh-modal-close', closeAllModals );
+    $( document ).on( 'click', '.aura-veh-modal-overlay, .aura-veh-modal-close', function() {
+        var $modal = $( this ).closest( '.aura-veh-modal' );
+        if ( $modal.attr( 'data-nested-modal' ) === 'true' ) {
+            closeNestedModal( $modal );
+            return;
+        }
+        closeAllModals();
+    } );
 
-    // Tecla Escape
+    // Tecla Escape: primero cierra modal secundario si está abierto
     $( document ).on( 'keydown', function( e ) {
-        if ( e.key === 'Escape' ) { closeAllModals(); }
-    });
+        if ( e.key === 'Escape' ) {
+            var $nestedOpen = $( '.aura-veh-modal[data-nested-modal="true"]' ).filter( function() {
+                return $( this ).css( 'display' ) !== 'none';
+            } ).last();
+            if ( $nestedOpen.length ) {
+                closeNestedModal( $nestedOpen );
+                return;
+            }
+            closeAllModals();
+        }
+    } );
 
     // ── Init ──────────────────────────────────────────────────
 

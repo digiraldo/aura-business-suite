@@ -245,7 +245,8 @@ class Aura_Vehicle_Rest_Trips {
     public static function available_vehicles( WP_REST_Request $request ): WP_REST_Response {
         global $wpdb;
 
-        $type = sanitize_text_field( $request->get_param( 'type' ) ?: '' );
+        $type       = sanitize_text_field( $request->get_param( 'type' ) ?: '' );
+        $include_id = absint( $request->get_param( 'include_id' ) );
 
         // Para mantenimiento también se muestran los en 'maintenance'
         $statuses = ( 'maintenance' === $type )
@@ -256,7 +257,7 @@ class Aura_Vehicle_Rest_Trips {
         $area_sql = '';
         if ( ! current_user_can( 'aura_vehicles_view_all' ) && ! current_user_can( 'manage_options' ) ) {
             $uid      = (int) get_current_user_id();
-            $area_sql = " AND id IN (
+            $area_sql = " AND v.id IN (
                 SELECT va.vehicle_id
                 FROM {$wpdb->prefix}aura_vehicle_area va
                 INNER JOIN {$wpdb->prefix}aura_area_users au ON au.area_id = va.area_id
@@ -265,16 +266,100 @@ class Aura_Vehicle_Rest_Trips {
         }
 
         $placeholders = implode( ',', array_fill( 0, count( $statuses ), '%s' ) );
-        $rows         = $wpdb->get_results(
+        $params       = $statuses;
+        $status_sql   = "v.status IN ({$placeholders})";
+        if ( $include_id > 0 ) {
+            $status_sql = "( {$status_sql} OR v.id = %d )";
+            $params[]   = $include_id;
+        }
+
+        $rows = $wpdb->get_results(
             $wpdb->prepare(
-                "SELECT id, plate, brand, model, status, mileage, rate_per_km
-                 FROM {$wpdb->prefix}aura_vehicles
-                 WHERE status IN ({$placeholders}) AND active = 1{$area_sql}
-                 ORDER BY brand ASC, model ASC",
-                ...$statuses
+                "SELECT v.id, v.plate, v.brand, v.model, v.year, v.color, v.type, v.status, v.rate_per_km, v.photo, v.photos,
+                        GREATEST(
+                            COALESCE( v.mileage, 0 ),
+                            COALESCE(
+                                (
+                                    SELECT MAX( t.return_odometer )
+                                    FROM {$wpdb->prefix}aura_vehicle_trips t
+                                    WHERE t.vehicle_id = v.id
+                                      AND t.status = 'returned'
+                                      AND t.deleted = 0
+                                ),
+                                0
+                            )
+                        ) AS mileage
+                 FROM {$wpdb->prefix}aura_vehicles v
+                 WHERE {$status_sql} AND v.active = 1{$area_sql}
+                 ORDER BY v.brand ASC, v.model ASC, v.plate ASC",
+                ...$params
             ),
             ARRAY_A
         ) ?: array();
+
+        // Mapear áreas asignadas por vehículo respetando el orden de asignación (primera = principal).
+        $areas_by_vehicle = array();
+        if ( ! empty( $rows ) ) {
+            $vehicle_ids     = array_map( 'intval', wp_list_pluck( $rows, 'id' ) );
+            $id_placeholders = implode( ',', array_fill( 0, count( $vehicle_ids ), '%d' ) );
+            $area_rows       = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT va.vehicle_id, a.id, a.name, a.color
+                     FROM {$wpdb->prefix}aura_vehicle_area va
+                     INNER JOIN {$wpdb->prefix}aura_areas a ON a.id = va.area_id
+                     WHERE va.vehicle_id IN ({$id_placeholders})
+                     ORDER BY va.vehicle_id ASC, va.assigned_at ASC, a.id ASC",
+                    ...$vehicle_ids
+                ),
+                ARRAY_A
+            ) ?: array();
+
+            foreach ( $area_rows as $ar ) {
+                $vid = (int) $ar['vehicle_id'];
+                if ( ! isset( $areas_by_vehicle[ $vid ] ) ) {
+                    $areas_by_vehicle[ $vid ] = array();
+                }
+                $areas_by_vehicle[ $vid ][] = array(
+                    'id'    => (int) $ar['id'],
+                    'name'  => $ar['name'],
+                    'color' => $ar['color'] ?: '#2271b1',
+                );
+            }
+        }
+
+        foreach ( $rows as &$row ) {
+            $vid          = (int) $row['id'];
+            $row['id']    = $vid;
+            $row['year']  = ! empty( $row['year'] ) ? (int) $row['year'] : null;
+            $row['mileage']     = (int) $row['mileage'];
+            $row['rate_per_km'] = (float) $row['rate_per_km'];
+
+            $thumb = '';
+            $full  = '';
+            if ( function_exists( 'aura_get_equipment_photo_urls' ) && ! empty( $row['photo'] ) ) {
+                $crop_urls = aura_get_equipment_photo_urls( (string) $row['photo'] );
+                $thumb     = $crop_urls['thumb'] ?? '';
+                $full      = $crop_urls['full'] ?? '';
+            }
+            if ( '' === $thumb && class_exists( 'Aura_Vehicle_Manager' ) ) {
+                $legacy_photos = ! empty( $row['photos'] ) ? json_decode( (string) $row['photos'], true ) : array();
+                if ( is_array( $legacy_photos ) && ! empty( $legacy_photos ) ) {
+                    $legacy_urls = Aura_Vehicle_Manager::build_photo_urls( $vid, $legacy_photos );
+                    if ( ! empty( $legacy_urls[0]['url'] ) ) {
+                        $thumb = $legacy_urls[0]['url'];
+                        $full  = $legacy_urls[0]['url'];
+                    }
+                }
+            }
+
+            $row['photo_thumb_url'] = $thumb;
+            $row['photo_url']       = $full;
+            $row['areas']           = $areas_by_vehicle[ $vid ] ?? array();
+            $row['primary_area']    = ! empty( $row['areas'][0] ) ? $row['areas'][0] : null;
+
+            unset( $row['photo'], $row['photos'] );
+        }
+        unset( $row );
 
         return new WP_REST_Response( array( 'items' => $rows ), 200 );
     }

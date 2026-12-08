@@ -28,7 +28,7 @@ $can_delete_own = current_user_can( 'aura_vehicles_exits_delete_own' );
 // Áreas para filtro
 global $wpdb;
 $areas = $wpdb->get_results(
-    "SELECT id, name FROM {$wpdb->prefix}aura_areas WHERE status = 'active' ORDER BY name ASC"
+    "SELECT id, name, color FROM {$wpdb->prefix}aura_areas WHERE status = 'active' ORDER BY name ASC"
 ) ?: array();
 
 if ( class_exists( 'Aura_Contact_Selector' ) ) {
@@ -202,21 +202,42 @@ $trips_cfg = wp_json_encode( array(
                 <?php esc_html_e( 'Datos de la salida', 'aura-suite' ); ?>
             </div>
             <div class="aura-veh-form-row">
-                <div class="aura-veh-form-col" style="flex:2 1 200px;">
-                    <label for="trip-vehicle_id"><strong><?php esc_html_e( 'Vehículo *', 'aura-suite' ); ?></strong></label>
-                    <select id="trip-vehicle_id" name="vehicle_id" required>
+                <div class="aura-veh-form-col" style="flex:2 1 260px;">
+                    <label for="trip-vehicle-picker-trigger"><strong><?php esc_html_e( 'Vehículo *', 'aura-suite' ); ?></strong></label>
+                    <select id="trip-vehicle_id" name="vehicle_id" required style="display:none;" aria-hidden="true" tabindex="-1">
                         <option value=""><?php esc_html_e( '— Seleccionar —', 'aura-suite' ); ?></option>
                     </select>
+                    <button type="button" id="trip-vehicle-picker-trigger" class="aura-trips-vpick-trigger is-empty" aria-haspopup="dialog" aria-controls="aura-trips-modal-vehicle-picker">
+                        <span class="aura-trips-vpick-trigger__thumb">
+                            <span class="dashicons dashicons-car"></span>
+                        </span>
+                        <span class="aura-trips-vpick-trigger__body">
+                            <span class="aura-trips-vpick-trigger__title"><?php esc_html_e( 'Seleccionar vehículo…', 'aura-suite' ); ?></span>
+                            <span class="aura-trips-vpick-trigger__meta"><?php esc_html_e( 'Toca para ver tarjetas con foto, placa, km y área', 'aura-suite' ); ?></span>
+                        </span>
+                        <span class="aura-trips-vpick-trigger__cta">
+                            <span class="dashicons dashicons-grid-view"></span>
+                            <span><?php esc_html_e( 'Elegir', 'aura-suite' ); ?></span>
+                        </span>
+                    </button>
                     <div id="trip-vehicle-info" class="aura-trips-vehicle-info" style="display:none;"></div>
                 </div>
-                <div class="aura-veh-form-col">
-                    <label for="trip-area_id"><?php esc_html_e( 'Área', 'aura-suite' ); ?></label>
-                    <select id="trip-area_id" name="area_id">
-                        <option value="0"><?php esc_html_e( '— Sin área —', 'aura-suite' ); ?></option>
-                        <?php foreach ( $areas as $area ) : ?>
-                        <option value="<?php echo esc_attr( $area->id ); ?>"><?php echo esc_html( $area->name ); ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                <div class="aura-veh-form-col" style="flex:1 1 220px;">
+                    <label for="trip-area_id">
+                        <strong><?php esc_html_e( 'Área que usa el vehículo', 'aura-suite' ); ?></strong>
+                    </label>
+                    <div class="aura-trips-area-select-wrap">
+                        <span id="trip-area-color-dot" class="aura-trips-area-color-dot" style="background-color:#94a3b8;" aria-hidden="true"></span>
+                        <select id="trip-area_id" name="area_id">
+                            <option value="0" data-color="#94a3b8"><?php esc_html_e( '— Uso general / Sin área específica —', 'aura-suite' ); ?></option>
+                            <?php foreach ( $areas as $area ) :
+                                $area_color = ! empty( $area->color ) ? $area->color : '#2271b1';
+                            ?>
+                            <option value="<?php echo esc_attr( $area->id ); ?>" data-color="<?php echo esc_attr( $area_color ); ?>"><?php echo esc_html( $area->name ); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <small class="aura-veh-field-hint"><?php esc_html_e( 'Área solicitante o que utilizará el vehículo en esta salida (independiente del área a la que pertenece).', 'aura-suite' ); ?></small>
                 </div>
             </div>
             <div class="aura-veh-form-row">
@@ -226,7 +247,11 @@ $trips_cfg = wp_json_encode( array(
                 </div>
                 <div class="aura-veh-form-col">
                     <label for="trip-departure_odometer"><strong><?php esc_html_e( 'Odómetro salida *', 'aura-suite' ); ?></strong></label>
-                    <input type="number" id="trip-departure_odometer" name="departure_odometer" min="0" value="0">
+                    <div class="aura-trips-input-unit-wrap">
+                        <input type="number" id="trip-departure_odometer" name="departure_odometer" min="0" step="1" inputmode="numeric" value="0">
+                        <span class="aura-trips-input-unit">km</span>
+                    </div>
+                    <small id="trip-odometer-hint" class="aura-veh-field-hint"><?php esc_html_e( 'Se completará automáticamente con el último kilometraje registrado.', 'aura-suite' ); ?></small>
                 </div>
                 <div class="aura-veh-form-col">
                     <label for="trip-departure_fuel"><strong><?php esc_html_e( 'Nivel de combustible salida', 'aura-suite' ); ?></strong></label>
@@ -726,17 +751,45 @@ $trips_cfg = wp_json_encode( array(
     </div>
 </div>
 
-<script>
-(function($) {
-    'use strict';
+<!-- ══════════════════════════════════════════════════════════════
+     MODAL SECUNDARIO: Selector visual de vehículo
+══════════════════════════════════════════════════════════════ -->
+<div id="aura-trips-modal-vehicle-picker" class="aura-veh-modal aura-veh-modal--nested" data-nested-modal="true" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-trips-vpick-title">
+    <div class="aura-veh-modal-overlay"></div>
+    <div class="aura-veh-modal-content aura-veh-modal-large aura-trips-vpick-modal-content">
 
-    // Tarjetas de tipo de salida → actualiza select oculto
-    $(document).on('click', '.aura-trips-type-card', function() {
-        var type = $(this).data('type');
-        $('.aura-trips-type-card').removeClass('is-active');
-        $(this).addClass('is-active');
-        $('#trip-trip_type').val(type).trigger('change');
-    });
+        <div class="aura-veh-modal-header">
+            <div class="aura-trips-vpick-header-title">
+                <h2 id="aura-trips-vpick-title">
+                    <span class="dashicons dashicons-car"></span>
+                    <?php esc_html_e( 'Seleccionar Vehículo', 'aura-suite' ); ?>
+                </h2>
+                <small><?php esc_html_e( 'El color de énfasis corresponde al área principal a la que pertenece el vehículo.', 'aura-suite' ); ?></small>
+            </div>
+            <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
+        </div>
 
-})(jQuery);
-</script>
+        <div class="aura-trips-vpick-toolbar">
+            <div class="aura-trips-vpick-search-wrap">
+                <span class="dashicons dashicons-search" aria-hidden="true"></span>
+                <input type="search" id="aura-trips-vpick-search" autocomplete="off"
+                       placeholder="<?php esc_attr_e( 'Buscar por placa, marca, modelo o área…', 'aura-suite' ); ?>">
+                <button type="button" id="aura-trips-vpick-search-clear" class="aura-trips-vpick-search-clear" style="display:none;" aria-label="<?php esc_attr_e( 'Limpiar búsqueda', 'aura-suite' ); ?>">
+                    <span class="dashicons dashicons-dismiss"></span>
+                </button>
+            </div>
+            <div class="aura-trips-vpick-toolbar-bottom">
+                <div id="aura-trips-vpick-area-chips" class="aura-trips-vpick-area-chips" role="tablist" aria-label="<?php esc_attr_e( 'Filtrar por área principal', 'aura-suite' ); ?>"></div>
+                <span id="aura-trips-vpick-count" class="aura-trips-vpick-count"></span>
+            </div>
+        </div>
+
+        <div class="aura-veh-modal-body aura-trips-vpick-body">
+            <div id="aura-trips-vpick-grid" class="aura-trips-vpick-grid"></div>
+        </div>
+
+        <div class="aura-veh-modal-footer">
+            <button type="button" class="button aura-veh-modal-close"><?php esc_html_e( 'Cancelar', 'aura-suite' ); ?></button>
+        </div>
+    </div>
+</div>
