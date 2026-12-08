@@ -34,82 +34,139 @@ $areas = $wpdb->get_results(
 if ( class_exists( 'Aura_Contact_Selector' ) ) {
     Aura_Contact_Selector::enqueue_assets();
 }
+$dashboard_url = admin_url( 'admin.php?page=aura-vehicles' );
+$vehicles_url  = admin_url( 'admin.php?page=aura-vehicles-list' );
+
+$header_actions = array();
+if ( $can_create ) {
+    $header_actions[] = array(
+        'label' => __( 'Nueva Salida', 'aura-suite' ),
+        'url'   => '#',
+        'icon'  => 'dashicons-plus-alt2',
+        'class' => 'btn btn-indigo btn-shimmer btn-lift',
+        'attr'  => 'id="aura-trips-btn-create"',
+    );
+}
+$header_actions[] = array(
+    'label' => __( 'Directorio de Flota', 'aura-suite' ),
+    'url'   => $vehicles_url,
+    'icon'  => 'dashicons-car',
+    'class' => 'btn btn-glass btn-lift',
+);
+$header_actions[] = array(
+    'label' => __( 'Dashboard', 'aura-suite' ),
+    'url'   => $dashboard_url,
+    'icon'  => 'dashicons-dashboard',
+    'class' => 'btn btn-glass btn-lift',
+);
 ?>
 
-<div class="wrap aura-vehicles-trips">
+<div class="aura-app-wrapper aura-vehicles-trips-page">
+<div class="wrap aura-app-context aura-vehicles-trips">
 
-    <h1 class="wp-heading-inline">
-        <span class="dashicons dashicons-car" style="font-size:26px;height:26px;vertical-align:middle;margin-right:6px;color:#2271b1;"></span>
-        <?php esc_html_e( 'Salidas', 'aura-suite' ); ?>
-    </h1>
+    <?php
+    if ( class_exists( 'Aura_UI' ) ) {
+        Aura_UI::render_page_header( array(
+            'title'    => __( 'Salidas y Rentas', 'aura-suite' ),
+            'subtitle' => __( 'Registra salidas, encargos, rentas y mantenimientos, controla odómetro, combustible y retornos.', 'aura-suite' ),
+            'icon'     => 'dashicons-migrate',
+            'variant'  => 'glass',
+            'badges'   => array(
+                array(
+                    'label'   => __( 'Bitácora Activa', 'aura-suite' ),
+                    'variant' => 'indigo',
+                    'tooltip' => __( 'Control operativo de salidas vehiculares, check-in y gastos de ruta', 'aura-suite' ),
+                ),
+            ),
+            'actions'  => $header_actions,
+        ) );
+    }
+    ?>
 
-    <?php if ( $can_create ) : ?>
-    <button type="button" id="aura-trips-btn-create" class="page-title-action">
-        + <?php esc_html_e( 'Nueva Salida', 'aura-suite' ); ?>
-    </button>
-    <?php endif; ?>
+    <!-- ── Barra de filtros Glassmorphic (BS 5.3 Input Groups) ── -->
+    <div class="aura-glass-card aura-filters-card aura-veh-filters-bar">
+        <div class="aura-trips-filters-grid">
+            <div class="input-group" data-tooltip="<?php esc_attr_e( 'Filtrar por tipo de salida', 'aura-suite' ); ?>">
+                <span class="input-group-text">🏷️</span>
+                <select id="aura-trips-filter-type" class="form-select">
+                    <option value=""><?php esc_html_e( 'Todos los tipos', 'aura-suite' ); ?></option>
+                    <option value="rental"><?php esc_html_e( 'Renta', 'aura-suite' ); ?></option>
+                    <option value="errand"><?php esc_html_e( 'Encargo', 'aura-suite' ); ?></option>
+                    <option value="maintenance"><?php esc_html_e( 'Mantenimiento', 'aura-suite' ); ?></option>
+                    <option value="other"><?php esc_html_e( 'Otro', 'aura-suite' ); ?></option>
+                </select>
+            </div>
 
-    <hr class="wp-header-end">
+            <div class="input-group" data-tooltip="<?php esc_attr_e( 'Filtrar por estado de la salida', 'aura-suite' ); ?>">
+                <span class="input-group-text">🚦</span>
+                <select id="aura-trips-filter-status" class="form-select">
+                    <option value=""><?php esc_html_e( 'Todos los estados', 'aura-suite' ); ?></option>
+                    <option value="active"><?php esc_html_e( 'Activa', 'aura-suite' ); ?></option>
+                    <option value="returned"><?php esc_html_e( 'Retornada', 'aura-suite' ); ?></option>
+                    <option value="cancelled"><?php esc_html_e( 'Cancelada', 'aura-suite' ); ?></option>
+                </select>
+            </div>
 
-    <!-- ── Barra de filtros ────────────────────────────────── -->
-    <div class="aura-veh-filters-bar">
-        <select id="aura-trips-filter-type">
-            <option value=""><?php esc_html_e( 'Todos los tipos', 'aura-suite' ); ?></option>
-            <option value="rental"><?php esc_html_e( 'Renta', 'aura-suite' ); ?></option>
-            <option value="errand"><?php esc_html_e( 'Encargo', 'aura-suite' ); ?></option>
-            <option value="maintenance"><?php esc_html_e( 'Mantenimiento', 'aura-suite' ); ?></option>
-            <option value="other"><?php esc_html_e( 'Otro', 'aura-suite' ); ?></option>
-        </select>
+            <?php if ( ! empty( $areas ) ) : ?>
+            <div class="input-group" data-tooltip="<?php esc_attr_e( 'Filtrar por área solicitante', 'aura-suite' ); ?>">
+                <span class="input-group-text">🗺️</span>
+                <select id="aura-trips-filter-area" class="form-select">
+                    <option value="0"><?php esc_html_e( 'Todas las áreas', 'aura-suite' ); ?></option>
+                    <?php foreach ( $areas as $area ) : ?>
+                    <option value="<?php echo esc_attr( $area->id ); ?>"><?php echo esc_html( $area->name ); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <?php endif; ?>
 
-        <select id="aura-trips-filter-status">
-            <option value=""><?php esc_html_e( 'Todos los estados', 'aura-suite' ); ?></option>
-            <option value="active"><?php esc_html_e( 'Activa', 'aura-suite' ); ?></option>
-            <option value="returned"><?php esc_html_e( 'Retornada', 'aura-suite' ); ?></option>
-            <option value="cancelled"><?php esc_html_e( 'Cancelada', 'aura-suite' ); ?></option>
-        </select>
+            <div class="input-group" data-tooltip="<?php esc_attr_e( 'Fecha inicial', 'aura-suite' ); ?>">
+                <span class="input-group-text">📅</span>
+                <input type="date" id="aura-trips-filter-from" class="form-control" title="<?php esc_attr_e( 'Desde', 'aura-suite' ); ?>">
+            </div>
 
-        <?php if ( ! empty( $areas ) ) : ?>
-        <select id="aura-trips-filter-area">
-            <option value="0"><?php esc_html_e( 'Todas las áreas', 'aura-suite' ); ?></option>
-            <?php foreach ( $areas as $area ) : ?>
-            <option value="<?php echo esc_attr( $area->id ); ?>"><?php echo esc_html( $area->name ); ?></option>
-            <?php endforeach; ?>
-        </select>
-        <?php endif; ?>
+            <div class="input-group" data-tooltip="<?php esc_attr_e( 'Fecha final', 'aura-suite' ); ?>">
+                <span class="input-group-text">📅</span>
+                <input type="date" id="aura-trips-filter-to" class="form-control" title="<?php esc_attr_e( 'Hasta', 'aura-suite' ); ?>">
+            </div>
 
-        <input type="date" id="aura-trips-filter-from" title="<?php esc_attr_e( 'Desde', 'aura-suite' ); ?>">
-        <input type="date" id="aura-trips-filter-to"   title="<?php esc_attr_e( 'Hasta', 'aura-suite' ); ?>">
+            <div class="input-group" data-tooltip="<?php esc_attr_e( 'Buscar por placa, persona o destino', 'aura-suite' ); ?>">
+                <span class="input-group-text">🔍</span>
+                <input type="search" id="aura-trips-search" class="form-control"
+                       placeholder="<?php esc_attr_e( 'Buscar…', 'aura-suite' ); ?>">
+            </div>
+        </div>
 
-        <input type="search" id="aura-trips-search"
-               placeholder="<?php esc_attr_e( 'Buscar…', 'aura-suite' ); ?>"
-               class="regular-text">
-
-        <button id="aura-trips-filter-apply" class="button">
-            <span class="dashicons dashicons-search"></span> <?php esc_html_e( 'Filtrar', 'aura-suite' ); ?>
-        </button>
-        <button id="aura-trips-filter-clear" class="button button-link">
-            <?php esc_html_e( 'Limpiar', 'aura-suite' ); ?>
-        </button>
+        <div class="aura-veh-filters-actions">
+            <button type="button" id="aura-trips-filter-apply" class="btn btn-primary btn-shimmer">
+                <span class="dashicons dashicons-search"></span>
+                <span><?php esc_html_e( 'Filtrar', 'aura-suite' ); ?></span>
+            </button>
+            <button type="button" id="aura-trips-filter-clear" class="btn btn-secondary">
+                <span><?php esc_html_e( 'Limpiar', 'aura-suite' ); ?></span>
+            </button>
+        </div>
     </div>
 
-    <!-- ── Tabla ──────────────────────────────────────────── -->
-    <div class="aura-trips-table-wrapper">
-        <table id="aura-trips-table" class="wp-list-table widefat striped aura-trips-table-structured">
-            <thead>
-                <tr>
-                    <th><?php esc_html_e( 'Vehículo', 'aura-suite' ); ?></th>
-                    <th><?php esc_html_e( 'Tipo', 'aura-suite' ); ?></th>
-                    <th><?php esc_html_e( 'Responsable / Cliente', 'aura-suite' ); ?></th>
-                    <th><?php esc_html_e( 'Destino', 'aura-suite' ); ?></th>
-                    <th><?php esc_html_e( 'Salida', 'aura-suite' ); ?></th>
-                    <th><?php esc_html_e( 'Retorno', 'aura-suite' ); ?></th>
-                    <th><?php esc_html_e( 'KM', 'aura-suite' ); ?></th>
-                    <th><?php esc_html_e( 'Estado', 'aura-suite' ); ?></th>
-                    <th><?php esc_html_e( 'Acciones', 'aura-suite' ); ?></th>
-                </tr>
-            </thead>
-            <tbody></tbody>
-        </table>
+    <!-- ── Tabla en tarjeta Glassmorphic ───────────────────── -->
+    <div class="aura-glass-card aura-trips-table-wrapper">
+        <div class="aura-dt-wrapper">
+            <table id="aura-trips-table" class="aura-table table-row-hover-lift widefat aura-trips-table-structured">
+                <thead>
+                    <tr>
+                        <th><?php esc_html_e( 'Vehículo', 'aura-suite' ); ?></th>
+                        <th><?php esc_html_e( 'Tipo', 'aura-suite' ); ?></th>
+                        <th><?php esc_html_e( 'Responsable / Cliente', 'aura-suite' ); ?></th>
+                        <th><?php esc_html_e( 'Destino', 'aura-suite' ); ?></th>
+                        <th><?php esc_html_e( 'Salida', 'aura-suite' ); ?></th>
+                        <th><?php esc_html_e( 'Retorno', 'aura-suite' ); ?></th>
+                        <th><?php esc_html_e( 'KM', 'aura-suite' ); ?></th>
+                        <th><?php esc_html_e( 'Estado', 'aura-suite' ); ?></th>
+                        <th><?php esc_html_e( 'Acciones', 'aura-suite' ); ?></th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
     </div>
 
 <?php
@@ -176,7 +233,12 @@ $trips_cfg = wp_json_encode( array(
 ?>
 <script>var auraTripsListCfg = <?php echo $trips_cfg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>;</script>
 
+    <div class="adp-footer">
+        <p><?php esc_html_e( 'Desarrollado con ❤️ por', 'aura-suite' ); ?> <strong><a href="https://github.com/digiraldo" target="_blank" rel="noopener noreferrer" class="adp-footer-link"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" class="adp-footer-link__icon"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.757-1.333-1.757-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222 0 1.606-.015 2.896-.015 3.286 0 .315.216.694.825.576C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg> Diego Giraldo</a></strong> &bull; <?php esc_html_e( 'Versión', 'aura-suite' ); ?> <?php echo esc_html( defined( 'AURA_VERSION' ) ? AURA_VERSION : '1.0.0' ); ?> &bull; Aura Business Suite &copy; <?php echo esc_html( date( 'Y' ) ); ?></p>
+    </div>
+
 </div><!-- .wrap -->
+</div><!-- .aura-app-wrapper -->
 
 
 <!-- ══════════════════════════════════════════════════════════════
@@ -503,8 +565,8 @@ $trips_cfg = wp_json_encode( array(
         </div><!-- .modal-body -->
 
         <div class="aura-veh-modal-footer">
-            <button type="button" class="button aura-veh-modal-close"><?php esc_html_e( 'Cancelar', 'aura-suite' ); ?></button>
-            <button type="button" id="aura-trips-form-submit" class="button button-primary">
+            <button type="button" class="btn btn-secondary aura-veh-modal-close"><?php esc_html_e( 'Cancelar', 'aura-suite' ); ?></button>
+            <button type="button" id="aura-trips-form-submit" class="btn btn-primary btn-shimmer">
                 <?php esc_html_e( 'Registrar Salida', 'aura-suite' ); ?>
             </button>
         </div>
@@ -645,7 +707,7 @@ $trips_cfg = wp_json_encode( array(
                 <hr>
                 <p class="description"><strong><?php esc_html_e( 'Gastos del viaje', 'aura-suite' ); ?></strong></p>
                 <div id="checkin-expenses-lines"></div>
-                <button type="button" id="checkin-add-expense" class="button button-small">
+                <button type="button" id="checkin-add-expense" class="btn btn-secondary btn-sm">
                     + <?php esc_html_e( 'Agregar gasto', 'aura-suite' ); ?>
                 </button>
                 <div class="aura-veh-form-row" style="margin-top:8px;">
@@ -659,8 +721,8 @@ $trips_cfg = wp_json_encode( array(
         </div>
 
         <div class="aura-veh-modal-footer">
-            <button type="button" class="button aura-veh-modal-close"><?php esc_html_e( 'Cancelar', 'aura-suite' ); ?></button>
-            <button type="button" id="aura-checkin-submit" class="button button-primary">
+            <button type="button" class="btn btn-secondary aura-veh-modal-close"><?php esc_html_e( 'Cancelar', 'aura-suite' ); ?></button>
+            <button type="button" id="aura-checkin-submit" class="btn btn-emerald btn-shimmer">
                 <?php esc_html_e( 'Registrar Retorno', 'aura-suite' ); ?>
             </button>
         </div>
@@ -693,8 +755,8 @@ $trips_cfg = wp_json_encode( array(
         </div>
 
         <div class="aura-veh-modal-footer">
-            <button type="button" class="button aura-veh-modal-close"><?php esc_html_e( 'Volver', 'aura-suite' ); ?></button>
-            <button type="button" id="aura-cancel-submit" class="button button-link-delete">
+            <button type="button" class="btn btn-secondary aura-veh-modal-close"><?php esc_html_e( 'Volver', 'aura-suite' ); ?></button>
+            <button type="button" id="aura-cancel-submit" class="btn btn-rose btn-shimmer">
                 <?php esc_html_e( 'Cancelar Salida', 'aura-suite' ); ?>
             </button>
         </div>
@@ -720,8 +782,8 @@ $trips_cfg = wp_json_encode( array(
         </div>
 
         <div class="aura-veh-modal-footer">
-            <button type="button" class="button aura-veh-modal-close"><?php esc_html_e( 'Cancelar', 'aura-suite' ); ?></button>
-            <button type="button" id="aura-delete-trip-confirm" class="button button-link-delete">
+            <button type="button" class="btn btn-secondary aura-veh-modal-close"><?php esc_html_e( 'Cancelar', 'aura-suite' ); ?></button>
+            <button type="button" id="aura-delete-trip-confirm" class="btn btn-rose btn-shimmer">
                 <?php esc_html_e( 'Eliminar', 'aura-suite' ); ?>
             </button>
         </div>
@@ -746,7 +808,7 @@ $trips_cfg = wp_json_encode( array(
         </div>
 
         <div class="aura-veh-modal-footer">
-            <button type="button" class="button aura-veh-modal-close"><?php esc_html_e( 'Cerrar', 'aura-suite' ); ?></button>
+            <button type="button" class="btn btn-secondary aura-veh-modal-close"><?php esc_html_e( 'Cerrar', 'aura-suite' ); ?></button>
         </div>
     </div>
 </div>
@@ -789,7 +851,7 @@ $trips_cfg = wp_json_encode( array(
         </div>
 
         <div class="aura-veh-modal-footer">
-            <button type="button" class="button aura-veh-modal-close"><?php esc_html_e( 'Cancelar', 'aura-suite' ); ?></button>
+            <button type="button" class="btn btn-secondary aura-veh-modal-close"><?php esc_html_e( 'Cancelar', 'aura-suite' ); ?></button>
         </div>
     </div>
 </div>

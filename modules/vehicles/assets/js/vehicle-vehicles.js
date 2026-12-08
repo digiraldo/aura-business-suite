@@ -80,8 +80,14 @@
 
     function badge( statusKey ) {
         var label = ( TXT.status[ statusKey ] ) || statusKey;
-        var color = { available: '#2271b1', rented: '#814c97', maintenance: '#d63638', unavailable: '#666' }[ statusKey ] || '#999';
-        return '<span class="aura-veh-badge" style="background:' + color + ';color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;">' + escHtml( label ) + '</span>';
+        var clsMap = {
+            available:   'badge badge-emerald',
+            rented:      'badge badge-indigo',
+            maintenance: 'badge badge-amber',
+            unavailable: 'badge badge-slate',
+        };
+        var cls = clsMap[ statusKey ] || 'badge badge-slate';
+        return '<span class="aura-veh-badge ' + cls + '">' + escHtml( label ) + '</span>';
     }
 
     // ── DataTables ────────────────────────────────────────────────
@@ -125,8 +131,8 @@
         // Preferir foto principal (Cropper.js) luego galería legacy
         var thumb = row.photo_thumb_url || ( row.photos && row.photos.length ? ( row.photos[0].url || '' ) : '' );
         var full  = row.photo_url      || thumb;
-        if ( ! thumb ) { return '<span style="color:#ccc;">—</span>'; }
-        return '<div class="aura-img-preview">'
+        if ( ! thumb ) { return '<span class="aura-veh-no-thumb" aria-hidden="true"><span class="dashicons dashicons-car"></span></span>'; }
+        return '<div class="aura-img-preview aura-table-thumb-preview">'
              + '<img src="' + escHtml( thumb ) + '" class="aura-thumb" alt="">'
              + '<div class="aura-img-tooltip"><img src="' + escHtml( full ) + '" alt=""></div>'
              + '</div>';
@@ -137,9 +143,10 @@
     }
 
     function renderAreas( row ) {
-        if ( ! row.areas || ! row.areas.length ) return '<em style="color:#999;">' + escHtml( __( 'Sin áreas', 'aura-suite' ) ) + '</em>';
+        if ( ! row.areas || ! row.areas.length ) return '<em class="aura-veh-muted-empty">' + escHtml( __( 'Sin áreas', 'aura-suite' ) ) + '</em>';
         return row.areas.map( function ( a ) {
-            return '<span style="background:' + escHtml( a.color || '#ccc' ) + ';color:#fff;padding:1px 7px;border-radius:9px;font-size:11px;margin:1px;">' + escHtml( a.name ) + '</span>';
+            var bg = a.color || '#64748b';
+            return '<span class="badge aura-veh-area-badge" style="background:' + escHtml( bg ) + ';color:#fff;">' + escHtml( a.name ) + '</span>';
         } ).join( ' ' );
     }
 
@@ -148,31 +155,31 @@
         var id    = row.id;
         var qrIcon = CFG.qrIconUrl ? '<span class="aura-veh-qr-icon" aria-hidden="true" style="--qr-icon-url:url(' + escHtml( CFG.qrIconUrl ) + ')"></span>' : '<span class="dashicons dashicons-share"></span>';
 
-        html += '<button class="button button-small aura-veh-action aura-veh-action--view" data-action="view" data-id="' + id + '" title="' + escHtml( __( 'Ver detalle', 'aura-suite' ) ) + '"><span class="dashicons dashicons-visibility"></span></button> ';
+        html += '<button class="btn btn-sm aura-veh-action aura-veh-action--view" data-action="view" data-id="' + id + '" title="' + escHtml( __( 'Ver detalle', 'aura-suite' ) ) + '"><span class="dashicons dashicons-visibility"></span></button> ';
 
         if ( CFG.canEdit ) {
-            html += '<button class="button button-small aura-veh-action aura-veh-action--edit" data-action="edit" data-id="' + id + '" title="' + escHtml( __( 'Editar', 'aura-suite' ) ) + '"><span class="dashicons dashicons-edit"></span></button> ';
-            html += '<button class="button button-small aura-veh-action aura-veh-action--areas" data-action="areas" data-id="' + id + '" title="' + escHtml( __( 'Áreas', 'aura-suite' ) ) + '"><span class="dashicons dashicons-networking"></span></button> ';
-            html += '<button class="button button-small aura-veh-action aura-veh-action--photos" data-action="photos" data-id="' + id + '" title="' + escHtml( __( 'Fotos', 'aura-suite' ) ) + '"><span class="dashicons dashicons-format-image"></span></button> ';
+            html += '<button class="btn btn-sm aura-veh-action aura-veh-action--edit" data-action="edit" data-id="' + id + '" title="' + escHtml( __( 'Editar', 'aura-suite' ) ) + '"><span class="dashicons dashicons-edit"></span></button> ';
+            html += '<button class="btn btn-sm aura-veh-action aura-veh-action--areas" data-action="areas" data-id="' + id + '" title="' + escHtml( __( 'Áreas', 'aura-suite' ) ) + '"><span class="dashicons dashicons-networking"></span></button> ';
+            html += '<button class="btn btn-sm aura-veh-action aura-veh-action--photos" data-action="photos" data-id="' + id + '" title="' + escHtml( __( 'Fotos', 'aura-suite' ) ) + '"><span class="dashicons dashicons-format-image"></span></button> ';
 
             if ( row.status !== 'unavailable' ) {
-                html += '<button class="button button-small aura-veh-action aura-veh-action--unavailable" data-action="unavailable" data-id="' + id + '" title="' + escHtml( __( 'Dar de baja', 'aura-suite' ) ) + '"><span class="dashicons dashicons-remove"></span></button> ';
+                html += '<button class="btn btn-sm aura-veh-action aura-veh-action--unavailable" data-action="unavailable" data-id="' + id + '" title="' + escHtml( __( 'Dar de baja', 'aura-suite' ) ) + '"><span class="dashicons dashicons-remove"></span></button> ';
             } else {
-                html += '<button class="button button-small aura-veh-action aura-veh-action--restore" data-action="restore" data-id="' + id + '" title="' + escHtml( __( 'Restaurar', 'aura-suite' ) ) + '"><span class="dashicons dashicons-update"></span></button> ';
+                html += '<button class="btn btn-sm aura-veh-action aura-veh-action--restore" data-action="restore" data-id="' + id + '" title="' + escHtml( __( 'Restaurar', 'aura-suite' ) ) + '"><span class="dashicons dashicons-update"></span></button> ';
             }
 
             if ( row.areas && row.areas.length > 1 ) {
-                html += '<button class="button button-small aura-veh-action aura-veh-action--transfer" data-action="transfer" data-id="' + id + '" title="' + escHtml( __( 'Transferir', 'aura-suite' ) ) + '"><span class="dashicons dashicons-migrate"></span></button> ';
+                html += '<button class="btn btn-sm aura-veh-action aura-veh-action--transfer" data-action="transfer" data-id="' + id + '" title="' + escHtml( __( 'Transferir', 'aura-suite' ) ) + '"><span class="dashicons dashicons-migrate"></span></button> ';
             }
         }
 
         // Botón QR (siempre visible para quienes pueden editar)
         if ( CFG.canEdit ) {
-            html += '<button class="button button-small aura-veh-action aura-veh-action--qr" data-action="qr" data-id="' + id + '" data-plate="' + escHtml( row.plate ) + '" data-name="' + escHtml( row.brand + ' ' + row.model ) + '" title="' + escHtml( __( 'Código QR', 'aura-suite' ) ) + '">' + qrIcon + '</button> ';
+            html += '<button class="btn btn-sm aura-veh-action aura-veh-action--qr" data-action="qr" data-id="' + id + '" data-plate="' + escHtml( row.plate ) + '" data-name="' + escHtml( row.brand + ' ' + row.model ) + '" title="' + escHtml( __( 'Código QR', 'aura-suite' ) ) + '">' + qrIcon + '</button> ';
         }
 
         if ( CFG.canDelete ) {
-            html += '<button class="button button-small button-link-delete aura-veh-action aura-veh-action--delete" data-action="delete" data-id="' + id + '" title="' + escHtml( __( 'Eliminar', 'aura-suite' ) ) + '"><span class="dashicons dashicons-trash"></span></button>';
+            html += '<button class="btn btn-sm aura-veh-action aura-veh-action--delete" data-action="delete" data-id="' + id + '" title="' + escHtml( __( 'Eliminar', 'aura-suite' ) ) + '"><span class="dashicons dashicons-trash"></span></button>';
         }
 
         html += '</div>';
@@ -236,9 +243,45 @@
     // MODALES — helpers genéricos
     // ══════════════════════════════════════════════════════════════
 
+    var _vehBackdropMouseDown = false;
+
+    function buildVehSkeletonHtml() {
+        return '<div class="aura-modal-skeleton" data-aura-veh-skeleton="1">' +
+            '<div class="aura-modal-skeleton-header">' +
+                '<div class="skeleton skel-avatar" style="width:52px;height:52px;"></div>' +
+                '<div style="flex:1;">' +
+                    '<div class="skeleton skel-title w-50" style="margin-bottom:8px;"></div>' +
+                    '<div class="skeleton skel-line w-30"></div>' +
+                '</div>' +
+            '</div>' +
+            '<div class="aura-modal-skeleton-grid">' +
+                '<div><div class="skeleton skel-line w-35" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-input"></div></div>' +
+                '<div><div class="skeleton skel-line w-40" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-input"></div></div>' +
+            '</div>' +
+            '<div style="margin-top:8px;"><div class="skeleton skel-line w-25" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-textarea"></div></div>' +
+        '</div>';
+    }
+
     function openModal( id ) {
-        $( id ).show();
+        var $m = $( id );
+        $m.show();
         $( 'body' ).addClass( 'aura-veh-modal-open' );
+
+        if ( id !== '#aura-veh-modal-lightbox' && id !== '#aura-veh-crop-modal' ) {
+            var $body = $m.find( '.aura-veh-modal-body' ).first();
+            if ( $body.length && id !== '#aura-veh-modal-view' ) {
+                $body.find( '[data-aura-veh-skeleton="1"]' ).remove();
+                var $children = $body.children().not( '[data-aura-veh-skeleton="1"]' );
+                $children.hide();
+                var $skel = $( buildVehSkeletonHtml() );
+                $body.prepend( $skel );
+                setTimeout( function () {
+                    $skel.remove();
+                    $children.show().addClass( 'aura-modal-content-revealing' );
+                    setTimeout( function () { $children.removeClass( 'aura-modal-content-revealing' ); }, 320 );
+                }, 220 );
+            }
+        }
     }
 
     function closeModal( id ) {
@@ -248,6 +291,8 @@
 
     function closeAllModals() {
         $( '.aura-veh-modal' ).hide();
+        $( '.aura-veh-modal [data-aura-veh-skeleton="1"]' ).remove();
+        $( '.aura-veh-modal-body' ).children().show();
         $( 'body' ).removeClass( 'aura-veh-modal-open' );
         // Limpiar cropper si el modal de crop se cierra por esta vía
         if ( _cropperInst ) {
@@ -269,7 +314,7 @@
         var $modal = $( '#aura-veh-modal-view' );
         var $body  = $modal.find( '#aura-veh-view-body' );
 
-        $body.html( '<div class="aura-veh-view-loading"><span class="spinner is-active"></span><p>' + escHtml( __( 'Cargando detalle del vehículo...', 'aura-suite' ) ) + '</p></div>' );
+        $body.html( buildVehSkeletonHtml() );
         openModal( '#aura-veh-modal-view' );
 
         api( API + '/' + vehicleId, 'GET' ).done( function ( v ) {
@@ -780,7 +825,8 @@
         } );
 
         // ── Nuevo vehículo ────────────────────────────────────────
-        $( document ).on( 'click', '#aura-veh-btn-create', function () {
+        $( document ).on( 'click', '#aura-veh-btn-create', function ( e ) {
+            e.preventDefault();
             openFormModal( null );
         } );
 
@@ -1002,8 +1048,17 @@
             if ( e.which === 13 ) $( '#aura-veh-filter-apply' ).trigger( 'click' );
         } );
 
-        // ── Cerrar modales ────────────────────────────────────────
-        $( document ).on( 'click', '.aura-veh-modal-close, .aura-veh-modal-overlay', closeAllModals );
+        // ── Cerrar modales (con guardia de backdrop en 2 fases) ──
+        $( document ).on( 'mousedown', '.aura-veh-modal-overlay', function ( e ) {
+            _vehBackdropMouseDown = ( e.target === this );
+        } );
+        $( document ).on( 'click', '.aura-veh-modal-close', closeAllModals );
+        $( document ).on( 'click', '.aura-veh-modal-overlay', function ( e ) {
+            if ( _vehBackdropMouseDown && e.target === this ) {
+                closeAllModals();
+            }
+            _vehBackdropMouseDown = false;
+        } );
 
         $( document ).on( 'keydown', function ( e ) {
             if ( e.key === 'Escape' ) closeAllModals();

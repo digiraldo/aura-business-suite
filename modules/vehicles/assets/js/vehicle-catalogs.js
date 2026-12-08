@@ -51,6 +51,8 @@
         loadAll();
     }
 
+    var _catBackdropMouseDown = false;
+
     function bindEvents() {
         $( document ).on( 'click', '.aura-cat-tab', function () {
             switchTab( $( this ).data( 'type' ) );
@@ -72,7 +74,21 @@
             e.preventDefault();
             saveForm();
         } );
-        $( document ).on( 'click', '#aura-cat-modal-overlay, .aura-cat-modal-close', closeModal );
+        $( document ).on( 'mousedown', '#aura-cat-modal-overlay', function ( e ) {
+            _catBackdropMouseDown = ( e.target === this );
+        } );
+        $( document ).on( 'click', '.aura-cat-modal-close', closeModal );
+        $( document ).on( 'click', '#aura-cat-modal-overlay', function ( e ) {
+            if ( _catBackdropMouseDown && e.target === this ) {
+                closeModal();
+            }
+            _catBackdropMouseDown = false;
+        } );
+        $( document ).on( 'keydown', function ( e ) {
+            if ( e.key === 'Escape' && $( '#aura-cat-modal' ).is( ':visible' ) ) {
+                closeModal();
+            }
+        } );
         $( document ).on( 'click', '.aura-icon-option', function () {
             $( '.aura-icon-option' ).removeClass( 'is-selected' );
             $( this ).addClass( 'is-selected' );
@@ -123,8 +139,8 @@
 
     function switchTab( type ) {
         state.currentType = type;
-        $( '.aura-cat-tab' ).removeClass( 'is-active' );
-        $( '.aura-cat-tab[data-type="' + type + '"]' ).addClass( 'is-active' );
+        $( '.aura-cat-tab' ).removeClass( 'is-active active' ).attr( 'aria-selected', 'false' );
+        $( '.aura-cat-tab[data-type="' + type + '"]' ).addClass( 'is-active active' ).attr( 'aria-selected', 'true' );
         $( '.aura-cat-panel' ).hide();
         $( '#aura-cat-panel-' + type ).show();
         renderCurrentTab();
@@ -248,6 +264,24 @@
        MODAL
     ════════════════════════════════════════════════════════════ */
 
+    function buildCatSkeleton() {
+        return '<div class="aura-modal-skeleton" data-aura-cat-skeleton="1">' +
+            '<div class="aura-modal-skeleton-grid">' +
+                '<div><div class="skeleton skel-line w-35" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-input"></div></div>' +
+                '<div><div class="skeleton skel-line w-40" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-input"></div></div>' +
+            '</div>' +
+            '<div style="margin-top:8px;"><div class="skeleton skel-line w-25" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-textarea"></div></div>' +
+        '</div>';
+    }
+
+    function hideCatSkeleton() {
+        var $body = $( '#aura-cat-modal .aura-veh-modal-body' );
+        $body.find( '[data-aura-cat-skeleton="1"]' ).remove();
+        var $children = $body.children().not( '[data-aura-cat-skeleton="1"]' );
+        $children.show().addClass( 'aura-modal-content-revealing' );
+        setTimeout( function () { $children.removeClass( 'aura-modal-content-revealing' ); }, 300 );
+    }
+
     function openModal( type, id ) {
         state.editingId = id;
         resetForm();
@@ -255,21 +289,35 @@
         var meta = TYPE_META[ type ] || { singular: type };
         $( '#aura-cat-modal-title' ).text( id ? sprintf( __( 'Editar %s', 'aura-suite' ), meta.singular ) : sprintf( __( 'Nuevo %s', 'aura-suite' ), meta.singular ) );
 
+        var $body = $( '#aura-cat-modal .aura-veh-modal-body' );
+        $body.find( '[data-aura-cat-skeleton="1"]' ).remove();
+        $body.children().not( '[data-aura-cat-skeleton="1"]' ).hide();
+        $body.prepend( buildCatSkeleton() );
+
+        $( '#aura-cat-modal' ).css( 'display', 'flex' ).hide().fadeIn( 150 );
+        $( 'body' ).addClass( 'aura-veh-modal-open aura-modal-open' );
+
         if ( id ) {
             API( 'vehicles/catalogs/' + id, 'GET' )
-                .done( populateForm )
+                .done( function ( item ) {
+                    populateForm( item );
+                    hideCatSkeleton();
+                } )
                 .fail( function () {
+                    hideCatSkeleton();
                     showNotice( 'error', __( 'Error al cargar el ítem.', 'aura-suite' ) );
                     closeModal();
                 } );
+        } else {
+            setTimeout( hideCatSkeleton, 220 );
         }
-        $( '#aura-cat-modal' ).fadeIn( 150 );
-        $( 'body' ).addClass( 'aura-modal-open' );
     }
 
     function closeModal() {
-        $( '#aura-cat-modal' ).fadeOut( 120 );
-        $( 'body' ).removeClass( 'aura-modal-open' );
+        $( '#aura-cat-modal' ).fadeOut( 120, function () {
+            hideCatSkeleton();
+        } );
+        $( 'body' ).removeClass( 'aura-veh-modal-open aura-modal-open' );
         state.editingId = null;
     }
 

@@ -354,25 +354,25 @@
             return;
         }
 
-        var html = '<table class="aura-veh-cat-table wp-list-table widefat fixed striped">' +
+        var html = '<div class="aura-dt-wrapper"><table class="aura-table table-row-hover-lift aura-veh-cat-table widefat">' +
             '<thead><tr>' +
             '<th style="width:44%">' + escHtml( __( 'Nombre', 'aura-suite' ) ) + '</th>' +
             '<th>' + escHtml( __( 'Descripción', 'aura-suite' ) ) + '</th>' +
             '<th style="width:90px;text-align:center;">' + escHtml( __( 'Estado', 'aura-suite' ) ) + '</th>' +
-            '<th style="width:110px;text-align:right;">' + escHtml( __( 'Acciones', 'aura-suite' ) ) + '</th>' +
+            '<th style="width:120px;text-align:right;">' + escHtml( __( 'Acciones', 'aura-suite' ) ) + '</th>' +
             '</tr></thead><tbody>';
 
         $.each( items, function ( i, item ) {
             var activeHtml = item.active
-                ? '<span class="aura-veh-cat-badge aura-veh-cat-badge--active">' + escHtml( __( 'Activo', 'aura-suite' ) ) + '</span>'
-                : '<span class="aura-veh-cat-badge aura-veh-cat-badge--inactive">' + escHtml( __( 'Inactivo', 'aura-suite' ) ) + '</span>';
+                ? '<span class="badge badge-emerald aura-veh-cat-badge aura-veh-cat-badge--active">' + escHtml( __( 'Activo', 'aura-suite' ) ) + '</span>'
+                : '<span class="badge badge-slate aura-veh-cat-badge aura-veh-cat-badge--inactive">' + escHtml( __( 'Inactivo', 'aura-suite' ) ) + '</span>';
 
             html += '<tr data-id="' + item.id + '" data-active="' + ( item.active ? '1' : '0' ) + '">' +
                 '<td><strong>' + escHtml( item.name ) + '</strong></td>' +
                 '<td class="aura-veh-cat-desc">' + escHtml( item.description || '' ) + '</td>' +
                 '<td style="text-align:center;">' + activeHtml + '</td>' +
-                '<td style="text-align:right;">' +
-                '<button type="button" class="button button-small aura-veh-cat-edit-btn" ' +
+                '<td style="text-align:right;white-space:nowrap;">' +
+                '<button type="button" class="btn btn-sm btn-secondary aura-veh-cat-edit-btn" ' +
                     'data-id="' + item.id + '" ' +
                     'data-name="' + escAttr( item.name ) + '" ' +
                     'data-description="' + escAttr( item.description || '' ) + '" ' +
@@ -381,14 +381,14 @@
                     'title="' + escAttr( __( 'Editar', 'aura-suite' ) ) + '">' +
                     '<span class="dashicons dashicons-edit"></span>' +
                 '</button> ' +
-                '<button type="button" class="button button-small aura-veh-cat-toggle-btn" ' +
+                '<button type="button" class="btn btn-sm btn-secondary aura-veh-cat-toggle-btn" ' +
                     'data-id="' + item.id + '" ' +
                     'data-active="' + ( item.active ? '1' : '0' ) + '" ' +
                     'data-type="' + escAttr( type ) + '" ' +
                     'title="' + escAttr( item.active ? __( 'Desactivar', 'aura-suite' ) : __( 'Activar', 'aura-suite' ) ) + '">' +
                     '<span class="dashicons ' + ( item.active ? 'dashicons-hidden' : 'dashicons-visibility' ) + '"></span>' +
                 '</button> ' +
-                '<button type="button" class="button button-small aura-veh-cat-delete-btn" ' +
+                '<button type="button" class="btn btn-sm btn-rose aura-veh-cat-delete-btn" ' +
                     'data-id="' + item.id + '" ' +
                     'data-name="' + escAttr( item.name ) + '" ' +
                     'data-type="' + escAttr( type ) + '" ' +
@@ -398,9 +398,11 @@
                 '</td></tr>';
         } );
 
-        html += '</tbody></table>';
+        html += '</tbody></table></div>';
         $container.html( html );
     }
+
+    var _scatBackdropMouseDown = false;
 
     // ── Abrir modal ───────────────────────────────────────────────
     function openCatalogModal( type, item ) {
@@ -415,13 +417,37 @@
         $( '#aura-veh-scat-active' ).prop( 'checked', isEdit ? item.active === '1' || item.active === 1 || item.active === true : true );
         $( '#aura-veh-scat-error' ).hide().text( '' );
         $( '#aura-veh-scat-spinner' ).css( 'visibility', 'hidden' );
+        $( '#aura-veh-scat-submit' ).prop( 'disabled', false );
 
-        $( '#aura-veh-settings-cat-modal' ).show().removeAttr( 'aria-hidden' );
-        setTimeout( function () { $( '#aura-veh-scat-name' ).trigger( 'focus' ); }, 80 );
+        var $modal = $( '#aura-veh-settings-cat-modal' );
+        var $body  = $modal.find( '.aura-veh-modal-body' );
+        $body.find( '[data-aura-scat-skeleton="1"]' ).remove();
+        var $children = $body.children().not( '[data-aura-scat-skeleton="1"]' );
+        $children.hide();
+        var $skel = $(
+            '<div class="aura-modal-skeleton" data-aura-scat-skeleton="1">' +
+                '<div><div class="skeleton skel-line w-35" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-input"></div></div>' +
+                '<div style="margin-top:10px;"><div class="skeleton skel-line w-40" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-input"></div></div>' +
+            '</div>'
+        );
+        $body.prepend( $skel );
+        $modal.css( 'display', 'flex' ).removeAttr( 'aria-hidden' );
+        $( 'body' ).addClass( 'aura-veh-modal-open' );
+
+        setTimeout( function () {
+            $skel.remove();
+            $children.show().addClass( 'aura-modal-content-revealing' );
+            setTimeout( function () { $children.removeClass( 'aura-modal-content-revealing' ); }, 280 );
+            $( '#aura-veh-scat-name' ).trigger( 'focus' );
+        }, 200 );
     }
 
     function closeCatalogModal() {
-        $( '#aura-veh-settings-cat-modal' ).hide().attr( 'aria-hidden', 'true' );
+        var $modal = $( '#aura-veh-settings-cat-modal' );
+        $modal.find( '[data-aura-scat-skeleton="1"]' ).remove();
+        $modal.find( '.aura-veh-modal-body' ).children().show();
+        $modal.hide().attr( 'aria-hidden', 'true' );
+        $( 'body' ).removeClass( 'aura-veh-modal-open' );
         $( '#aura-veh-settings-cat-form' )[0].reset();
     }
 
@@ -554,9 +580,16 @@
         } );
     } );
 
-    // ── Cerrar modal ──────────────────────────────────────────────
+    // ── Cerrar modal (guardia de backdrop en 2 fases) ─────────────
     $( '#aura-veh-settings-cat-close, #aura-veh-settings-cat-close-btn' ).on( 'click', closeCatalogModal );
-    $( '#aura-veh-settings-cat-overlay' ).on( 'click', closeCatalogModal );
+    $( '#aura-veh-settings-cat-overlay' ).on( 'mousedown', function ( e ) {
+        _scatBackdropMouseDown = ( e.target === this );
+    } ).on( 'click', function ( e ) {
+        if ( _scatBackdropMouseDown && e.target === this ) {
+            closeCatalogModal();
+        }
+        _scatBackdropMouseDown = false;
+    } );
     $( document ).on( 'keydown', function ( e ) {
         if ( e.key === 'Escape' && $( '#aura-veh-settings-cat-modal' ).is( ':visible' ) ) {
             closeCatalogModal();

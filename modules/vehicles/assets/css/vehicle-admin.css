@@ -21,79 +21,104 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    overflow-y: auto;
+    padding: 20px 16px;
+    box-sizing: border-box;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
 }
 
 .aura-veh-modal-overlay {
-    position: absolute;
+    position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, .55);
+    background: rgba(15, 23, 42, .58);
     cursor: pointer;
 }
 
 .aura-veh-modal-content {
     position: relative;
     z-index: 1;
-    background: #fff;
-    border-radius: 6px;
-    box-shadow: 0 8px 32px rgba(0,0,0,.25);
+    background: var(--aura-surface, #ffffff);
+    color: var(--aura-text, #1e293b);
+    border: 1px solid var(--aura-border, #e2e8f0);
+    border-radius: 16px;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, .32);
     width: 560px;
-    max-width: calc(100vw - 40px);
-    max-height: calc(100vh - 60px);
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    margin: auto;
     display: flex;
     flex-direction: column;
     overflow: hidden;
 }
 
 .aura-veh-modal-content.aura-veh-modal-large {
-    width: 860px;
+    width: 880px;
 }
 
 .aura-veh-modal-content.aura-veh-modal-sm {
-    width: 420px;
+    width: 440px;
 }
 
 .aura-veh-modal-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 14px 18px;
-    border-bottom: 1px solid #ddd;
-    background: #f6f7f7;
+    padding: 15px 20px;
+    border-bottom: 1px solid var(--aura-border, #e2e8f0);
+    background: var(--aura-surface-alt, #f8fafc);
     flex-shrink: 0;
 }
 
 .aura-veh-modal-header h2 {
     margin: 0;
     font-size: 16px;
-    font-weight: 600;
-    color: #1d2327;
+    font-weight: 700;
+    color: var(--aura-text, #0f172a);
 }
 
 .aura-veh-modal-close {
     background: none;
     border: none;
     cursor: pointer;
-    color: #787c82;
+    color: var(--aura-text-muted, #64748b);
     font-size: 20px;
-    padding: 0;
+    padding: 4px;
     line-height: 1;
-    transition: color .15s;
+    border-radius: 8px;
+    transition: color .15s, background .15s;
 }
-.aura-veh-modal-close:hover { color: #d63638; }
+.aura-veh-modal-close:hover {
+    color: #ef4444;
+    background: rgba(239, 68, 68, .1);
+}
 
 .aura-veh-modal-body {
-    padding: 18px;
+    padding: 20px;
     overflow-y: auto;
-    flex: 1;
+    flex: 1 1 auto;
+    min-height: 0;
+    overscroll-behavior: contain;
+}
+
+.aura-veh-modal-content > form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    margin: 0;
 }
 
 .aura-veh-modal-footer {
     display: flex;
     justify-content: flex-end;
-    gap: 8px;
-    padding: 12px 18px;
-    border-top: 1px solid #ddd;
-    background: #f6f7f7;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 20px;
+    border-top: 1px solid var(--aura-border, #e2e8f0);
+    background: var(--aura-surface-alt, #f8fafc);
     flex-shrink: 0;
 }
 
@@ -1931,56 +1956,13 @@ body.admin-color-coffee .aura-veh-action--delete {
    FASE 9: CONFIGURACIÓN — UX Refresh + Catálogos
    ════════════════════════════════════════════════════════════════════ */
 
-/* ── Hero Header ────────────────────────────────────────────────── */
-.aura-veh-settings-hero {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 22px 26px;
-    background: linear-gradient(135deg, #1d2d44 0%, #2271b1 100%);
-    border-radius: 8px;
-    margin-bottom: 22px;
-    color: #fff;
-}
-
-.aura-veh-settings-hero__icon {
-    flex-shrink: 0;
-    width: 52px;
-    height: 52px;
-    background: rgba(255,255,255,.15);
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.aura-veh-settings-hero__icon .dashicons {
-    font-size: 28px;
-    width: 28px;
-    height: 28px;
-    color: #fff;
-}
-
-.aura-veh-settings-hero__text h1 {
-    margin: 0 0 4px;
-    color: #fff;
-    font-size: 20px;
-    font-weight: 700;
-    line-height: 1.2;
-}
-
-.aura-veh-settings-hero__text p {
-    margin: 0;
-    color: rgba(255,255,255,.80);
-    font-size: 13px;
-}
-
-/* ── Layout sidebar + main ──────────────────────────────────────── */
+/* ── Layout sidebar + main (Full-Width Canónico) ────────────────── */
 .aura-veh-settings-layout {
     display: flex;
-    gap: 0;
+    gap: 16px;
     align-items: flex-start;
-    max-width: 1080px;
+    width: 100%;
+    max-width: 100%;
 }
 
 /* ── Sidebar de navegación ──────────────────────────────────────── */
@@ -4633,5 +4615,752 @@ body.admin-color-coffee .aura-tooltip::after {
 @media (max-width: 380px) {
     .aura-trips-vpick-grid {
         grid-template-columns: 1fr;
+    }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   DESIGN SYSTEM TRANSFUSION: FULL-WIDTH, INPUT GROUPS, CATÁLOGOS & DARK MODE
+   ══════════════════════════════════════════════════════════════════════ */
+
+.aura-vehicles-dashboard .wrap.aura-app-context,
+.aura-vehicles-list-page .wrap.aura-app-context,
+.aura-vehicles-trips-page .wrap.aura-app-context,
+.aura-vehicles-catalogs-page .wrap.aura-app-context,
+.aura-vehicles-reports-page .wrap.aura-app-context,
+.aura-vehicles-audit-page .wrap.aura-app-context,
+.aura-vehicles-settings-page .wrap.aura-app-context {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 16px 0 40px 0 !important;
+    padding-right: 20px !important;
+    box-sizing: border-box !important;
+}
+
+/* ── Filtros con Bootstrap 5.3 Input Groups ───────────────────────── */
+.aura-veh-filters-bar.aura-glass-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 18px;
+    margin: 0 0 18px;
+    background: var(--aura-glass-bg, rgba(255, 255, 255, .86));
+    border: 1px solid var(--aura-glass-border, rgba(15, 23, 42, .08));
+}
+
+.aura-veh-filters-grid,
+.aura-trips-filters-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    gap: 10px 12px;
+    flex: 1 1 680px;
+}
+
+.aura-veh-filters-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.aura-veh-table-card,
+.aura-trips-table-wrapper.aura-glass-card,
+.aura-audit-table-wrap.aura-glass-card,
+.aura-rep-preview-container.aura-glass-card {
+    background: var(--aura-glass-bg, rgba(255, 255, 255, .9));
+    border: 1px solid var(--aura-glass-border, rgba(15, 23, 42, .08));
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: var(--aura-glass-shadow, 0 8px 24px rgba(15, 23, 42, .06));
+}
+
+.aura-veh-no-thumb {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    background: var(--aura-surface-alt, #f1f5f9);
+    color: var(--aura-text-muted, #94a3b8);
+    border: 1px solid var(--aura-border, #e2e8f0);
+}
+
+.aura-veh-muted-empty {
+    color: var(--aura-text-muted, #94a3b8);
+    font-size: 12px;
+}
+
+/* ── Dashboard: tarjetas KPI y gráficas con tokens Design System ──── */
+.aura-vehicles-dashboard .aura-dash-controls.aura-glass-card {
+    background: var(--aura-glass-bg, rgba(255, 255, 255, .88));
+    border: 1px solid var(--aura-glass-border, rgba(15, 23, 42, .08));
+    border-radius: 14px;
+    padding: 14px 18px;
+}
+
+.aura-vehicles-dashboard .aura-dash-controls-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--aura-text-muted, #64748b);
+}
+
+.aura-vehicles-dashboard .aura-dash-section-title {
+    color: var(--aura-text, #1e293b);
+}
+
+.aura-vehicles-dashboard .aura-dash-chart-box.aura-glass-card {
+    background: var(--aura-glass-bg, rgba(255, 255, 255, .9));
+    border: 1px solid var(--aura-glass-border, rgba(15, 23, 42, .08));
+    border-radius: 14px;
+    padding: 18px;
+}
+
+.aura-vehicles-dashboard .aura-dash-chart-header h3 {
+    color: var(--aura-text, #0f172a);
+}
+
+.aura-vehicles-dashboard .aura-dash-loader {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 0 4px;
+}
+
+.aura-vehicles-dashboard .aura-dash-loader-text {
+    font-size: 12px;
+    color: var(--aura-text-muted, #64748b);
+}
+
+/* ── Catálogos: Card UI (vehicle-catalogs.js) + Halo Ring Item 17 ─── */
+.aura-cat-tabs.tabs-bar {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 16px;
+    padding: 5px;
+    border: none;
+    border-radius: 12px;
+    background: var(--aura-surface-alt, #f1f5f9);
+}
+
+.aura-cat-tab.tab-btn {
+    border-radius: 9px;
+    border: none;
+    top: 0;
+    padding: 8px 16px;
+    background: transparent;
+    color: var(--aura-text-muted, #475569);
+}
+
+.aura-cat-tab.tab-btn.is-active,
+.aura-cat-tab.tab-btn.active {
+    background: linear-gradient(135deg, #4f46e5, #6366f1);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, .28);
+}
+
+.aura-cat-tab.tab-btn.is-active .dashicons {
+    color: #fff;
+}
+
+.aura-cat-tab-count {
+    font-size: 11px;
+    padding: 2px 7px;
+}
+
+.aura-cat-tab.is-active .aura-cat-tab-count {
+    background: rgba(255, 255, 255, .24) !important;
+    color: #fff !important;
+}
+
+.aura-cat-panel.aura-glass-card {
+    border-radius: 14px;
+    padding: 18px;
+    border: 1px solid var(--aura-glass-border, rgba(15, 23, 42, .08));
+    background: var(--aura-glass-bg, rgba(255, 255, 255, .9));
+}
+
+.aura-cat-panel-desc {
+    color: var(--aura-text-muted, #64748b);
+}
+
+.aura-cat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+}
+
+.aura-cat-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 14px 12px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--aura-border, #e2e8f0);
+    border-left-width: 4px;
+    border-left-style: solid;
+    background: var(--aura-surface, #ffffff);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .05);
+    transition: transform .16s ease, box-shadow .16s ease;
+}
+
+.aura-cat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, .1);
+}
+
+.aura-cat-card.is-inactive {
+    opacity: .62;
+}
+
+.aura-cat-card-grip {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    cursor: grab;
+    color: var(--aura-text-muted, #94a3b8);
+    padding: 2px;
+}
+
+.aura-cat-card-grip:active {
+    cursor: grabbing;
+}
+
+.aura-cat-card-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding-right: 22px;
+}
+
+.aura-cat-card-icon-wrap {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.aura-cat-card-icon-wrap .dashicons {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+}
+
+.aura-cat-card-icon-text {
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.aura-cat-card-content {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.aura-cat-card-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--aura-text, #0f172a);
+    line-height: 1.3;
+}
+
+.aura-cat-card-desc {
+    font-size: 12px;
+    color: var(--aura-text-muted, #64748b);
+    margin-top: 2px;
+}
+
+.aura-cat-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 7px;
+}
+
+.aura-cat-card-actions {
+    display: flex;
+    gap: 6px;
+    border-top: 1px solid var(--aura-border, #e2e8f0);
+    padding-top: 10px;
+    margin-top: auto;
+}
+
+.aura-cat-action-btn {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid var(--aura-border, #cbd5e1);
+    background: var(--aura-surface-alt, #f8fafc);
+    color: var(--aura-text, #1e293b);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all .15s ease;
+}
+
+.aura-cat-action-btn:hover {
+    border-color: var(--aura-indigo, #4f46e5);
+    color: var(--aura-indigo, #4f46e5);
+}
+
+.aura-cat-action-btn.is-destructive:hover {
+    border-color: var(--aura-rose, #f43f5e);
+    color: var(--aura-rose, #f43f5e);
+    background: var(--aura-rose-bg, #fff1f2);
+}
+
+.aura-cat-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+.aura-cat-badge-active {
+    background: var(--aura-emerald-bg, #ecfdf5);
+    color: var(--aura-emerald-dark, #047857);
+}
+
+.aura-cat-badge-inactive {
+    background: var(--aura-slate-bg, #f8fafc);
+    color: var(--aura-slate, #64748b);
+}
+
+.aura-cat-empty-state {
+    grid-column: 1 / -1;
+    padding: 36px 18px;
+    text-align: center;
+    color: var(--aura-text-muted, #64748b);
+    border: 1.5px dashed var(--aura-border, #cbd5e1);
+    border-radius: 12px;
+    background: var(--aura-surface-alt, #f8fafc);
+}
+
+.aura-cat-empty-icon .dashicons {
+    font-size: 34px;
+    width: 34px;
+    height: 34px;
+    color: var(--aura-indigo, #4f46e5);
+    margin-bottom: 6px;
+}
+
+.aura-cat-card-ghost {
+    opacity: .45;
+}
+
+/* ── Paleta Halo Ring + Active Dot (Item 17) ──────────────────────── */
+.aura-cat-color-palette {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 4px 2px;
+}
+
+.aura-color-swatch {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    background: var(--swatch-color, #2271b1);
+    position: relative;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, .12);
+    transition: all .2s cubic-bezier(.16, 1, .3, 1);
+    outline: none;
+}
+
+.aura-color-swatch:hover {
+    transform: scale(1.18);
+    box-shadow: 0 8px 16px -2px var(--swatch-color, #2271b1);
+    z-index: 2;
+}
+
+.aura-color-swatch.is-selected {
+    transform: scale(1.12);
+    box-shadow: 0 0 0 3px var(--aura-surface, #ffffff),
+                0 0 0 5.5px var(--swatch-color, #2271b1),
+                0 8px 20px -2px var(--swatch-color, #2271b1);
+    z-index: 3;
+}
+
+.aura-color-swatch.is-selected::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+}
+
+/* ── Reportes & Auditoría Design System Overrides ─────────────────── */
+.aura-rep-type-bar.tabs-bar {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px;
+    margin: 0 0 16px;
+    border-radius: 12px;
+    background: var(--aura-glass-bg, rgba(255, 255, 255, .86));
+    border: 1px solid var(--aura-glass-border, rgba(15, 23, 42, .08));
+}
+
+.aura-rep-type-btn.tab-btn {
+    border: none;
+    border-radius: 9px;
+    padding: 8px 14px;
+    background: transparent;
+    color: var(--aura-text-muted, #475569);
+}
+
+.aura-rep-type-btn.tab-btn.is-active,
+.aura-rep-type-btn.tab-btn.active {
+    background: linear-gradient(135deg, #4f46e5, #6366f1);
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 4px 12px rgba(79, 70, 229, .28);
+}
+
+.aura-rep-filters-panel.aura-glass-card,
+.aura-audit-filters.aura-glass-card {
+    background: var(--aura-glass-bg, rgba(255, 255, 255, .88));
+    border: 1px solid var(--aura-glass-border, rgba(15, 23, 42, .08));
+    border-radius: 14px;
+    padding: 18px;
+    margin: 0 0 18px;
+}
+
+.aura-rep-filter-group label,
+.aura-audit-filter-group label {
+    color: var(--aura-text-muted, #475569);
+    font-weight: 600;
+    font-size: 12px;
+    margin-bottom: 5px;
+    display: block;
+}
+
+.aura-rep-totals-inner {
+    margin: 0 0 18px;
+}
+
+.aura-audit-summary.live-chip {
+    margin: 0 0 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.aura-aud-json-pre {
+    background: var(--aura-surface-alt, #f8fafc);
+    color: var(--aura-text, #0f172a);
+    border: 1px solid var(--aura-border, #e2e8f0);
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    overflow-x: auto;
+    max-height: 260px;
+    margin-top: 8px;
+}
+
+.aura-aud-json-summary {
+    color: var(--aura-text-muted, #64748b);
+    font-weight: 600;
+}
+
+.aura-aud-detail-sep {
+    background: var(--aura-surface-alt, #f1f5f9);
+    color: var(--aura-text-muted, #64748b);
+    padding: 6px 10px !important;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .5px;
+}
+
+/* ── Configuración: Glass Sidebar + Sticky Frosted Save Bar ───────── */
+.aura-veh-settings-sidebar.aura-glass-card {
+    background: var(--aura-glass-bg, rgba(255, 255, 255, .9));
+    border: 1px solid var(--aura-glass-border, rgba(15, 23, 42, .08));
+    border-radius: 14px;
+    width: 230px;
+    padding: 12px 0;
+}
+
+.aura-veh-settings-main {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.aura-veh-settings-tab {
+    color: var(--aura-text-muted, #475569);
+}
+
+.aura-veh-settings-tab:hover,
+.aura-veh-settings-tab.is-active,
+.aura-veh-settings-tab.nav-tab-active {
+    background: var(--aura-indigo-bg, rgba(79, 70, 229, .1));
+    color: var(--aura-indigo, #4f46e5);
+    border-left-color: var(--aura-indigo, #4f46e5);
+}
+
+.aura-veh-stcard.aura-glass-card {
+    background: var(--aura-glass-bg, rgba(255, 255, 255, .9));
+    border: 1px solid var(--aura-glass-border, rgba(15, 23, 42, .08));
+    border-radius: 14px;
+    padding: 20px;
+}
+
+.aura-veh-stpanel-header h2,
+.aura-veh-strow__label,
+.aura-veh-stcard__title {
+    color: var(--aura-text, #0f172a);
+}
+
+.aura-veh-stpanel-header p,
+.aura-veh-strow__control .description,
+.aura-veh-alerts-result {
+    color: var(--aura-text-muted, #64748b);
+}
+
+.aura-veh-settings-save-bar.glass-frosted {
+    margin-top: 16px;
+    padding: 14px 20px;
+    border-radius: 14px;
+    border: 1px solid var(--aura-glass-border, rgba(15, 23, 42, .08));
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* ── Soporte Dark Mode Integral (Design System + WP Dark Mode + Admin) ── */
+[data-theme="dark"] .aura-veh-modal-content,
+.aura-dark-mode .aura-veh-modal-content,
+.wp-dark-mode-active .aura-veh-modal-content,
+html[data-wp-dark-mode-scheme="dark"] .aura-veh-modal-content,
+body.admin-color-midnight .aura-veh-modal-content,
+body.admin-color-coffee .aura-veh-modal-content {
+    background: var(--aura-surface, #16152b);
+    color: var(--aura-text, #f0efff);
+    border-color: var(--aura-border, rgba(255, 255, 255, .1));
+}
+
+[data-theme="dark"] .aura-veh-modal-header,
+[data-theme="dark"] .aura-veh-modal-footer,
+.aura-dark-mode .aura-veh-modal-header,
+.aura-dark-mode .aura-veh-modal-footer,
+.wp-dark-mode-active .aura-veh-modal-header,
+.wp-dark-mode-active .aura-veh-modal-footer,
+html[data-wp-dark-mode-scheme="dark"] .aura-veh-modal-header,
+html[data-wp-dark-mode-scheme="dark"] .aura-veh-modal-footer,
+body.admin-color-midnight .aura-veh-modal-header,
+body.admin-color-midnight .aura-veh-modal-footer,
+body.admin-color-coffee .aura-veh-modal-header,
+body.admin-color-coffee .aura-veh-modal-footer {
+    background: var(--aura-surface-alt, #1f1d38);
+    border-color: var(--aura-border, rgba(255, 255, 255, .08));
+}
+
+[data-theme="dark"] .aura-veh-modal-header h2,
+[data-theme="dark"] .aura-veh-form-col label,
+[data-theme="dark"] .aura-veh-form-field label,
+.aura-dark-mode .aura-veh-modal-header h2,
+.aura-dark-mode .aura-veh-form-col label,
+.aura-dark-mode .aura-veh-form-field label,
+.wp-dark-mode-active .aura-veh-modal-header h2,
+.wp-dark-mode-active .aura-veh-form-col label,
+.wp-dark-mode-active .aura-veh-form-field label,
+html[data-wp-dark-mode-scheme="dark"] .aura-veh-modal-header h2,
+body.admin-color-midnight .aura-veh-modal-header h2,
+body.admin-color-coffee .aura-veh-modal-header h2 {
+    color: var(--aura-text, #f0efff);
+}
+
+[data-theme="dark"] .aura-veh-form-section,
+.aura-dark-mode .aura-veh-form-section,
+.wp-dark-mode-active .aura-veh-form-section,
+html[data-wp-dark-mode-scheme="dark"] .aura-veh-form-section,
+body.admin-color-midnight .aura-veh-form-section,
+body.admin-color-coffee .aura-veh-form-section {
+    background: var(--aura-surface-alt, #1f1d38);
+    border-color: var(--aura-border, rgba(255, 255, 255, .1));
+}
+
+[data-theme="dark"] .aura-veh-form-section-title,
+.aura-dark-mode .aura-veh-form-section-title,
+.wp-dark-mode-active .aura-veh-form-section-title,
+html[data-wp-dark-mode-scheme="dark"] .aura-veh-form-section-title,
+body.admin-color-midnight .aura-veh-form-section-title,
+body.admin-color-coffee .aura-veh-form-section-title {
+    background: rgba(79, 70, 229, .18);
+    border-bottom-color: var(--aura-border, rgba(255, 255, 255, .1));
+    color: var(--aura-indigo-light, #a5b4fc);
+}
+
+[data-theme="dark"] .aura-veh-modal input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+[data-theme="dark"] .aura-veh-modal select,
+[data-theme="dark"] .aura-veh-modal textarea,
+.aura-dark-mode .aura-veh-modal input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.aura-dark-mode .aura-veh-modal select,
+.aura-dark-mode .aura-veh-modal textarea,
+.wp-dark-mode-active .aura-veh-modal input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.wp-dark-mode-active .aura-veh-modal select,
+.wp-dark-mode-active .aura-veh-modal textarea,
+html[data-wp-dark-mode-scheme="dark"] .aura-veh-modal input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+html[data-wp-dark-mode-scheme="dark"] .aura-veh-modal select,
+html[data-wp-dark-mode-scheme="dark"] .aura-veh-modal textarea,
+body.admin-color-midnight .aura-veh-modal input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+body.admin-color-midnight .aura-veh-modal select,
+body.admin-color-midnight .aura-veh-modal textarea {
+    background: #16152b;
+    color: #f0efff;
+    border-color: rgba(255, 255, 255, .14);
+}
+
+[data-theme="dark"] .aura-trips-vpick-trigger,
+.aura-dark-mode .aura-trips-vpick-trigger,
+.wp-dark-mode-active .aura-trips-vpick-trigger,
+html[data-wp-dark-mode-scheme="dark"] .aura-trips-vpick-trigger,
+body.admin-color-midnight .aura-trips-vpick-trigger,
+body.admin-color-coffee .aura-trips-vpick-trigger {
+    background: linear-gradient(135deg, color-mix(in srgb, var(--aura-area-accent) 14%, #1f1d38) 0%, #16152b 70%);
+    border-color: rgba(255, 255, 255, .14);
+    color: #f0efff;
+}
+
+[data-theme="dark"] .aura-trips-vpick-trigger__title,
+[data-theme="dark"] .aura-trips-vpick-card__title,
+[data-theme="dark"] .aura-trips-vpick-card__area-name,
+[data-theme="dark"] .aura-trips-vpick-area-pill,
+.aura-dark-mode .aura-trips-vpick-trigger__title,
+.aura-dark-mode .aura-trips-vpick-card__title,
+.aura-dark-mode .aura-trips-vpick-card__area-name,
+.wp-dark-mode-active .aura-trips-vpick-trigger__title,
+.wp-dark-mode-active .aura-trips-vpick-card__title,
+.wp-dark-mode-active .aura-trips-vpick-card__area-name,
+html[data-wp-dark-mode-scheme="dark"] .aura-trips-vpick-trigger__title,
+html[data-wp-dark-mode-scheme="dark"] .aura-trips-vpick-card__title {
+    color: #f0efff;
+}
+
+[data-theme="dark"] .aura-trips-vpick-trigger__meta,
+[data-theme="dark"] .aura-trips-vpick-card__sub,
+[data-theme="dark"] .aura-trips-vpick-card__meta,
+[data-theme="dark"] .aura-veh-field-hint,
+.aura-dark-mode .aura-trips-vpick-trigger__meta,
+.aura-dark-mode .aura-trips-vpick-card__sub,
+.aura-dark-mode .aura-trips-vpick-card__meta,
+.wp-dark-mode-active .aura-trips-vpick-trigger__meta,
+.wp-dark-mode-active .aura-trips-vpick-card__sub,
+.wp-dark-mode-active .aura-trips-vpick-card__meta {
+    color: #a8a8c8;
+}
+
+[data-theme="dark"] .aura-trips-vpick-area-pill,
+[data-theme="dark"] .aura-trips-vpick-trigger__cta,
+[data-theme="dark"] .aura-trips-vpick-card__area,
+.aura-dark-mode .aura-trips-vpick-area-pill,
+.aura-dark-mode .aura-trips-vpick-trigger__cta,
+.aura-dark-mode .aura-trips-vpick-card__area,
+.wp-dark-mode-active .aura-trips-vpick-area-pill,
+.wp-dark-mode-active .aura-trips-vpick-trigger__cta,
+.wp-dark-mode-active .aura-trips-vpick-card__area {
+    background: color-mix(in srgb, var(--aura-area-accent) 18%, #1f1d38);
+    color: #f0efff;
+}
+
+[data-theme="dark"] .aura-trips-vpick-toolbar,
+[data-theme="dark"] .aura-trips-vpick-body,
+.aura-dark-mode .aura-trips-vpick-toolbar,
+.aura-dark-mode .aura-trips-vpick-body,
+.wp-dark-mode-active .aura-trips-vpick-toolbar,
+.wp-dark-mode-active .aura-trips-vpick-body,
+html[data-wp-dark-mode-scheme="dark"] .aura-trips-vpick-toolbar,
+html[data-wp-dark-mode-scheme="dark"] .aura-trips-vpick-body {
+    background: #131226;
+    border-color: rgba(255, 255, 255, .08);
+}
+
+[data-theme="dark"] .aura-trips-vpick-card,
+[data-theme="dark"] .aura-trips-vpick-chip,
+[data-theme="dark"] .aura-trips-vpick-empty,
+[data-theme="dark"] .aura-trips-area-select-wrap,
+[data-theme="dark"] .aura-trips-type-card,
+[data-theme="dark"] .aura-cat-icon-grid,
+[data-theme="dark"] .aura-icon-option,
+.aura-dark-mode .aura-trips-vpick-card,
+.aura-dark-mode .aura-trips-vpick-chip,
+.aura-dark-mode .aura-trips-vpick-empty,
+.aura-dark-mode .aura-trips-area-select-wrap,
+.aura-dark-mode .aura-trips-type-card,
+.aura-dark-mode .aura-cat-icon-grid,
+.aura-dark-mode .aura-icon-option,
+.wp-dark-mode-active .aura-trips-vpick-card,
+.wp-dark-mode-active .aura-trips-vpick-chip,
+.wp-dark-mode-active .aura-trips-vpick-empty,
+.wp-dark-mode-active .aura-trips-area-select-wrap,
+.wp-dark-mode-active .aura-trips-type-card,
+.wp-dark-mode-active .aura-cat-icon-grid,
+.wp-dark-mode-active .aura-icon-option {
+    background: #1f1d38;
+    border-color: rgba(255, 255, 255, .12);
+    color: #f0efff;
+}
+
+[data-theme="dark"] .aura-trips-type-card > span,
+[data-theme="dark"] .aura-cat-radio-option,
+.aura-dark-mode .aura-trips-type-card > span,
+.aura-dark-mode .aura-cat-radio-option,
+.wp-dark-mode-active .aura-trips-type-card > span,
+.wp-dark-mode-active .aura-cat-radio-option {
+    color: #f0efff;
+}
+
+[data-theme="dark"] .aura-trips-fuel-gauge,
+[data-theme="dark"] .aura-trips-checkin-summary-card,
+[data-theme="dark"] .aura-trip-detail-head,
+[data-theme="dark"] .aura-trips-checkin-summary-grid > div,
+[data-theme="dark"] .aura-trip-detail-grid > div,
+[data-theme="dark"] .aura-trip-detail-section,
+[data-theme="dark"] .aura-checkin-next-service-calc,
+.aura-dark-mode .aura-trips-fuel-gauge,
+.aura-dark-mode .aura-trips-checkin-summary-card,
+.aura-dark-mode .aura-trip-detail-head,
+.aura-dark-mode .aura-trips-checkin-summary-grid > div,
+.aura-dark-mode .aura-trip-detail-grid > div,
+.aura-dark-mode .aura-trip-detail-section,
+.aura-dark-mode .aura-checkin-next-service-calc,
+.wp-dark-mode-active .aura-trips-fuel-gauge,
+.wp-dark-mode-active .aura-trips-checkin-summary-card,
+.wp-dark-mode-active .aura-trip-detail-head,
+.wp-dark-mode-active .aura-trips-checkin-summary-grid > div,
+.wp-dark-mode-active .aura-trip-detail-grid > div,
+.wp-dark-mode-active .aura-trip-detail-section,
+.wp-dark-mode-active .aura-checkin-next-service-calc {
+    background: #1f1d38 !important;
+    border-color: rgba(255, 255, 255, .12) !important;
+    color: #f0efff;
+}
+
+@media (max-width: 900px) {
+    .aura-veh-settings-layout {
+        flex-direction: column;
+    }
+
+    .aura-veh-settings-sidebar.aura-glass-card {
+        width: 100%;
     }
 }

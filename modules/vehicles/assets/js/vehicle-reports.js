@@ -151,7 +151,9 @@
             return;
         }
 
-        var html = '<div class="aura-rep-totals-inner">';
+        var variants = [ 'capital', 'income', 'expense', 'balance', 'count' ];
+        var idx = 0;
+        var html = '<div class="aura-stats-grid aura-rep-totals-inner">';
         $.each( totals, function ( key, val ) {
             var label = key.replace( /_/g, ' ' );
             label     = label.charAt( 0 ).toUpperCase() + label.slice( 1 );
@@ -160,9 +162,12 @@
                 ? parseFloat( val ).toLocaleString( 'es', { minimumFractionDigits: 2 } )
                 : parseFloat( val ).toLocaleString( 'es' );
 
-            html += '<div class="aura-rep-total-item">'
-                + '<span class="aura-rep-total-label">' + label + '</span>'
-                + '<strong class="aura-rep-total-value">' + valStr + '</strong>'
+            var variant = variants[ idx++ % variants.length ];
+            html += '<div class="aura-stat-card ' + variant + ' kpi-card card-lift aura-rep-total-item">'
+                + '<div class="aura-stat-body">'
+                + '<span class="aura-stat-label aura-rep-total-label">' + $( '<span>' ).text( label ).html() + '</span>'
+                + '<strong class="aura-stat-value aura-rep-total-value">' + $( '<span>' ).text( valStr ).html() + '</strong>'
+                + '</div>'
                 + '</div>';
         } );
         html += '</div>';
@@ -258,8 +263,8 @@
         var $btn = $( this );
         currentType = $btn.data( 'type' );
 
-        $typeBtns.removeClass( 'is-active' ).attr( 'aria-selected', 'false' );
-        $btn.addClass( 'is-active' ).attr( 'aria-selected', 'true' );
+        $typeBtns.removeClass( 'is-active active' ).attr( 'aria-selected', 'false' );
+        $btn.addClass( 'is-active active' ).attr( 'aria-selected', 'true' );
 
         // El filtro de tipo de salida solo aplica a "trips" y "maintenances"
         var showTripType = ( currentType === 'trips' || currentType === 'maintenances' );

@@ -30,6 +30,50 @@
 
     // Instancias de Chart.js activas  { id: Chart }
     var charts = {};
+    var lastChartsData = null;
+
+    function isDarkMode() {
+        var html = document.documentElement;
+        var body = document.body;
+        return (html && (html.getAttribute('data-theme') === 'dark' || html.getAttribute('data-wp-dark-mode-scheme') === 'dark' || html.classList.contains('wp-dark-mode-active') || html.classList.contains('aura-dark-mode')))
+            || (body && (body.getAttribute('data-theme') === 'dark' || body.classList.contains('aura-dark-mode') || body.classList.contains('wp-dark-mode-active') || body.classList.contains('dark-mode') || body.classList.contains('admin-color-midnight') || body.classList.contains('admin-color-coffee')));
+    }
+
+    function getChartTheme() {
+        var dark = isDarkMode();
+        return {
+            text:   dark ? '#cbd5e1' : '#475569',
+            grid:   dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.07)',
+            border: dark ? '#16152b' : '#ffffff',
+        };
+    }
+
+    function observeThemeChanges() {
+        if (!window.MutationObserver) { return; }
+        var timer = null;
+        var obs = new MutationObserver(function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () {
+                if (lastChartsData) {
+                    renderAllCharts(lastChartsData);
+                }
+            }, 80);
+        });
+        [document.documentElement, document.body].forEach(function (el) {
+            if (el) {
+                obs.observe(el, { attributes: true, attributeFilter: ['data-theme', 'data-wp-dark-mode-scheme', 'class'] });
+            }
+        });
+    }
+
+    function renderAllCharts(cData) {
+        if (!cData) { return; }
+        renderFleetStatus(cData.fleet);
+        renderKmByVehicle(cData.km);
+        renderUsageByArea(cData.area);
+        renderMonthlyActivity(cData.activity);
+        renderCostVsIncome(cData.cost);
+    }
 
     // Etiquetas de período
     var periodLabels = {
@@ -66,6 +110,7 @@
         });
 
         loadAll();
+        observeThemeChanges();
     }
 
     // ── ACTUALIZAR ETIQUETA DE PERÍODO ───────────────────────────────
@@ -100,11 +145,14 @@
             req({ type: 'cost-vs-income'    })               // bar agrupado
         ).done(function (kpiR, fleetR, kmR, areaR, activityR, costR) {
             renderKPIs(kpiR[0]);
-            renderFleetStatus(fleetR[0].data);
-            renderKmByVehicle(kmR[0].data);
-            renderUsageByArea(areaR[0].data);
-            renderMonthlyActivity(activityR[0].data);
-            renderCostVsIncome(costR[0].data);
+            lastChartsData = {
+                fleet:    fleetR[0].data,
+                km:       kmR[0].data,
+                area:     areaR[0].data,
+                activity: activityR[0].data,
+                cost:     costR[0].data,
+            };
+            renderAllCharts(lastChartsData);
             showLastUpdate();
         }).fail(function (jqXHR) {
             var msg = __('Error al cargar los datos del dashboard.', 'aura-suite');
@@ -186,6 +234,7 @@
         var ctx = getCanvas('chart-fleet-status');
         if (!ctx) { return; }
 
+        var theme = getChartTheme();
         charts['fleet-status'] = new Chart(ctx, {
             type: 'doughnut',
             data: {
@@ -194,7 +243,7 @@
                     data:            data.values,
                     backgroundColor: data.colors,
                     borderWidth:     2,
-                    borderColor:     '#fff',
+                    borderColor:     theme.border,
                     hoverOffset:     6,
                 }],
             },
@@ -205,7 +254,7 @@
                 plugins: {
                     legend: {
                         position: 'bottom',
-                        labels:   { padding: 14, font: { size: 12 } },
+                        labels:   { padding: 14, font: { size: 12 }, color: theme.text },
                     },
                     tooltip: {
                         callbacks: {
@@ -231,6 +280,7 @@
         var ctx = getCanvas('chart-km-by-vehicle');
         if (!ctx) { return; }
 
+        var theme = getChartTheme();
         charts['km-by-vehicle'] = new Chart(ctx, {
             type: 'bar',
             data: {
@@ -238,8 +288,8 @@
                 datasets: [{
                     label:           __('KM recorridos', 'aura-suite'),
                     data:            data.values,
-                    backgroundColor: '#2271b1',
-                    borderRadius:    4,
+                    backgroundColor: '#4f46e5',
+                    borderRadius:    6,
                     borderSkipped:   false,
                 }],
             },
@@ -249,7 +299,9 @@
                 plugins: { legend: { display: false } },
                 scales: {
                     x: {
+                        grid: { color: theme.grid },
                         ticks: {
+                            color:       theme.text,
                             maxRotation: 40,
                             font:        { size: 10 },
                             callback:    function (val, i) {
@@ -260,7 +312,9 @@
                     },
                     y: {
                         beginAtZero: true,
+                        grid: { color: theme.grid },
                         ticks: {
+                            color: theme.text,
                             callback: function (v) { return formatNumber(v) + ' km'; },
                         },
                     },
@@ -289,6 +343,7 @@
             return palette[i % palette.length];
         });
 
+        var theme = getChartTheme();
         charts['usage-by-area'] = new Chart(ctx, {
             type: 'bar',
             data: {
@@ -297,7 +352,7 @@
                     label:           __('Salidas', 'aura-suite'),
                     data:            data.values,
                     backgroundColor: bgColors,
-                    borderRadius:    4,
+                    borderRadius:    6,
                     borderSkipped:   false,
                 }],
             },
@@ -309,10 +364,13 @@
                 scales: {
                     x: {
                         beginAtZero: true,
-                        ticks:       { stepSize: 1, precision: 0 },
+                        grid:        { color: theme.grid },
+                        ticks:       { stepSize: 1, precision: 0, color: theme.text },
                     },
                     y: {
+                        grid:  { color: theme.grid },
                         ticks: {
+                            color: theme.text,
                             font: { size: 11 },
                             callback: function (val, i) {
                                 var lbl = this.getLabelForValue(i);
@@ -335,6 +393,7 @@
         var ctx = getCanvas('chart-monthly-activity');
         if (!ctx) { return; }
 
+        var theme = getChartTheme();
         charts['monthly-activity'] = new Chart(ctx, {
             type: 'line',
             data: {
@@ -342,9 +401,9 @@
                 datasets: [{
                     label:           __('Salidas', 'aura-suite'),
                     data:            data.values,
-                    borderColor:     '#2271b1',
-                    backgroundColor: 'rgba(34,113,177,.1)',
-                    pointBackgroundColor: '#2271b1',
+                    borderColor:     '#4f46e5',
+                    backgroundColor: 'rgba(79,70,229,.14)',
+                    pointBackgroundColor: '#4f46e5',
                     pointRadius:     4,
                     pointHoverRadius: 6,
                     tension:         0.35,
@@ -357,7 +416,9 @@
                 plugins: { legend: { display: false } },
                 scales: {
                     x: {
+                        grid: { color: theme.grid },
                         ticks: {
+                            color:       theme.text,
                             maxRotation: 45,
                             font:        { size: 10 },
                             maxTicksLimit: 15,
@@ -365,7 +426,8 @@
                     },
                     y: {
                         beginAtZero: true,
-                        ticks:       { stepSize: 1, precision: 0 },
+                        grid:  { color: theme.grid },
+                        ticks: { stepSize: 1, precision: 0, color: theme.text },
                     },
                 },
             },
@@ -382,6 +444,7 @@
         var ctx = getCanvas('chart-cost-vs-income');
         if (!ctx) { return; }
 
+        var theme = getChartTheme();
         charts['cost-vs-income'] = new Chart(ctx, {
             type: 'bar',
             data: {
@@ -390,15 +453,15 @@
                     {
                         label:           __('Ingresos', 'aura-suite'),
                         data:            data.income,
-                        backgroundColor: '#00ba88',
-                        borderRadius:    4,
+                        backgroundColor: '#10b981',
+                        borderRadius:    6,
                         borderSkipped:   false,
                     },
                     {
                         label:           __('Costos', 'aura-suite'),
                         data:            data.costs,
-                        backgroundColor: '#f0b849',
-                        borderRadius:    4,
+                        backgroundColor: '#f59e0b',
+                        borderRadius:    6,
                         borderSkipped:   false,
                     },
                 ],
@@ -407,7 +470,7 @@
                 responsive:          true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { position: 'top' },
+                    legend: { position: 'top', labels: { color: theme.text } },
                     tooltip: {
                         callbacks: {
                             label: function (ctx) {
@@ -417,10 +480,12 @@
                     },
                 },
                 scales: {
-                    x: { ticks: { font: { size: 11 } } },
+                    x: { grid: { color: theme.grid }, ticks: { color: theme.text, font: { size: 11 } } },
                     y: {
                         beginAtZero: true,
+                        grid: { color: theme.grid },
                         ticks: {
+                            color: theme.text,
                             callback: function (v) { return formatMoney(v); },
                         },
                     },
@@ -450,7 +515,15 @@
         var hh  = String(now.getHours()).padStart(2, '0');
         var mm  = String(now.getMinutes()).padStart(2, '0');
         var ss  = String(now.getSeconds()).padStart(2, '0');
-        $('#aura-dash-last-update').text(sprintf(__('Actualizado: %s', 'aura-suite'), hh + ':' + mm + ':' + ss)).show();
+        var $wrap = $('#aura-dash-last-update');
+        var $txt  = $wrap.find('.aura-dash-last-update-text');
+        var text  = sprintf(__('Actualizado: %s', 'aura-suite'), hh + ':' + mm + ':' + ss);
+        if ($txt.length) {
+            $txt.text(text);
+        } else {
+            $wrap.text(text);
+        }
+        $wrap.show();
     }
 
     function formatNumber(n) {

@@ -66,45 +66,81 @@ $tabs = array(
     'purpose'     => array( 'label' => __( 'Propósitos', 'aura-suite' ),  'icon' => 'dashicons-clipboard',  'singular' => __( 'Propósito', 'aura-suite' ) ),
     'expense'     => array( 'label' => __( 'Gastos', 'aura-suite' ),      'icon' => 'dashicons-money-alt',  'singular' => __( 'Gasto', 'aura-suite' ) ),
 );
+$settings_url = admin_url( 'admin.php?page=aura-vehicles-settings' );
+$trips_url    = admin_url( 'admin.php?page=aura-vehicles-trips' );
+
+$cat_colors = array(
+    '#2271b1', '#4f46e5', '#7c3aed', '#0891b2', '#059669',
+    '#10b981', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#64748b',
+);
 ?>
 
-<div class="wrap aura-vehicles-catalogs" id="aura-catalogs-page">
+<div class="aura-app-wrapper aura-vehicles-catalogs-page">
+<div class="wrap aura-app-context aura-vehicles-catalogs" id="aura-catalogs-page">
 
-    <h1 class="wp-heading-inline">
-        <span class="dashicons dashicons-category" style="font-size:26px;height:26px;vertical-align:middle;margin-right:6px;color:#2271b1;"></span>
-        <?php esc_html_e( 'Catálogos', 'aura-suite' ); ?>
-    </h1>
-
-    <hr class="wp-header-end">
+    <?php
+    if ( class_exists( 'Aura_UI' ) ) {
+        Aura_UI::render_page_header( array(
+            'title'    => __( 'Catálogos de Flota', 'aura-suite' ),
+            'subtitle' => __( 'Configura destinos, propósitos de viaje y conceptos de gasto reutilizables en salidas y check-in.', 'aura-suite' ),
+            'icon'     => 'dashicons-category',
+            'variant'  => 'glass',
+            'badges'   => array(
+                array(
+                    'label'   => __( 'Drag & Drop Activo', 'aura-suite' ),
+                    'variant' => 'indigo',
+                    'tooltip' => __( 'Arrastra las tarjetas para definir el orden en que aparecen en los formularios', 'aura-suite' ),
+                ),
+            ),
+            'actions'  => array(
+                array(
+                    'label' => __( 'Salidas', 'aura-suite' ),
+                    'url'   => $trips_url,
+                    'icon'  => 'dashicons-migrate',
+                    'class' => 'btn btn-glass btn-lift',
+                ),
+                array(
+                    'label' => __( 'Configuración', 'aura-suite' ),
+                    'url'   => $settings_url,
+                    'icon'  => 'dashicons-admin-settings',
+                    'class' => 'btn btn-glass btn-lift',
+                ),
+            ),
+        ) );
+    }
+    ?>
 
     <!-- ── Aviso de notificaciones ────────────────────────── -->
-    <div id="aura-cat-notice" class="notice" style="display:none;margin:12px 0;">
+    <div id="aura-cat-notice" class="notice alert-card" style="display:none;margin:12px 0;">
         <p class="aura-cat-notice-text"></p>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════
          PESTAÑAS
     ═══════════════════════════════════════════════════════ -->
-    <nav class="aura-cat-tabs">
+    <nav class="aura-cat-tabs tabs-bar" role="tablist">
         <?php foreach ( $tabs as $type => $tab ) : ?>
         <button
             type="button"
-            class="aura-cat-tab<?php echo 'destination' === $type ? ' is-active' : ''; ?>"
+            class="tab-btn aura-cat-tab<?php echo 'destination' === $type ? ' active is-active' : ''; ?>"
             data-type="<?php echo esc_attr( $type ); ?>"
+            role="tab"
+            aria-selected="<?php echo 'destination' === $type ? 'true' : 'false'; ?>"
         >
             <span class="dashicons <?php echo esc_attr( $tab['icon'] ); ?>"></span>
-            <?php echo esc_html( $tab['label'] ); ?>
+            <span><?php echo esc_html( $tab['label'] ); ?></span>
+            <span id="aura-cat-count-<?php echo esc_attr( $type ); ?>" class="badge badge-indigo aura-cat-tab-count">0</span>
         </button>
         <?php endforeach; ?>
     </nav>
 
     <!-- ═══════════════════════════════════════════════════════
-         PANELES
+         PANELES (Tarjetas con SortableJS)
     ═══════════════════════════════════════════════════════ -->
     <?php foreach ( $tabs as $type => $tab ) : ?>
     <div
         id="aura-cat-panel-<?php echo esc_attr( $type ); ?>"
-        class="aura-cat-panel"
+        class="aura-glass-card aura-cat-panel"
         <?php echo 'destination' !== $type ? 'style="display:none"' : ''; ?>
     >
         <div class="aura-cat-panel-header">
@@ -119,43 +155,28 @@ $tabs = array(
                 ?>
             </p>
             <?php if ( $can_manage ) : ?>
-            <button type="button" class="button button-primary aura-cat-btn-new" data-type="<?php echo esc_attr( $type ); ?>">
+            <button type="button" class="btn btn-indigo btn-shimmer btn-lift aura-cat-btn-new" data-type="<?php echo esc_attr( $type ); ?>">
                 <span class="dashicons dashicons-plus-alt2"></span>
-                <?php echo esc_html( sprintf( __( 'Nuevo %s', 'aura-suite' ), $tab['singular'] ) ); ?>
+                <span><?php echo esc_html( sprintf( __( 'Nuevo %s', 'aura-suite' ), $tab['singular'] ) ); ?></span>
             </button>
             <?php endif; ?>
         </div>
 
-        <table class="aura-cat-table wp-list-table widefat fixed striped">
-            <thead>
-                <tr>
-                    <?php if ( $can_manage ) : ?>
-                    <th class="aura-cat-th-handle" title="<?php esc_attr_e( 'Arrastrar para reordenar', 'aura-suite' ); ?>">
-                        <span class="dashicons dashicons-menu"></span>
-                    </th>
-                    <?php endif; ?>
-                    <th class="aura-cat-th-icon"><?php esc_html_e( 'Icono', 'aura-suite' ); ?></th>
-                    <th><?php esc_html_e( 'Nombre / Descripción', 'aura-suite' ); ?></th>
-                    <th class="aura-cat-th-area"><?php esc_html_e( 'Ámbito', 'aura-suite' ); ?></th>
-                    <th class="aura-cat-th-status"><?php esc_html_e( 'Estado', 'aura-suite' ); ?></th>
-                    <?php if ( $can_manage ) : ?>
-                    <th class="aura-cat-th-actions"><?php esc_html_e( 'Acciones', 'aura-suite' ); ?></th>
-                    <?php endif; ?>
-                </tr>
-            </thead>
-            <tbody id="aura-cat-tbody-<?php echo esc_attr( $type ); ?>">
-                <tr>
-                    <td colspan="6" class="aura-cat-empty">
-                        <span class="spinner is-active" style="float:none;vertical-align:middle;"></span>
-                        <?php esc_html_e( 'Cargando…', 'aura-suite' ); ?>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+        <div id="aura-cat-grid-<?php echo esc_attr( $type ); ?>" class="aura-cat-grid">
+            <div class="aura-cat-empty-state">
+                <span class="spinner is-active" style="float:none;vertical-align:middle;"></span>
+                <?php esc_html_e( 'Cargando…', 'aura-suite' ); ?>
+            </div>
+        </div>
     </div>
     <?php endforeach; ?>
 
+    <div class="adp-footer">
+        <p><?php esc_html_e( 'Desarrollado con ❤️ por', 'aura-suite' ); ?> <strong><a href="https://github.com/digiraldo" target="_blank" rel="noopener noreferrer" class="adp-footer-link"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" class="adp-footer-link__icon"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.757-1.333-1.757-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222 0 1.606-.015 2.896-.015 3.286 0 .315.216.694.825.576C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg> Diego Giraldo</a></strong> &bull; <?php esc_html_e( 'Versión', 'aura-suite' ); ?> <?php echo esc_html( defined( 'AURA_VERSION' ) ? AURA_VERSION : '1.0.0' ); ?> &bull; Aura Business Suite &copy; <?php echo esc_html( date( 'Y' ) ); ?></p>
+    </div>
+
 </div><!-- .wrap -->
+</div><!-- .aura-app-wrapper -->
 
 
 <!-- ═══════════════════════════════════════════════════════════
@@ -182,15 +203,18 @@ $tabs = array(
                     <label for="aura-cat-name">
                         <?php esc_html_e( 'Nombre', 'aura-suite' ); ?> <span class="required">*</span>
                     </label>
-                    <input
-                        type="text"
-                        id="aura-cat-name"
-                        name="name"
-                        class="regular-text"
-                        maxlength="150"
-                        required
-                        placeholder="<?php esc_attr_e( 'Ej. Aeropuerto Internacional', 'aura-suite' ); ?>"
-                    >
+                    <div class="input-group">
+                        <span class="input-group-text">🏷️</span>
+                        <input
+                            type="text"
+                            id="aura-cat-name"
+                            name="name"
+                            class="form-control"
+                            maxlength="150"
+                            required
+                            placeholder="<?php esc_attr_e( 'Ej. Aeropuerto Internacional', 'aura-suite' ); ?>"
+                        >
+                    </div>
                 </div>
 
                 <!-- Descripción -->
@@ -198,14 +222,32 @@ $tabs = array(
                     <label for="aura-cat-description"><?php esc_html_e( 'Descripción', 'aura-suite' ); ?>
                         <span class="aura-veh-field-hint"><?php esc_html_e( '(opcional)', 'aura-suite' ); ?></span>
                     </label>
-                    <input
-                        type="text"
-                        id="aura-cat-description"
-                        name="description"
-                        class="regular-text"
-                        maxlength="300"
-                        placeholder="<?php esc_attr_e( 'Breve aclaración o nota', 'aura-suite' ); ?>"
-                    >
+                    <div class="input-group">
+                        <span class="input-group-text">📝</span>
+                        <input
+                            type="text"
+                            id="aura-cat-description"
+                            name="description"
+                            class="form-control"
+                            maxlength="300"
+                            placeholder="<?php esc_attr_e( 'Breve aclaración o nota', 'aura-suite' ); ?>"
+                        >
+                    </div>
+                </div>
+
+                <!-- Color de acento (Estándar Halo Ring + Active Dot Item 17) -->
+                <div class="aura-veh-form-field">
+                    <label><?php esc_html_e( 'Color de énfasis', 'aura-suite' ); ?></label>
+                    <input type="hidden" id="aura-cat-color" name="color" value="#2271b1">
+                    <div class="aura-cat-color-palette">
+                        <?php foreach ( $cat_colors as $hex ) : ?>
+                        <button type="button"
+                                class="aura-color-swatch<?php echo '#2271b1' === $hex ? ' is-selected' : ''; ?>"
+                                data-color="<?php echo esc_attr( $hex ); ?>"
+                                style="--swatch-color: <?php echo esc_attr( $hex ); ?>;"
+                                aria-label="<?php echo esc_attr( $hex ); ?>"></button>
+                        <?php endforeach; ?>
+                    </div>
                 </div>
 
                 <!-- Ícono -->
@@ -265,31 +307,9 @@ $tabs = array(
             </div><!-- .aura-veh-modal-body -->
 
             <div class="aura-veh-modal-footer">
-                <button type="submit" class="button button-primary"><?php esc_html_e( 'Guardar', 'aura-suite' ); ?></button>
-                <button type="button" class="button aura-cat-modal-close"><?php esc_html_e( 'Cancelar', 'aura-suite' ); ?></button>
+                <button type="button" class="btn btn-secondary aura-cat-modal-close"><?php esc_html_e( 'Cancelar', 'aura-suite' ); ?></button>
+                <button type="submit" class="btn btn-primary btn-shimmer"><?php esc_html_e( 'Guardar', 'aura-suite' ); ?></button>
             </div>
         </form>
     </div><!-- .aura-veh-modal-content -->
 </div><!-- #aura-cat-modal -->
-
-<script>
-/* Corregir el radio "Global" para que su ID coincida con el listener en JS */
-( function() {
-    var radios = document.querySelectorAll( 'input[name="area_type"]' );
-    radios.forEach( function( r ) {
-        r.addEventListener( 'change', function() {
-            var sel = document.getElementById( 'aura-cat-area-selector' );
-            var areaId = document.getElementById( 'aura-cat-area-id' );
-            if ( r.value === 'area' && r.checked ) {
-                if ( sel ) sel.style.display = 'block';
-            } else if ( r.value === 'global' && r.checked ) {
-                if ( sel ) sel.style.display = 'none';
-                if ( areaId ) areaId.value = '';
-                /* Actualizar el campo oculto #aura-cat-area-id que usa el JS */
-                var hidden = document.getElementById( 'aura-cat-area-type' );
-                if ( hidden ) hidden.value = 'global';
-            }
-        } );
-    } );
-} )();
-</script>

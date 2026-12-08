@@ -562,6 +562,27 @@ body {
 .alert.show { display: block; animation: fadeUp 0.3s ease; }
 .alert-success { background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4); color: #34d399; }
 .alert-error   { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.4); color: #f87171; }
+[data-theme="light"] .alert-success { background: rgba(16,185,129,0.12); color: #047857; border-color: rgba(5,150,105,0.35); }
+[data-theme="light"] .alert-error   { background: rgba(239,68,68,0.1);  color: #b91c1c; border-color: rgba(220,38,38,0.35); }
+[data-theme="light"] .trip-type-card.type-rental input:checked + .trip-type-label .trip-type-name { color: #047857; }
+[data-theme="light"] .trip-type-card.type-errand input:checked + .trip-type-label .trip-type-name { color: #4338ca; }
+[data-theme="light"] .trip-type-card.type-maint  input:checked + .trip-type-label .trip-type-name { color: #b45309; }
+[data-theme="light"] .trip-type-card.type-other  input:checked + .trip-type-label .trip-type-name { color: #334155; }
+[data-theme="light"] .qr-logo span,
+[data-theme="light"] .qr-footer a { color: #4f46e5; }
+.btn::after {
+    content: '';
+    position: absolute;
+    top: 0; left: -120%;
+    width: 60%; height: 100%;
+    background: linear-gradient(120deg, transparent, rgba(255,255,255,0.28), transparent);
+    transform: skewX(-20deg);
+    transition: left 0.55s ease;
+    pointer-events: none;
+}
+.btn:hover:not(:disabled)::after { left: 140%; }
+.meta-item { transition: transform 0.2s ease, border-color 0.2s ease; }
+.meta-item:hover { transform: translateY(-2px); border-color: rgba(99,102,241,0.4); }
 
 /* ── Divider ─────────────────────────────────── */
 .divider {

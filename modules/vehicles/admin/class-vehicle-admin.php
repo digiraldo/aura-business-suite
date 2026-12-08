@@ -193,22 +193,29 @@ class Aura_Vehicle_Admin {
         }
 
         $module_url = AURA_PLUGIN_URL . 'modules/vehicles/';
+        $module_dir = AURA_PLUGIN_DIR . 'modules/vehicles/';
         $version    = defined( 'AURA_VERSION' ) ? AURA_VERSION : '1.0.0';
+        $css_ver    = file_exists( $module_dir . 'assets/css/vehicle-admin.css' )
+            ? $version . '.' . filemtime( $module_dir . 'assets/css/vehicle-admin.css' )
+            : $version;
+        $js_ver     = file_exists( $module_dir . 'assets/js/vehicle-admin.js' )
+            ? $version . '.' . filemtime( $module_dir . 'assets/js/vehicle-admin.js' )
+            : $version;
 
-        // CSS base del módulo (modales, formularios, tabla, badges, etc.)
+        // CSS base del módulo (enlazado explícitamente al Design System)
         wp_enqueue_style(
             'aura-vehicle-admin',
             $module_url . 'assets/css/vehicle-admin.css',
-            array(),
-            $version
+            array( 'aura-design-system' ),
+            $css_ver
         );
 
         // JS base del módulo
         wp_enqueue_script(
             'aura-vehicle-admin',
             $module_url . 'assets/js/vehicle-admin.js',
-            array( 'jquery' ),
-            $version,
+            array( 'jquery', 'aura-ui-core' ),
+            $js_ver,
             true
         );
 
@@ -238,7 +245,7 @@ class Aura_Vehicle_Admin {
                 'aura-vehicle-catalogs',
                 $module_url . 'assets/js/vehicle-catalogs.js',
                 array( 'jquery', 'aura-vehicle-admin', 'sortablejs' ),
-                $version,
+                file_exists( $module_dir . 'assets/js/vehicle-catalogs.js' ) ? $version . '.' . filemtime( $module_dir . 'assets/js/vehicle-catalogs.js' ) : $version,
                 true
             );
         }
@@ -256,7 +263,7 @@ class Aura_Vehicle_Admin {
                 'aura-vehicle-dashboard',
                 $module_url . 'assets/js/vehicle-dashboard.js',
                 array( 'jquery', 'aura-vehicle-admin', 'chartjs' ),
-                $version,
+                file_exists( $module_dir . 'assets/js/vehicle-dashboard.js' ) ? $version . '.' . filemtime( $module_dir . 'assets/js/vehicle-dashboard.js' ) : $version,
                 true
             );
         }
@@ -293,7 +300,7 @@ class Aura_Vehicle_Admin {
                 'aura-vehicle-reports',
                 $module_url . 'assets/js/vehicle-reports.js',
                 array( 'jquery', 'aura-vehicle-admin', 'datatables-responsive-js' ),
-                $version,
+                file_exists( $module_dir . 'assets/js/vehicle-reports.js' ) ? $version . '.' . filemtime( $module_dir . 'assets/js/vehicle-reports.js' ) : $version,
                 true
             );
         }
@@ -330,7 +337,7 @@ class Aura_Vehicle_Admin {
                 'aura-vehicle-audit',
                 $module_url . 'assets/js/vehicle-audit.js',
                 array( 'jquery', 'aura-vehicle-admin', 'datatables-responsive-js' ),
-                $version,
+                file_exists( $module_dir . 'assets/js/vehicle-audit.js' ) ? $version . '.' . filemtime( $module_dir . 'assets/js/vehicle-audit.js' ) : $version,
                 true
             );
         }
@@ -341,7 +348,7 @@ class Aura_Vehicle_Admin {
                 'aura-vehicle-settings',
                 $module_url . 'assets/js/vehicle-settings.js',
                 array( 'jquery', 'aura-vehicle-admin' ),
-                $version,
+                file_exists( $module_dir . 'assets/js/vehicle-settings.js' ) ? $version . '.' . filemtime( $module_dir . 'assets/js/vehicle-settings.js' ) : $version,
                 true
             );
         }

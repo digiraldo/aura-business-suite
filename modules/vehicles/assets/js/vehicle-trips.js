@@ -69,13 +69,33 @@
 
     function showNotice( msg, type ) {
         type = type || 'success';
+        if ( window.AuraUI && typeof window.AuraUI.showToast === 'function' ) {
+            window.AuraUI.showToast( msg, type === 'error' ? 'error' : 'success' );
+            return;
+        }
         var cls  = 'success' === type ? 'notice-success' : 'notice-error';
         var html = '<div class="notice ' + cls + ' is-dismissible" style="margin:10px 0;padding:8px 12px;">' +
                    '<p>' + $( '<span>' ).text( msg ).html() + '</p>' +
                    '<button type="button" class="notice-dismiss"><span class="screen-reader-text">' + $( '<span>' ).text( __( 'Cerrar', 'aura-suite' ) ).html() + '</span></button>' +
                    '</div>';
-        $( '.aura-vehicles-trips h1' ).after( html );
+        $( '.aura-vehicles-trips .aura-page-header, .aura-vehicles-trips h1' ).first().after( html );
         $( document ).on( 'click', '.notice-dismiss', function() { $( this ).closest( '.notice' ).remove(); } );
+    }
+
+    var _tripBackdropMouseDown = false;
+
+    function buildTripModalSkeleton() {
+        return '<div class="aura-modal-skeleton" data-aura-trip-skeleton="1">' +
+            '<div class="aura-modal-skeleton-header">' +
+                '<div class="skeleton skel-avatar" style="width:48px;height:48px;"></div>' +
+                '<div style="flex:1;"><div class="skeleton skel-title w-50" style="margin-bottom:8px;"></div><div class="skeleton skel-line w-30"></div></div>' +
+            '</div>' +
+            '<div class="aura-modal-skeleton-grid">' +
+                '<div><div class="skeleton skel-line w-35" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-input"></div></div>' +
+                '<div><div class="skeleton skel-line w-40" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-input"></div></div>' +
+            '</div>' +
+            '<div style="margin-top:8px;"><div class="skeleton skel-line w-25" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-textarea"></div></div>' +
+        '</div>';
     }
 
     function closeNestedModal( $modal ) {
@@ -104,6 +124,8 @@
                 var $m = $( this );
                 setTimeout( function() {
                     $m.css( 'display', 'none' ).removeClass( 'is-closing' );
+                    $m.find( '[data-aura-trip-skeleton="1"]' ).remove();
+                    $m.find( '.aura-veh-modal-body' ).children().show();
                 }, 250 );
             }
         });
@@ -114,6 +136,21 @@
         closeAllModals();
         $modal.css( 'display', 'flex' ).removeClass( 'is-closing' );
         $( 'body' ).css( 'overflow', 'hidden' );
+
+        var $body = $modal.find( '.aura-veh-modal-body' ).first();
+        if ( $body.length ) {
+            $body.find( '[data-aura-trip-skeleton="1"]' ).remove();
+            var $children = $body.children().not( '[data-aura-trip-skeleton="1"]' );
+            $children.hide();
+            var $skel = $( buildTripModalSkeleton() );
+            $body.prepend( $skel );
+            setTimeout( function() {
+                $skel.remove();
+                $children.show().addClass( 'aura-modal-content-revealing' );
+                setTimeout( function() { $children.removeClass( 'aura-modal-content-revealing' ); }, 300 );
+            }, 220 );
+        }
+
         setTimeout( function() {
             $modal.find( '.aura-veh-modal-close' ).first().focus();
         }, 350 );
@@ -300,22 +337,22 @@
                 { data: null, title: __( 'Acciones', 'aura-suite' ), orderable: false, responsivePriority: 1, width: '140px',
                   render: function( row ) {
                       var html = '<div class="aura-trips-actions" style="display:flex;gap:4px;align-items:center;">';
-                      html += '<button class="button button-small aura-trip-action aura-trip-detail" data-id="' + row.id + '" title="' + $( '<span>' ).text( __( 'Ver detalles', 'aura-suite' ) ).html() + '" style="padding:4px 8px;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;">' +
+                      html += '<button class="btn btn-sm aura-trip-action aura-trip-detail" data-id="' + row.id + '" title="' + $( '<span>' ).text( __( 'Ver detalles', 'aura-suite' ) ).html() + '" style="padding:4px 8px;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;">' +
                           '<span class="dashicons dashicons-visibility" style="width:16px;height:16px;"></span></button>';
                       var canAct = CFG.canEditAll || ( CFG.canEditOwn && row.created_by == CFG.currentUid );
                       var canDelete = CFG.canDeleteAll || ( CFG.canDeleteOwn && row.created_by == CFG.currentUid );
                       if ( row.status === 'active' ) {
                           if ( canAct ) {
-                          html += '<button class="button button-small aura-trip-action aura-trip-edit" data-id="' + row.id + '" title="' + $( '<span>' ).text( __( 'Editar', 'aura-suite' ) ).html() + '" style="padding:4px 8px;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;">' +
+                          html += '<button class="btn btn-sm aura-trip-action aura-trip-edit" data-id="' + row.id + '" title="' + $( '<span>' ).text( __( 'Editar', 'aura-suite' ) ).html() + '" style="padding:4px 8px;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;">' +
                               '<span class="dashicons dashicons-edit" style="width:16px;height:16px;"></span></button>';
-                          html += '<button class="button button-small aura-trip-action aura-trip-checkin" data-id="' + row.id + '" title="' + $( '<span>' ).text( __( 'Registrar retorno', 'aura-suite' ) ).html() + '" style="padding:4px 8px;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;">' +
+                          html += '<button class="btn btn-sm aura-trip-action aura-trip-checkin" data-id="' + row.id + '" title="' + $( '<span>' ).text( __( 'Registrar retorno', 'aura-suite' ) ).html() + '" style="padding:4px 8px;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;">' +
                               '<span class="dashicons dashicons-yes-alt" style="width:16px;height:16px;"></span></button>';
-                          html += '<button class="button button-small aura-trip-action aura-trip-cancel" data-id="' + row.id + '" title="' + $( '<span>' ).text( __( 'Cancelar', 'aura-suite' ) ).html() + '" style="padding:4px 8px;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;">' +
+                          html += '<button class="btn btn-sm aura-trip-action aura-trip-cancel" data-id="' + row.id + '" title="' + $( '<span>' ).text( __( 'Cancelar', 'aura-suite' ) ).html() + '" style="padding:4px 8px;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;">' +
                               '<span class="dashicons dashicons-dismiss" style="width:16px;height:16px;"></span></button>';
                           }
                       }
                       if ( row.status !== 'active' && canDelete ) {
-                      html += '<button class="button button-small aura-trip-action aura-trip-delete" data-id="' + row.id + '" title="' + $( '<span>' ).text( __( 'Eliminar', 'aura-suite' ) ).html() + '" style="padding:4px 8px;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;">' +
+                      html += '<button class="btn btn-sm aura-trip-action aura-trip-delete" data-id="' + row.id + '" title="' + $( '<span>' ).text( __( 'Eliminar', 'aura-suite' ) ).html() + '" style="padding:4px 8px;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;">' +
                           '<span class="dashicons dashicons-trash" style="width:16px;height:16px;"></span></button>';
                       }
                       html += '</div>';
@@ -1497,7 +1534,8 @@
 
     // ── Delegación de eventos del DOM ─────────────────────────
 
-    $( document ).on( 'click', '#aura-trips-btn-create', function() {
+    $( document ).on( 'click', '#aura-trips-btn-create', function( e ) {
+        e.preventDefault();
         if ( CFG.canCreate ) { openFormModal(); }
     });
 
@@ -1538,8 +1576,26 @@
         loadTrips();
     });
 
-    // Cerrar modales al hacer clic en overlay o botón .aura-veh-modal-close
-    $( document ).on( 'click', '.aura-veh-modal-overlay, .aura-veh-modal-close', function() {
+    // Cerrar modales con guardia de backdrop en 2 fases (evita cierre al seleccionar texto)
+    $( document ).on( 'mousedown', '.aura-veh-modal-overlay', function( e ) {
+        _tripBackdropMouseDown = ( e.target === this );
+    } );
+
+    $( document ).on( 'click', '.aura-veh-modal-close', function() {
+        var $modal = $( this ).closest( '.aura-veh-modal' );
+        if ( $modal.attr( 'data-nested-modal' ) === 'true' ) {
+            closeNestedModal( $modal );
+            return;
+        }
+        closeAllModals();
+    } );
+
+    $( document ).on( 'click', '.aura-veh-modal-overlay', function( e ) {
+        if ( ! _tripBackdropMouseDown || e.target !== this ) {
+            _tripBackdropMouseDown = false;
+            return;
+        }
+        _tripBackdropMouseDown = false;
         var $modal = $( this ).closest( '.aura-veh-modal' );
         if ( $modal.attr( 'data-nested-modal' ) === 'true' ) {
             closeNestedModal( $modal );

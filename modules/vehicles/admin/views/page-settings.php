@@ -28,28 +28,52 @@ $fin_expense_cat  = (int) get_option( 'aura_vehicles_fin_expense_category_id', 0
 $fin_sync_exp     = (bool) get_option( 'aura_vehicles_fin_sync_trip_expenses', false );
 $fin_available    = class_exists( 'Aura_Vehicle_Financial_Bridge' )
                     && Aura_Vehicle_Financial_Bridge::is_financial_active();
+$dashboard_url = admin_url( 'admin.php?page=aura-vehicles' );
+$trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
 ?>
-<div class="wrap aura-vehicles-settings" id="aura-veh-settings-wrap">
+<div class="aura-app-wrapper aura-vehicles-settings-page">
+<div class="wrap aura-app-context aura-vehicles-settings" id="aura-veh-settings-wrap">
 
-    <!-- ── Hero Header ─────────────────────────────────────────── -->
-    <div class="aura-veh-settings-hero">
-        <div class="aura-veh-settings-hero__icon">
-            <span class="dashicons dashicons-admin-settings"></span>
-        </div>
-        <div class="aura-veh-settings-hero__text">
-            <h1><?php esc_html_e( 'Configuración', 'aura-suite' ); ?></h1>
-            <p><?php esc_html_e( 'Ajusta los parámetros de operación, alertas, integración y catálogos del módulo de Vehículos.', 'aura-suite' ); ?></p>
-        </div>
-    </div>
+    <?php
+    if ( class_exists( 'Aura_UI' ) ) {
+        Aura_UI::render_page_header( array(
+            'title'    => __( 'Configuración de Flota', 'aura-suite' ),
+            'subtitle' => __( 'Ajusta los parámetros de operación, alertas de mantenimiento, integración financiera y catálogos del módulo de Vehículos.', 'aura-suite' ),
+            'icon'     => 'dashicons-admin-settings',
+            'variant'  => 'glass',
+            'badges'   => array(
+                array(
+                    'label'   => __( 'Parámetros del Módulo', 'aura-suite' ),
+                    'variant' => 'indigo',
+                    'tooltip' => __( 'Cambios aplicados vía REST API con almacenamiento seguro en opciones de WordPress', 'aura-suite' ),
+                ),
+            ),
+            'actions'  => array(
+                array(
+                    'label' => __( 'Dashboard', 'aura-suite' ),
+                    'url'   => $dashboard_url,
+                    'icon'  => 'dashicons-dashboard',
+                    'class' => 'btn btn-glass btn-lift',
+                ),
+                array(
+                    'label' => __( 'Salidas', 'aura-suite' ),
+                    'url'   => $trips_url,
+                    'icon'  => 'dashicons-migrate',
+                    'class' => 'btn btn-glass btn-lift',
+                ),
+            ),
+        ) );
+    }
+    ?>
 
     <!-- Mensaje de resultado -->
-    <div id="aura-veh-settings-notice" class="aura-veh-stnot" style="display:none;"></div>
+    <div id="aura-veh-settings-notice" class="aura-veh-stnot alert-card" style="display:none;"></div>
 
     <!-- ── Layout: sidebar + contenido ────────────────────────── -->
     <div class="aura-veh-settings-layout">
 
-        <!-- ── Sidebar de navegación ─────────────────────────── -->
-        <nav class="aura-veh-settings-sidebar" role="tablist" aria-label="<?php esc_attr_e( 'Secciones de configuración', 'aura-suite' ); ?>">
+        <!-- ── Sidebar de navegación Glassmorphic ────────────── -->
+        <nav class="aura-glass-card aura-veh-settings-sidebar" role="tablist" aria-label="<?php esc_attr_e( 'Secciones de configuración', 'aura-suite' ); ?>">
             <div class="aura-veh-settings-sidebar__group">
                 <div class="aura-veh-settings-sidebar__label"><?php esc_html_e( 'Configuración', 'aura-suite' ); ?></div>
                 <button type="button" role="tab" class="aura-veh-settings-tab is-active" data-tab="tab-general" aria-selected="true">
@@ -104,7 +128,7 @@ $fin_available    = class_exists( 'Aura_Vehicle_Financial_Bridge' )
                         <p><?php esc_html_e( 'Identidad y datos generales del módulo de flota.', 'aura-suite' ); ?></p>
                     </div>
                 </div>
-                <div class="aura-veh-stcard">
+                <div class="aura-glass-card aura-veh-stcard">
                     <div class="aura-veh-strow">
                         <label class="aura-veh-strow__label" for="veh_module_name">
                             <?php esc_html_e( 'Nombre del módulo', 'aura-suite' ); ?>
@@ -131,7 +155,7 @@ $fin_available    = class_exists( 'Aura_Vehicle_Financial_Bridge' )
                         <p><?php esc_html_e( 'Parámetros que controlan el comportamiento de las salidas y el mantenimiento.', 'aura-suite' ); ?></p>
                     </div>
                 </div>
-                <div class="aura-veh-stcard">
+                <div class="aura-glass-card aura-veh-stcard">
                     <div class="aura-veh-strow">
                         <label class="aura-veh-strow__label" for="veh_rate_per_km">
                             <?php esc_html_e( 'Tarifa global por km', 'aura-suite' ); ?>
@@ -195,7 +219,7 @@ $fin_available    = class_exists( 'Aura_Vehicle_Financial_Bridge' )
                         <p><?php esc_html_e( 'Define cuánto tiempo se conservan los registros de auditoría.', 'aura-suite' ); ?></p>
                     </div>
                 </div>
-                <div class="aura-veh-stcard">
+                <div class="aura-glass-card aura-veh-stcard">
                     <div class="aura-veh-strow">
                         <label class="aura-veh-strow__label" for="veh_audit_days">
                             <?php esc_html_e( 'Retención de logs', 'aura-suite' ); ?>
@@ -229,7 +253,7 @@ $fin_available    = class_exists( 'Aura_Vehicle_Financial_Bridge' )
                         <p><?php esc_html_e( 'Correos adicionales que recibirán alertas de mantenimiento (además de los usuarios con permiso <code>aura_vehicles_alerts</code>). Se incluirá automáticamente la información del próximo servicio estimado.', 'aura-suite' ); ?></p>
                     </div>
                 </div>
-                <div class="aura-veh-stcard">
+                <div class="aura-glass-card aura-veh-stcard">
                     <div class="aura-veh-strow">
                         <label class="aura-veh-strow__label" for="veh_alert_emails">
                             <?php esc_html_e( 'Correos adicionales', 'aura-suite' ); ?>
@@ -238,7 +262,7 @@ $fin_available    = class_exists( 'Aura_Vehicle_Financial_Bridge' )
                             <textarea id="veh_alert_emails"
                                       name="aura_vehicles_alert_emails"
                                       rows="4"
-                                      class="large-text"
+                                      class="form-control large-text"
                                       placeholder="correo1@ejemplo.com, correo2@ejemplo.com"><?php echo esc_textarea( $alert_emails ); ?></textarea>
                             <p class="description"><?php esc_html_e( 'Uno o varios correos separados por coma o salto de línea.', 'aura-suite' ); ?></p>
                         </div>
@@ -246,8 +270,8 @@ $fin_available    = class_exists( 'Aura_Vehicle_Financial_Bridge' )
                 </div>
 
                 <!-- Información sobre contenido de notificaciones -->
-                <div class="aura-veh-stcard" style="margin-top:16px;background:#f0f7ff;border-left:4px solid #2271b1;">
-                    <h3 class="aura-veh-stcard__title" style="color:#0a4a8c;margin-bottom:8px;">
+                <div class="alert-card alert-info aura-veh-stcard-info" style="margin-top:16px;display:block;">
+                    <h3 class="aura-veh-stcard__title alert-title" style="margin-bottom:8px;">
                         <span class="dashicons dashicons-info-outline" style="vertical-align:middle;margin-right:6px;"></span>
                         <?php esc_html_e( 'Información en notificaciones', 'aura-suite' ); ?>
                     </h3>
@@ -265,14 +289,14 @@ $fin_available    = class_exists( 'Aura_Vehicle_Financial_Bridge' )
                 </div>
 
                 <!-- Prueba de alerta manual -->
-                <div class="aura-veh-stcard" style="margin-top:16px;">
+                <div class="aura-glass-card aura-veh-stcard" style="margin-top:16px;">
                     <h3 class="aura-veh-stcard__title"><?php esc_html_e( 'Prueba de alerta', 'aura-suite' ); ?></h3>
                     <p class="description"><?php esc_html_e( 'Ejecuta la revisión de mantenimiento ahora mismo (equivale al cron diario).', 'aura-suite' ); ?></p>
-                    <button type="button" id="aura-veh-run-alerts-now" class="button button-secondary">
-                        <span class="dashicons dashicons-controls-play" style="vertical-align:middle;"></span>
-                        <?php esc_html_e( 'Ejecutar revisión ahora', 'aura-suite' ); ?>
+                    <button type="button" id="aura-veh-run-alerts-now" class="btn btn-secondary btn-lift">
+                        <span class="dashicons dashicons-controls-play"></span>
+                        <span><?php esc_html_e( 'Ejecutar revisión ahora', 'aura-suite' ); ?></span>
                     </button>
-                    <span id="aura-veh-alerts-result" style="margin-left:12px;font-style:italic;color:#50575e;"></span>
+                    <span id="aura-veh-alerts-result" class="aura-veh-alerts-result" style="margin-left:12px;font-style:italic;"></span>
                 </div>
             </div><!-- /tab-notif -->
 
@@ -287,12 +311,13 @@ $fin_available    = class_exists( 'Aura_Vehicle_Financial_Bridge' )
                 </div>
 
                 <?php if ( ! class_exists( 'Aura_Financial_Transactions' ) ) : ?>
-                <div class="notice notice-warning inline" style="margin:0 0 20px;">
-                    <p><?php esc_html_e( 'El módulo Financial no está disponible. Activa y configura el Módulo Financial de Aura Suite para habilitar esta integración.', 'aura-suite' ); ?></p>
+                <div class="alert-card alert-warning" style="margin:0 0 20px;">
+                    <span class="alert-icon">⚠️</span>
+                    <p style="margin:0;"><?php esc_html_e( 'El módulo Financial no está disponible. Activa y configura el Módulo Financial de Aura Suite para habilitar esta integración.', 'aura-suite' ); ?></p>
                 </div>
                 <?php endif; ?>
 
-                <div class="aura-veh-stcard">
+                <div class="aura-glass-card aura-veh-stcard">
                     <div class="aura-veh-strow">
                         <div class="aura-veh-strow__label"><?php esc_html_e( 'Habilitar integración', 'aura-suite' ); ?></div>
                         <div class="aura-veh-strow__control">
@@ -365,16 +390,16 @@ $fin_available    = class_exists( 'Aura_Vehicle_Financial_Bridge' )
                     </div>
                 </div>
                 <div class="aura-veh-catalog-toolbar">
-                    <button type="button" class="button button-primary aura-veh-cat-add-btn" data-catalog-type="destination">
+                    <button type="button" class="btn btn-indigo btn-shimmer btn-lift aura-veh-cat-add-btn" data-catalog-type="destination">
                         <span class="dashicons dashicons-plus-alt2"></span>
-                        <?php esc_html_e( 'Nuevo Destino', 'aura-suite' ); ?>
+                        <span><?php esc_html_e( 'Nuevo Destino', 'aura-suite' ); ?></span>
                     </button>
                     <label class="aura-veh-catalog-filter">
                         <input type="checkbox" id="aura-veh-cat-show-inactive-destination">
                         <?php esc_html_e( 'Mostrar inactivos', 'aura-suite' ); ?>
                     </label>
                 </div>
-                <div class="aura-veh-stcard aura-veh-catalog-container" id="aura-veh-cat-list-destination">
+                <div class="aura-glass-card aura-veh-stcard aura-veh-catalog-container" id="aura-veh-cat-list-destination">
                     <div class="aura-veh-cat-loading">
                         <span class="spinner is-active" style="float:none;vertical-align:middle;"></span>
                         <?php esc_html_e( 'Cargando destinos…', 'aura-suite' ); ?>
@@ -392,16 +417,16 @@ $fin_available    = class_exists( 'Aura_Vehicle_Financial_Bridge' )
                     </div>
                 </div>
                 <div class="aura-veh-catalog-toolbar">
-                    <button type="button" class="button button-primary aura-veh-cat-add-btn" data-catalog-type="purpose">
+                    <button type="button" class="btn btn-indigo btn-shimmer btn-lift aura-veh-cat-add-btn" data-catalog-type="purpose">
                         <span class="dashicons dashicons-plus-alt2"></span>
-                        <?php esc_html_e( 'Nuevo Propósito', 'aura-suite' ); ?>
+                        <span><?php esc_html_e( 'Nuevo Propósito', 'aura-suite' ); ?></span>
                     </button>
                     <label class="aura-veh-catalog-filter">
                         <input type="checkbox" id="aura-veh-cat-show-inactive-purpose">
                         <?php esc_html_e( 'Mostrar inactivos', 'aura-suite' ); ?>
                     </label>
                 </div>
-                <div class="aura-veh-stcard aura-veh-catalog-container" id="aura-veh-cat-list-purpose">
+                <div class="aura-glass-card aura-veh-stcard aura-veh-catalog-container" id="aura-veh-cat-list-purpose">
                     <div class="aura-veh-cat-loading">
                         <span class="spinner is-active" style="float:none;vertical-align:middle;"></span>
                         <?php esc_html_e( 'Cargando propósitos…', 'aura-suite' ); ?>
@@ -419,16 +444,16 @@ $fin_available    = class_exists( 'Aura_Vehicle_Financial_Bridge' )
                     </div>
                 </div>
                 <div class="aura-veh-catalog-toolbar">
-                    <button type="button" class="button button-primary aura-veh-cat-add-btn" data-catalog-type="expense">
+                    <button type="button" class="btn btn-indigo btn-shimmer btn-lift aura-veh-cat-add-btn" data-catalog-type="expense">
                         <span class="dashicons dashicons-plus-alt2"></span>
-                        <?php esc_html_e( 'Nuevo Gasto', 'aura-suite' ); ?>
+                        <span><?php esc_html_e( 'Nuevo Gasto', 'aura-suite' ); ?></span>
                     </button>
                     <label class="aura-veh-catalog-filter">
                         <input type="checkbox" id="aura-veh-cat-show-inactive-expense">
                         <?php esc_html_e( 'Mostrar inactivos', 'aura-suite' ); ?>
                     </label>
                 </div>
-                <div class="aura-veh-stcard aura-veh-catalog-container" id="aura-veh-cat-list-expense">
+                <div class="aura-glass-card aura-veh-stcard aura-veh-catalog-container" id="aura-veh-cat-list-expense">
                     <div class="aura-veh-cat-loading">
                         <span class="spinner is-active" style="float:none;vertical-align:middle;"></span>
                         <?php esc_html_e( 'Cargando gastos…', 'aura-suite' ); ?>
@@ -437,10 +462,10 @@ $fin_available    = class_exists( 'Aura_Vehicle_Financial_Bridge' )
             </div><!-- /tab-expenses -->
 
             <!-- ── Barra de guardado (solo paneles de configuración) ── -->
-            <div class="aura-veh-settings-save-bar" id="aura-veh-settings-save-bar">
-                <button type="button" id="aura-veh-save-settings" class="button button-primary button-large">
-                    <span class="dashicons dashicons-yes-alt" style="vertical-align:middle;margin-right:4px;"></span>
-                    <?php esc_html_e( 'Guardar cambios', 'aura-suite' ); ?>
+            <div class="aura-veh-settings-save-bar glass-frosted" id="aura-veh-settings-save-bar">
+                <button type="button" id="aura-veh-save-settings" class="btn btn-primary btn-shimmer btn-lift">
+                    <span class="dashicons dashicons-yes-alt"></span>
+                    <span><?php esc_html_e( 'Guardar cambios', 'aura-suite' ); ?></span>
                 </button>
                 <span class="spinner" id="aura-veh-settings-spinner" style="float:none;visibility:hidden;"></span>
                 <span id="aura-veh-settings-msg" style="font-size:13px;"></span>
@@ -450,7 +475,12 @@ $fin_available    = class_exists( 'Aura_Vehicle_Financial_Bridge' )
         </div><!-- /.aura-veh-settings-main -->
     </div><!-- /.aura-veh-settings-layout -->
 
+    <div class="adp-footer">
+        <p><?php esc_html_e( 'Desarrollado con ❤️ por', 'aura-suite' ); ?> <strong><a href="https://github.com/digiraldo" target="_blank" rel="noopener noreferrer" class="adp-footer-link"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" class="adp-footer-link__icon"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.757-1.333-1.757-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222 0 1.606-.015 2.896-.015 3.286 0 .315.216.694.825.576C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg> Diego Giraldo</a></strong> &bull; <?php esc_html_e( 'Versión', 'aura-suite' ); ?> <?php echo esc_html( defined( 'AURA_VERSION' ) ? AURA_VERSION : '1.0.0' ); ?> &bull; Aura Business Suite &copy; <?php echo esc_html( date( 'Y' ) ); ?></p>
+    </div>
+
 </div><!-- /.wrap -->
+</div><!-- .aura-app-wrapper -->
 
 <!-- ══ Modal: Crear / Editar catálogo (desde settings) ════════════ -->
 <div id="aura-veh-settings-cat-modal" class="aura-veh-modal" style="display:none;" aria-hidden="true">
@@ -470,25 +500,31 @@ $fin_available    = class_exists( 'Aura_Vehicle_Financial_Bridge' )
                     <label for="aura-veh-scat-name">
                         <?php esc_html_e( 'Nombre', 'aura-suite' ); ?> <span class="required">*</span>
                     </label>
-                    <input type="text"
-                           id="aura-veh-scat-name"
-                           name="name"
-                           class="regular-text"
-                           maxlength="150"
-                           required
-                           placeholder="<?php esc_attr_e( 'Ej. Aeropuerto Internacional', 'aura-suite' ); ?>">
+                    <div class="input-group">
+                        <span class="input-group-text">🏷️</span>
+                        <input type="text"
+                               id="aura-veh-scat-name"
+                               name="name"
+                               class="form-control"
+                               maxlength="150"
+                               required
+                               placeholder="<?php esc_attr_e( 'Ej. Aeropuerto Internacional', 'aura-suite' ); ?>">
+                    </div>
                 </div>
                 <div class="aura-veh-form-field">
                     <label for="aura-veh-scat-description">
                         <?php esc_html_e( 'Descripción', 'aura-suite' ); ?>
                         <span class="aura-veh-field-hint">(<?php esc_html_e( 'opcional', 'aura-suite' ); ?>)</span>
                     </label>
-                    <input type="text"
-                           id="aura-veh-scat-description"
-                           name="description"
-                           class="regular-text"
-                           maxlength="300"
-                           placeholder="<?php esc_attr_e( 'Breve aclaración o nota', 'aura-suite' ); ?>">
+                    <div class="input-group">
+                        <span class="input-group-text">📝</span>
+                        <input type="text"
+                               id="aura-veh-scat-description"
+                               name="description"
+                               class="form-control"
+                               maxlength="300"
+                               placeholder="<?php esc_attr_e( 'Breve aclaración o nota', 'aura-suite' ); ?>">
+                    </div>
                 </div>
                 <div class="aura-veh-form-field">
                     <label><?php esc_html_e( 'Estado', 'aura-suite' ); ?></label>
@@ -498,14 +534,14 @@ $fin_available    = class_exists( 'Aura_Vehicle_Financial_Bridge' )
                         <span class="aura-veh-toggle__label"><?php esc_html_e( 'Activo', 'aura-suite' ); ?></span>
                     </label>
                 </div>
-                <div id="aura-veh-scat-error" class="aura-veh-scat-error" style="display:none;"></div>
+                <div id="aura-veh-scat-error" class="aura-veh-scat-error alert-card alert-danger" style="display:none;"></div>
             </div>
             <div class="aura-veh-modal-footer">
-                <button type="submit" id="aura-veh-scat-submit" class="button button-primary">
-                    <?php esc_html_e( 'Guardar', 'aura-suite' ); ?>
-                </button>
-                <button type="button" id="aura-veh-settings-cat-close-btn" class="button">
+                <button type="button" id="aura-veh-settings-cat-close-btn" class="btn btn-secondary">
                     <?php esc_html_e( 'Cancelar', 'aura-suite' ); ?>
+                </button>
+                <button type="submit" id="aura-veh-scat-submit" class="btn btn-primary btn-shimmer">
+                    <?php esc_html_e( 'Guardar', 'aura-suite' ); ?>
                 </button>
                 <span class="spinner" id="aura-veh-scat-spinner" style="float:none;visibility:hidden;margin-left:8px;"></span>
             </div>
