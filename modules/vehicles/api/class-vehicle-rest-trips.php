@@ -351,20 +351,14 @@ class Aura_Vehicle_Rest_Trips {
 
             $thumb = '';
             $full  = '';
-            if ( function_exists( 'aura_get_equipment_photo_urls' ) && ! empty( $row['photo'] ) ) {
+            if ( class_exists( 'Aura_Vehicle_Manager' ) ) {
+                $resolved = Aura_Vehicle_Manager::resolve_photo_urls( $vid, $row['photo'] ?? '', $row['photos'] ?? array() );
+                $thumb    = $resolved['thumb'];
+                $full     = $resolved['full'];
+            } elseif ( function_exists( 'aura_get_equipment_photo_urls' ) && ! empty( $row['photo'] ) ) {
                 $crop_urls = aura_get_equipment_photo_urls( (string) $row['photo'] );
                 $thumb     = $crop_urls['thumb'] ?? '';
                 $full      = $crop_urls['full'] ?? '';
-            }
-            if ( '' === $thumb && class_exists( 'Aura_Vehicle_Manager' ) ) {
-                $legacy_photos = ! empty( $row['photos'] ) ? json_decode( (string) $row['photos'], true ) : array();
-                if ( is_array( $legacy_photos ) && ! empty( $legacy_photos ) ) {
-                    $legacy_urls = Aura_Vehicle_Manager::build_photo_urls( $vid, $legacy_photos );
-                    if ( ! empty( $legacy_urls[0]['url'] ) ) {
-                        $thumb = $legacy_urls[0]['url'];
-                        $full  = $legacy_urls[0]['url'];
-                    }
-                }
             }
 
             $row['photo_thumb_url'] = $thumb;

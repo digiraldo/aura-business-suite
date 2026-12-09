@@ -232,8 +232,8 @@ class Aura_Vehicle_Admin {
             )
         );
 
-        // ── Explorador de Usuarios y Terceros en Salidas ──────────
-        if ( 'aura-vehicles-trips' === $page ) {
+        // ── Explorador de Usuarios y Terceros en Salidas y Listado de Vehículos ──
+        if ( in_array( $page, array( 'aura-vehicles-trips', 'aura-vehicles-list' ), true ) ) {
             if ( ! wp_script_is( 'aura-third-party-selector', 'registered' ) && defined( 'AURA_PLUGIN_DIR' ) && file_exists( AURA_PLUGIN_DIR . 'assets/js/third-party-selector.js' ) ) {
                 wp_register_script(
                     'aura-third-party-selector',

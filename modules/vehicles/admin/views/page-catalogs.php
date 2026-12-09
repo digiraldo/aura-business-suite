@@ -185,12 +185,15 @@ $cat_colors = array(
 <!-- ═══════════════════════════════════════════════════════════
      MODAL CREAR / EDITAR
 ═══════════════════════════════════════════════════════════ -->
-<div id="aura-cat-modal" class="aura-veh-modal" style="display:none;">
+<div id="aura-cat-modal" class="aura-veh-modal" data-aura-skeleton-type="default" style="display:none;">
     <div id="aura-cat-modal-overlay" class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content" role="dialog" aria-modal="true" aria-labelledby="aura-cat-modal-title">
 
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-cat-modal-title"><?php esc_html_e( 'Nuevo Destino', 'aura-suite' ); ?></h2>
+        <div class="aura-veh-modal-header aura-veh-modal-header--accent">
+            <div class="aura-veh-modal-heading">
+                <span class="aura-veh-modal-heading-icon"><span class="dashicons dashicons-category"></span></span>
+                <h2 id="aura-cat-modal-title"><?php esc_html_e( 'Nuevo Destino', 'aura-suite' ); ?></h2>
+            </div>
             <button type="button" class="aura-veh-modal-close aura-cat-modal-close" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>">
                 <span class="dashicons dashicons-no-alt"></span>
             </button>
@@ -308,7 +311,7 @@ $cat_colors = array(
 
                     <?php if ( ! empty( $areas ) ) : ?>
                     <div id="aura-cat-area-selector" style="display:none;margin-top:8px;">
-                        <select id="aura-cat-area-id" name="area_id" class="regular-text">
+                        <select id="aura-cat-area-id" name="area_id" class="form-select regular-text">
                             <option value=""><?php esc_html_e( '— Seleccionar área —', 'aura-suite' ); ?></option>
                             <?php foreach ( $areas as $area ) : ?>
                             <option value="<?php echo esc_attr( $area->id ); ?>">

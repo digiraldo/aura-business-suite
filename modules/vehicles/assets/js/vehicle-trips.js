@@ -86,18 +86,18 @@
 
     var _tripBackdropMouseDown = false;
 
-    function buildTripModalSkeleton() {
-        return '<div class="aura-modal-skeleton" data-aura-trip-skeleton="1">' +
-            '<div class="aura-modal-skeleton-header">' +
-                '<div class="skeleton skel-avatar" style="width:48px;height:48px;"></div>' +
-                '<div style="flex:1;"><div class="skeleton skel-title w-50" style="margin-bottom:8px;"></div><div class="skeleton skel-line w-30"></div></div>' +
-            '</div>' +
-            '<div class="aura-modal-skeleton-grid">' +
-                '<div><div class="skeleton skel-line w-35" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-input"></div></div>' +
-                '<div><div class="skeleton skel-line w-40" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-input"></div></div>' +
-            '</div>' +
-            '<div style="margin-top:8px;"><div class="skeleton skel-line w-25" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-textarea"></div></div>' +
-        '</div>';
+    function resetTripSkeleton( $m ) {
+        if ( ! $m || ! $m.length ) { return; }
+        var el = $m[0];
+        if ( el._auraSkeletonTimer ) { clearTimeout( el._auraSkeletonTimer ); el._auraSkeletonTimer = null; }
+        if ( el._auraSkeletonFloorTimer ) { clearTimeout( el._auraSkeletonFloorTimer ); el._auraSkeletonFloorTimer = null; }
+        if ( el._auraSkeletonHideTimer ) { clearTimeout( el._auraSkeletonHideTimer ); el._auraSkeletonHideTimer = null; }
+        el._auraSkeletonActive = false;
+        el._auraSkeletonRecentlyShown = false;
+        $m.find( '.aura-modal-skeleton' ).hide().removeClass( 'is-hiding' );
+        $m.find( '[data-aura-hidden-by-skeleton="true"]' )
+            .removeAttr( 'data-aura-hidden-by-skeleton' )
+            .removeClass( 'aura-modal-content-hidden aura-modal-content-revealing' );
     }
 
     function closeNestedModal( $modal ) {
@@ -105,13 +105,18 @@
         $modal.addClass( 'is-closing' );
         setTimeout( function() {
             $modal.css( 'display', 'none' ).removeClass( 'is-closing' );
+            resetTripSkeleton( $modal );
         }, 200 );
     }
 
     function openNestedModal( $modal ) {
         if ( ! $modal || ! $modal.length ) { return; }
+        resetTripSkeleton( $modal );
         $modal.css( 'display', 'flex' ).removeClass( 'is-closing' );
         $( 'body' ).css( 'overflow', 'hidden' );
+        if ( window.AuraUI && typeof window.AuraUI.showModalSkeleton === 'function' && $modal.attr( 'data-aura-skeleton' ) !== 'off' ) {
+            window.AuraUI.showModalSkeleton( $modal[0], {} );
+        }
         if ( window.innerWidth > 768 ) {
             setTimeout( function() {
                 $modal.find( '#aura-trips-vpick-search' ).trigger( 'focus' );
@@ -126,31 +131,21 @@
                 var $m = $( this );
                 setTimeout( function() {
                     $m.css( 'display', 'none' ).removeClass( 'is-closing' );
-                    $m.find( '[data-aura-trip-skeleton="1"]' ).remove();
-                    $m.find( '.aura-veh-modal-body' ).children().show();
+                    resetTripSkeleton( $m );
                 }, 250 );
             }
         });
         $( 'body' ).css( 'overflow', '' );
     }
 
-    function openModal( $modal ) {
+    function openModal( $modal, skeletonOpts ) {
         closeAllModals();
+        resetTripSkeleton( $modal );
         $modal.css( 'display', 'flex' ).removeClass( 'is-closing' );
         $( 'body' ).css( 'overflow', 'hidden' );
 
-        var $body = $modal.find( '.aura-veh-modal-body' ).first();
-        if ( $body.length ) {
-            $body.find( '[data-aura-trip-skeleton="1"]' ).remove();
-            var $children = $body.children().not( '[data-aura-trip-skeleton="1"]' );
-            $children.hide();
-            var $skel = $( buildTripModalSkeleton() );
-            $body.prepend( $skel );
-            setTimeout( function() {
-                $skel.remove();
-                $children.show().addClass( 'aura-modal-content-revealing' );
-                setTimeout( function() { $children.removeClass( 'aura-modal-content-revealing' ); }, 300 );
-            }, 220 );
+        if ( window.AuraUI && typeof window.AuraUI.showModalSkeleton === 'function' && $modal.attr( 'data-aura-skeleton' ) !== 'off' ) {
+            window.AuraUI.showModalSkeleton( $modal[0], skeletonOpts || {} );
         }
 
         setTimeout( function() {
@@ -1310,8 +1305,10 @@
     }
 
     function openEditModal( tripId ) {
+        var $modal = $( '#aura-trips-modal-form' );
         resetFormModal();
         loadUsersDropdown();
+        openModal( $modal, { async: true, type: 'default' } );
 
         apiFetch( 'GET', 'vehicles/trips/' + tripId )
             .done( function( resp ) {
@@ -1382,9 +1379,15 @@
                 $( '#trip-maint_contact' ).val( trip.maint_contact || '' );
                 $( '#trip-maint_estimated_cost' ).val( trip.maint_estimated_cost || '0.00' );
 
-                openModal( $( '#aura-trips-modal-form' ) );
+                if ( window.AuraUI && typeof window.AuraUI.hideModalSkeleton === 'function' ) {
+                    window.AuraUI.hideModalSkeleton( $modal[0] );
+                }
             } )
             .fail( function( xhr ) {
+                if ( window.AuraUI && typeof window.AuraUI.hideModalSkeleton === 'function' ) {
+                    window.AuraUI.hideModalSkeleton( $modal[0] );
+                }
+                closeAllModals();
                 var msg = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : ( TXT.error || __( 'Error.', 'aura-suite' ) );
                 showNotice( msg, 'error' );
             } );
@@ -1768,6 +1771,9 @@
     }
 
     function openCheckinModal( tripId ) {
+        var $modal = $( '#aura-trips-modal-checkin' );
+        openModal( $modal, { async: true, type: 'default' } );
+
         apiFetch( 'GET', 'vehicles/trips/' + tripId )
             .done( function( resp ) {
                 var trip = resp.trip || resp;
@@ -1797,9 +1803,15 @@
                 $( '#aura-checkin-error' ).hide().text( '' );
                 $( '#aura-checkin-submit' ).prop( 'disabled', false ).text( __( 'Registrar Retorno', 'aura-suite' ) );
                 if ( trip.trip_type === 'rental' ) { updateCheckinPreview(); }
-                openModal( $( '#aura-trips-modal-checkin' ) );
+                if ( window.AuraUI && typeof window.AuraUI.hideModalSkeleton === 'function' ) {
+                    window.AuraUI.hideModalSkeleton( $modal[0] );
+                }
             })
             .fail( function() {
+                if ( window.AuraUI && typeof window.AuraUI.hideModalSkeleton === 'function' ) {
+                    window.AuraUI.hideModalSkeleton( $modal[0] );
+                }
+                closeAllModals();
                 showNotice( TXT.error || __( 'Error al cargar salida.', 'aura-suite' ), 'error' );
             });
     }
@@ -2085,8 +2097,8 @@
 
     function openDetailModal( tripId ) {
         var $modal = $( '#aura-trips-modal-detail' );
-        $( '#aura-trips-detail-content' ).html( buildTripModalSkeleton() );
-        openModal( $modal );
+        $( '#aura-trips-detail-content' ).empty();
+        openModal( $modal, { async: true, type: 'view' } );
 
         apiFetch( 'GET', 'vehicles/trips/' + tripId )
             .done( function( resp ) {
@@ -2247,10 +2259,16 @@
                 html += '</div>';
 
                 $( '#aura-trips-detail-content' ).html( html );
+                if ( window.AuraUI && typeof window.AuraUI.hideModalSkeleton === 'function' ) {
+                    window.AuraUI.hideModalSkeleton( $modal[0] );
+                }
                 loadTripDetailDocuments( t.vehicle_id, t.id );
             })
             .fail( function() {
                 $( '#aura-trips-detail-content' ).html( '<div class="alert-card alert-danger"><p>' + escHtml( TXT.error || __( 'Error al cargar el detalle.', 'aura-suite' ) ) + '</p></div>' );
+                if ( window.AuraUI && typeof window.AuraUI.hideModalSkeleton === 'function' ) {
+                    window.AuraUI.hideModalSkeleton( $modal[0] );
+                }
             });
     }
 

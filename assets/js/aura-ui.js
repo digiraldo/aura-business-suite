@@ -641,8 +641,13 @@ const AuraUI = {
                     const target = m.target;
                     if (!target || target.nodeType !== 1) continue;
 
+                    if (target.getAttribute('data-aura-skeleton') === 'off' || target.hasAttribute('data-aura-skeleton-off')) {
+                        continue;
+                    }
+
                     const isModal = target.classList && (
                         target.classList.contains('aura-modal-overlay') ||
+                        target.classList.contains('aura-veh-modal') ||
                         target.classList.contains('aura-finance-modal') ||
                         target.classList.contains('aura-dialog-backdrop') ||
                         target.classList.contains('contact-modal-dialog-wrap') ||
@@ -662,8 +667,29 @@ const AuraUI = {
                                 setTimeout(() => { target._auraSkeletonRecentlyShown = false; }, 600);
                             }
                         } else {
+                            if (target._auraSkeletonTimer) {
+                                clearTimeout(target._auraSkeletonTimer);
+                                target._auraSkeletonTimer = null;
+                            }
+                            if (target._auraSkeletonFloorTimer) {
+                                clearTimeout(target._auraSkeletonFloorTimer);
+                                target._auraSkeletonFloorTimer = null;
+                            }
+                            if (target._auraSkeletonHideTimer) {
+                                clearTimeout(target._auraSkeletonHideTimer);
+                                target._auraSkeletonHideTimer = null;
+                            }
                             target._auraSkeletonRecentlyShown = false;
                             target._auraSkeletonActive = false;
+                            const leftoverSkel = target.querySelector('.aura-modal-skeleton[data-aura-auto-skeleton="true"]');
+                            if (leftoverSkel) {
+                                leftoverSkel.style.display = 'none';
+                                leftoverSkel.classList.remove('is-hiding');
+                            }
+                            Array.from(target.querySelectorAll('[data-aura-hidden-by-skeleton="true"]')).forEach(child => {
+                                child.removeAttribute('data-aura-hidden-by-skeleton');
+                                child.classList.remove('aura-modal-content-hidden', 'aura-modal-content-revealing');
+                            });
                         }
                     }
                 }
@@ -893,10 +919,110 @@ const AuraUI = {
 
     /**
      * Genera la estructura HTML canónica del Skeleton Loader para modales
+     *
+     * @param {string} [type] Variante semántica: 'default' | 'view' | 'list' | 'qr' | 'compact'
      */
     createModalSkeletonHTML: function(type) {
+        const variant = type || 'default';
+
+        if (variant === 'compact') {
+            return `
+                <div class="aura-modal-skeleton" data-aura-auto-skeleton="true" data-aura-skeleton-variant="compact">
+                    <div class="aura-modal-skeleton-grid">
+                        <div>
+                            <div class="skeleton skel-line w-40" style="height: 12px; margin-bottom: 8px;"></div>
+                            <div class="skeleton skel-input"></div>
+                        </div>
+                        <div>
+                            <div class="skeleton skel-line w-35" style="height: 12px; margin-bottom: 8px;"></div>
+                            <div class="skeleton skel-input"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="skeleton skel-line w-30" style="height: 12px; margin-bottom: 8px;"></div>
+                        <div class="skeleton skel-textarea" style="height: 68px;"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        if (variant === 'qr') {
+            return `
+                <div class="aura-modal-skeleton" data-aura-auto-skeleton="true" data-aura-skeleton-variant="qr" style="align-items: center; text-align: center;">
+                    <div class="skeleton skel-title w-50" style="margin: 0 auto;"></div>
+                    <div class="skeleton" style="width: 196px; height: 196px; border-radius: 14px; margin: 4px auto;"></div>
+                    <div class="skeleton skel-line w-70" style="margin: 4px auto;"></div>
+                    <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 4px;">
+                        <div class="skeleton skel-btn"></div>
+                        <div class="skeleton skel-btn"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        if (variant === 'list') {
+            return `
+                <div class="aura-modal-skeleton" data-aura-auto-skeleton="true" data-aura-skeleton-variant="list">
+                    <div class="skeleton skel-input" style="height: 44px; margin-bottom: 4px;"></div>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="skeleton skel-avatar" style="width: 40px; height: 40px;"></div>
+                        <div style="flex: 1;">
+                            <div class="skeleton skel-line w-45" style="margin-bottom: 6px;"></div>
+                            <div class="skeleton skel-line w-70" style="height: 10px;"></div>
+                        </div>
+                        <div class="skeleton skel-badge"></div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="skeleton skel-avatar" style="width: 40px; height: 40px;"></div>
+                        <div style="flex: 1;">
+                            <div class="skeleton skel-line w-50" style="margin-bottom: 6px;"></div>
+                            <div class="skeleton skel-line w-60" style="height: 10px;"></div>
+                        </div>
+                        <div class="skeleton skel-badge"></div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="skeleton skel-avatar" style="width: 40px; height: 40px;"></div>
+                        <div style="flex: 1;">
+                            <div class="skeleton skel-line w-35" style="margin-bottom: 6px;"></div>
+                            <div class="skeleton skel-line w-80" style="height: 10px;"></div>
+                        </div>
+                        <div class="skeleton skel-badge"></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        if (variant === 'view') {
+            return `
+                <div class="aura-modal-skeleton" data-aura-auto-skeleton="true" data-aura-skeleton-variant="view">
+                    <div class="aura-modal-skeleton-header">
+                        <div class="skeleton skel-img" style="width: 150px; height: 108px; border-radius: 12px; flex-shrink: 0;"></div>
+                        <div style="flex: 1;">
+                            <div class="skeleton skel-line w-30" style="height: 11px; margin-bottom: 8px;"></div>
+                            <div class="skeleton skel-title w-60" style="margin-bottom: 10px;"></div>
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                <div class="skeleton skel-badge"></div>
+                                <div class="skeleton skel-badge"></div>
+                                <div class="skeleton skel-badge"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="aura-modal-skeleton-grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));">
+                        <div class="skeleton skel-card" style="height: 76px;"></div>
+                        <div class="skeleton skel-card" style="height: 76px;"></div>
+                        <div class="skeleton skel-card" style="height: 76px;"></div>
+                        <div class="skeleton skel-card" style="height: 76px;"></div>
+                    </div>
+                    <div class="aura-modal-skeleton-grid">
+                        <div class="skeleton skel-card" style="height: 128px;"></div>
+                        <div class="skeleton skel-card" style="height: 128px;"></div>
+                    </div>
+                </div>
+            `;
+        }
+
         return `
-            <div class="aura-modal-skeleton" data-aura-auto-skeleton="true">
+            <div class="aura-modal-skeleton" data-aura-auto-skeleton="true" data-aura-skeleton-variant="default">
                 <div class="aura-modal-skeleton-header">
                     <div class="skeleton skel-avatar" style="width: 52px; height: 52px;"></div>
                     <div style="flex: 1;">
@@ -933,30 +1059,51 @@ const AuraUI = {
     },
 
     /**
+     * Resuelve el contenedor principal donde se inyectará el Skeleton Loader dentro de un modal
+     */
+    _resolveModalBodyContainer: function(modal) {
+        if (!modal) return null;
+        return modal.querySelector('.aura-veh-modal-body, .aura-modal-body, .modal-body, .aura-veh-modal-content > form, .aura-veh-modal-content, .aura-modal-container form, .aura-modal-container');
+    },
+
+    /**
      * Muestra el Skeleton Loader dentro de un modal y oculta transitoriamente su contenido
      *
      * @param {HTMLElement|string} modalElement Elemento modal o su ID
-     * @param {Object} options Opciones { duration: 280, async: false, onHide: function }
+     * @param {Object} options Opciones { duration: 280, async: false, type: 'default', onHide: function }
      */
     showModalSkeleton: function(modalElement, options) {
         options = options || {};
         const modal = typeof modalElement === 'string' ? document.getElementById(modalElement) : modalElement;
         if (!modal) return;
+        if (modal.getAttribute('data-aura-skeleton') === 'off' || modal.hasAttribute('data-aura-skeleton-off')) return;
 
         // Evitar doble invocación concurrente en el mismo modal
         if (modal._auraSkeletonActive) return;
 
-        const bodyContainer = modal.querySelector('.aura-modal-body, .modal-body, .aura-modal-container form, .aura-modal-container');
+        const bodyContainer = this._resolveModalBodyContainer(modal);
         if (!bodyContainer) return;
+
+        if (modal._auraSkeletonHideTimer) {
+            clearTimeout(modal._auraSkeletonHideTimer);
+            modal._auraSkeletonHideTimer = null;
+        }
 
         modal._auraSkeletonActive = true;
         modal._auraSkeletonRecentlyShown = true;
+        modal._auraSkeletonStartedAt = Date.now();
 
+        const skeletonType = options.type || modal.getAttribute('data-aura-skeleton-type') || 'default';
         let skeleton = bodyContainer.querySelector('.aura-modal-skeleton');
+
+        if (skeleton && skeleton.getAttribute('data-aura-auto-skeleton') === 'true' && skeleton.getAttribute('data-aura-skeleton-variant') !== skeletonType) {
+            skeleton.remove();
+            skeleton = null;
+        }
 
         if (!skeleton) {
             const tempWrapper = document.createElement('div');
-            tempWrapper.innerHTML = this.createModalSkeletonHTML();
+            tempWrapper.innerHTML = this.createModalSkeletonHTML(skeletonType);
             skeleton = tempWrapper.firstElementChild;
             bodyContainer.insertBefore(skeleton, bodyContainer.firstChild);
         } else {
@@ -966,7 +1113,15 @@ const AuraUI = {
 
         // Ocultar elementos hermanos dentro del contenedor mientras corre el skeleton
         Array.from(bodyContainer.children).forEach(child => {
-            if (child !== skeleton && !child.classList.contains('aura-modal-header') && !child.classList.contains('aura-modal-tabs') && !child.classList.contains('aura-modal-footer')) {
+            if (
+                child !== skeleton &&
+                !child.classList.contains('aura-modal-header') &&
+                !child.classList.contains('aura-modal-tabs') &&
+                !child.classList.contains('aura-modal-footer') &&
+                !child.classList.contains('aura-veh-modal-header') &&
+                !child.classList.contains('aura-veh-modal-footer') &&
+                !child.classList.contains('aura-trips-vpick-toolbar')
+            ) {
                 if (!child.classList.contains('aura-modal-content-hidden')) {
                     child.setAttribute('data-aura-hidden-by-skeleton', 'true');
                     child.classList.add('aura-modal-content-hidden');
@@ -1004,47 +1159,70 @@ const AuraUI = {
             clearTimeout(modal._auraSkeletonTimer);
             modal._auraSkeletonTimer = null;
         }
+        if (modal._auraSkeletonFloorTimer) {
+            clearTimeout(modal._auraSkeletonFloorTimer);
+            modal._auraSkeletonFloorTimer = null;
+        }
+        if (modal._auraSkeletonHideTimer) {
+            clearTimeout(modal._auraSkeletonHideTimer);
+            modal._auraSkeletonHideTimer = null;
+        }
 
-        const bodyContainer = modal.querySelector('.aura-modal-body, .modal-body, .aura-modal-container form, .aura-modal-container');
+        const bodyContainer = this._resolveModalBodyContainer(modal);
         if (!bodyContainer) {
             modal._auraSkeletonActive = false;
             return;
         }
 
-        const skeleton = bodyContainer.querySelector('.aura-modal-skeleton');
-        if (skeleton) {
-            skeleton.classList.add('is-hiding');
-        }
+        // Garantizar ventana mínima visible del Skeleton (220ms) incluso en respuestas locales ultrarrápidas
+        const minVisibleMs = 220;
+        const elapsedMs = modal._auraSkeletonStartedAt ? (Date.now() - modal._auraSkeletonStartedAt) : minVisibleMs;
+        const waitMs = elapsedMs < minVisibleMs ? (minVisibleMs - elapsedMs) : 0;
 
-        setTimeout(() => {
+        const runHideTransition = () => {
+            modal._auraSkeletonFloorTimer = null;
+            const skeleton = bodyContainer.querySelector('.aura-modal-skeleton');
             if (skeleton) {
-                skeleton.style.display = 'none';
-                skeleton.classList.remove('is-hiding');
+                skeleton.classList.add('is-hiding');
             }
 
-            // Restaurar y animar el contenido oculto
-            Array.from(bodyContainer.querySelectorAll('[data-aura-hidden-by-skeleton="true"]')).forEach(child => {
-                child.removeAttribute('data-aura-hidden-by-skeleton');
-                child.classList.remove('aura-modal-content-hidden');
-                child.classList.add('aura-modal-content-revealing');
-                setTimeout(() => child.classList.remove('aura-modal-content-revealing'), 350);
-            });
-
-            modal._auraSkeletonActive = false;
-
-            if (typeof callback === 'function') {
-                callback();
-            }
-
-            // Disparar evento personalizado para listeners jQuery o Vanilla
-            try {
-                const event = new CustomEvent('aura:modal-ready', { detail: { modal: modal }, bubbles: true });
-                modal.dispatchEvent(event);
-                if (typeof jQuery !== 'undefined') {
-                    jQuery(modal).trigger('aura:modal-ready');
+            modal._auraSkeletonHideTimer = setTimeout(() => {
+                modal._auraSkeletonHideTimer = null;
+                if (skeleton) {
+                    skeleton.style.display = 'none';
+                    skeleton.classList.remove('is-hiding');
                 }
-            } catch (e) {}
-        }, 160);
+
+                // Restaurar y animar el contenido oculto
+                Array.from(bodyContainer.querySelectorAll('[data-aura-hidden-by-skeleton="true"]')).forEach(child => {
+                    child.removeAttribute('data-aura-hidden-by-skeleton');
+                    child.classList.remove('aura-modal-content-hidden');
+                    child.classList.add('aura-modal-content-revealing');
+                    setTimeout(() => child.classList.remove('aura-modal-content-revealing'), 350);
+                });
+
+                modal._auraSkeletonActive = false;
+
+                if (typeof callback === 'function') {
+                    callback();
+                }
+
+                // Disparar evento personalizado para listeners jQuery o Vanilla
+                try {
+                    const event = new CustomEvent('aura:modal-ready', { detail: { modal: modal }, bubbles: true });
+                    modal.dispatchEvent(event);
+                    if (typeof jQuery !== 'undefined') {
+                        jQuery(modal).trigger('aura:modal-ready');
+                    }
+                } catch (e) {}
+            }, 160);
+        };
+
+        if (waitMs > 0) {
+            modal._auraSkeletonFloorTimer = setTimeout(runHideTransition, waitMs);
+        } else {
+            runHideTransition();
+        }
     },
 
     openModal: function(modalId, options) {
@@ -1078,6 +1256,14 @@ const AuraUI = {
             if (modal._auraSkeletonTimer) {
                 clearTimeout(modal._auraSkeletonTimer);
                 modal._auraSkeletonTimer = null;
+            }
+            if (modal._auraSkeletonFloorTimer) {
+                clearTimeout(modal._auraSkeletonFloorTimer);
+                modal._auraSkeletonFloorTimer = null;
+            }
+            if (modal._auraSkeletonHideTimer) {
+                clearTimeout(modal._auraSkeletonHideTimer);
+                modal._auraSkeletonHideTimer = null;
             }
             modal._auraSkeletonActive = false;
             modal._auraSkeletonRecentlyShown = false;

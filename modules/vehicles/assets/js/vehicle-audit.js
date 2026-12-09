@@ -368,7 +368,11 @@
             }
         }
 
-        $detailModal.show();
+        $detailModal.css( 'display', 'flex' );
+        $( 'body' ).addClass( 'aura-veh-modal-open' );
+        if ( window.AuraUI && typeof window.AuraUI.showModalSkeleton === 'function' ) {
+            window.AuraUI.showModalSkeleton( $detailModal[0], { type: 'view' } );
+        }
         $( '#aura-aud-detail-close' ).focus();
     }
 
@@ -390,6 +394,9 @@
         }
 
         $cleanModal.hide();
+        if ( ! $( '.aura-modal-overlay:visible' ).length ) {
+            $( 'body' ).removeClass( 'aura-veh-modal-open' );
+        }
         setBusy( true );
 
         $.ajax( {
@@ -444,7 +451,11 @@
     } );
 
     $( '#aura-aud-cleanup-btn' ).on( 'click', function () {
-        $cleanModal.show();
+        $cleanModal.css( 'display', 'flex' );
+        $( 'body' ).addClass( 'aura-veh-modal-open' );
+        if ( window.AuraUI && typeof window.AuraUI.showModalSkeleton === 'function' ) {
+            window.AuraUI.showModalSkeleton( $cleanModal[0], { type: 'compact' } );
+        }
         $( '#aura-aud-cleanup-days' ).focus();
     } );
 
@@ -454,6 +465,9 @@
 
     $( '#aura-aud-cleanup-cancel, #aura-aud-cleanup-close' ).on( 'click', function () {
         $cleanModal.hide();
+        if ( ! $( '.aura-modal-overlay:visible' ).length ) {
+            $( 'body' ).removeClass( 'aura-veh-modal-open' );
+        }
     } );
 
     // Delegado en la tabla DataTables (el tbody se regenera en cada draw)
@@ -462,14 +476,18 @@
         openDetailModal( _rowsById[ id ] );
     } );
 
-    $( '#aura-aud-detail-close' ).on( 'click', function () {
+    $( '#aura-aud-detail-close, #aura-aud-detail-close-btn' ).on( 'click', function () {
         $detailModal.hide();
+        if ( ! $( '.aura-modal-overlay:visible' ).length ) {
+            $( 'body' ).removeClass( 'aura-veh-modal-open' );
+        }
     } );
 
     $( document ).on( 'keydown', function ( e ) {
         if ( e.key === 'Escape' ) {
             $detailModal.hide();
             $cleanModal.hide();
+            $( 'body' ).removeClass( 'aura-veh-modal-open' );
         }
     } );
 
@@ -480,6 +498,9 @@
     $( '.aura-modal-overlay' ).on( 'click', function ( e ) {
         if ( _audBackdropMouseDown && e.target === this ) {
             $( this ).hide();
+            if ( ! $( '.aura-modal-overlay:visible' ).length ) {
+                $( 'body' ).removeClass( 'aura-veh-modal-open' );
+            }
         }
         _audBackdropMouseDown = false;
     } );

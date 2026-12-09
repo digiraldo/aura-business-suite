@@ -430,32 +430,35 @@
         $( '#aura-veh-scat-submit' ).prop( 'disabled', false );
 
         var $modal = $( '#aura-veh-settings-cat-modal' );
-        var $body  = $modal.find( '.aura-veh-modal-body' );
-        $body.find( '[data-aura-scat-skeleton="1"]' ).remove();
-        var $children = $body.children().not( '[data-aura-scat-skeleton="1"]' );
-        $children.hide();
-        var $skel = $(
-            '<div class="aura-modal-skeleton" data-aura-scat-skeleton="1">' +
-                '<div><div class="skeleton skel-line w-35" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-input"></div></div>' +
-                '<div style="margin-top:10px;"><div class="skeleton skel-line w-40" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-input"></div></div>' +
-            '</div>'
-        );
-        $body.prepend( $skel );
         $modal.css( 'display', 'flex' ).removeAttr( 'aria-hidden' );
         $( 'body' ).addClass( 'aura-veh-modal-open' );
 
-        setTimeout( function () {
-            $skel.remove();
-            $children.show().addClass( 'aura-modal-content-revealing' );
-            setTimeout( function () { $children.removeClass( 'aura-modal-content-revealing' ); }, 280 );
+        if ( window.AuraUI && typeof window.AuraUI.showModalSkeleton === 'function' ) {
+            window.AuraUI.showModalSkeleton( $modal[0], {
+                type: 'compact',
+                onHide: function () {
+                    $( '#aura-veh-scat-name' ).trigger( 'focus' );
+                }
+            } );
+        } else {
             $( '#aura-veh-scat-name' ).trigger( 'focus' );
-        }, 200 );
+        }
     }
 
     function closeCatalogModal() {
         var $modal = $( '#aura-veh-settings-cat-modal' );
-        $modal.find( '[data-aura-scat-skeleton="1"]' ).remove();
-        $modal.find( '.aura-veh-modal-body' ).children().show();
+        if ( $modal.length && $modal[0]._auraSkeletonTimer ) {
+            clearTimeout( $modal[0]._auraSkeletonTimer );
+            $modal[0]._auraSkeletonTimer = null;
+        }
+        if ( $modal.length ) {
+            $modal[0]._auraSkeletonActive = false;
+            $modal[0]._auraSkeletonRecentlyShown = false;
+        }
+        $modal.find( '.aura-modal-skeleton' ).hide().removeClass( 'is-hiding' );
+        $modal.find( '[data-aura-hidden-by-skeleton="true"]' )
+            .removeAttr( 'data-aura-hidden-by-skeleton' )
+            .removeClass( 'aura-modal-content-hidden aura-modal-content-revealing' );
         $modal.hide().attr( 'aria-hidden', 'true' );
         $( 'body' ).removeClass( 'aura-veh-modal-open' );
         $( '#aura-veh-settings-cat-form' )[0].reset();

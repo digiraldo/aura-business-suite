@@ -700,11 +700,14 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
 </div><!-- .aura-app-wrapper -->
 
 <!-- ══ Modal: Crear / Editar catálogo (desde settings) ════════════ -->
-<div id="aura-veh-settings-cat-modal" class="aura-veh-modal" style="display:none;" aria-hidden="true">
+<div id="aura-veh-settings-cat-modal" class="aura-veh-modal" data-aura-skeleton-type="compact" style="display:none;" aria-hidden="true">
     <div class="aura-veh-modal-overlay" id="aura-veh-settings-cat-overlay"></div>
     <div class="aura-veh-modal-content" role="dialog" aria-modal="true" aria-labelledby="aura-veh-settings-cat-modal-title" style="max-width:480px;">
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-veh-settings-cat-modal-title"><?php esc_html_e( 'Nuevo ítem', 'aura-suite' ); ?></h2>
+        <div class="aura-veh-modal-header aura-veh-modal-header--accent">
+            <div class="aura-veh-modal-heading">
+                <span class="aura-veh-modal-heading-icon"><span class="dashicons dashicons-tag"></span></span>
+                <h2 id="aura-veh-settings-cat-modal-title"><?php esc_html_e( 'Nuevo ítem', 'aura-suite' ); ?></h2>
+            </div>
             <button type="button" id="aura-veh-settings-cat-close" class="aura-veh-modal-close" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>">
                 <span class="dashicons dashicons-no-alt"></span>
             </button>
@@ -744,7 +747,10 @@ $trips_url     = admin_url( 'admin.php?page=aura-vehicles-trips' );
                     </div>
                 </div>
                 <div class="aura-veh-form-field">
-                    <label><?php esc_html_e( 'Estado', 'aura-suite' ); ?></label>
+                    <label class="aura-veh-label-flex">
+                        <span><?php esc_html_e( 'Estado', 'aura-suite' ); ?></span>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Desactiva un ítem para ocultarlo de los nuevos formularios sin borrar el historial.', 'aura-suite' ); ?>">?</span>
+                    </label>
                     <label class="aura-veh-toggle">
                         <input type="checkbox" id="aura-veh-scat-active" name="active" value="1" checked>
                         <span class="aura-veh-toggle__track"></span>

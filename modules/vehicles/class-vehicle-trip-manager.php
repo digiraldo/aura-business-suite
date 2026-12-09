@@ -720,7 +720,7 @@ class Aura_Vehicle_Trip_Manager {
 
         $trip = $wpdb->get_row( $wpdb->prepare(
             "SELECT t.*, v.plate, v.brand, v.model,
-                    v.photo AS vehicle_photo, v.year AS vehicle_year, v.color AS vehicle_color, v.type AS vehicle_type,
+                    v.photo AS vehicle_photo, v.photos AS vehicle_photos, v.year AS vehicle_year, v.color AS vehicle_color, v.type AS vehicle_type,
                     v.fuel_type AS vehicle_fuel_type, v.transmission AS vehicle_transmission,
                     a.name AS area_name, a.color AS area_color,
                     u.display_name AS created_by_name,
@@ -816,7 +816,7 @@ class Aura_Vehicle_Trip_Manager {
         $sort_dir = 'asc' === strtolower( $filters['sort_dir'] ?? '' ) ? 'ASC' : 'DESC';
 
         $list_sql = "SELECT t.*, v.plate, v.brand, v.model,
-                            v.photo AS vehicle_photo, v.year AS vehicle_year, v.color AS vehicle_color, v.type AS vehicle_type,
+                            v.photo AS vehicle_photo, v.photos AS vehicle_photos, v.year AS vehicle_year, v.color AS vehicle_color, v.type AS vehicle_type,
                             v.fuel_type AS vehicle_fuel_type, v.transmission AS vehicle_transmission,
                             a.name AS area_name, a.color AS area_color,
                             u.display_name AS created_by_name,
@@ -983,7 +983,15 @@ class Aura_Vehicle_Trip_Manager {
                 $row[ $field ] = ( JSON_ERROR_NONE === json_last_error() ) ? $decoded : array();
             }
         }
-        if ( ! empty( $row['vehicle_photo'] ) && function_exists( 'aura_get_equipment_photo_urls' ) ) {
+        if ( class_exists( 'Aura_Vehicle_Manager' ) ) {
+            $resolved = Aura_Vehicle_Manager::resolve_photo_urls(
+                (int) ( $row['vehicle_id'] ?? 0 ),
+                $row['vehicle_photo'] ?? '',
+                $row['vehicle_photos'] ?? array()
+            );
+            $row['vehicle_photo_url']       = $resolved['full'];
+            $row['vehicle_photo_thumb_url'] = $resolved['thumb'];
+        } elseif ( ! empty( $row['vehicle_photo'] ) && function_exists( 'aura_get_equipment_photo_urls' ) ) {
             $crop_urls = aura_get_equipment_photo_urls( $row['vehicle_photo'] );
             $row['vehicle_photo_url']       = $crop_urls['full'] ?? '';
             $row['vehicle_photo_thumb_url'] = $crop_urls['thumb'] ?? '';
@@ -991,6 +999,7 @@ class Aura_Vehicle_Trip_Manager {
             $row['vehicle_photo_url']       = '';
             $row['vehicle_photo_thumb_url'] = '';
         }
+        unset( $row['vehicle_photos'] );
         return $row;
     }
 

@@ -317,12 +317,15 @@ $trips_cfg = wp_json_encode( array(
 <!-- ══════════════════════════════════════════════════════════════
      MODAL: Nueva / Editar salida
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-trips-modal-form" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-trips-form-title">
+<div id="aura-trips-modal-form" class="aura-veh-modal" data-aura-skeleton-type="default" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-trips-form-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content aura-veh-modal-large">
 
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-trips-form-title"><?php esc_html_e( 'Nueva Salida', 'aura-suite' ); ?></h2>
+        <div class="aura-veh-modal-header aura-veh-modal-header--accent">
+            <div class="aura-veh-modal-heading">
+                <span class="aura-veh-modal-heading-icon"><span class="dashicons dashicons-location-alt"></span></span>
+                <h2 id="aura-trips-form-title"><?php esc_html_e( 'Nueva Salida', 'aura-suite' ); ?></h2>
+            </div>
             <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
         </div>
 
@@ -862,12 +865,15 @@ $trips_cfg = wp_json_encode( array(
 <!-- ══════════════════════════════════════════════════════════════
      MODAL: Registrar retorno (Check-in)
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-trips-modal-checkin" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-trips-checkin-title">
+<div id="aura-trips-modal-checkin" class="aura-veh-modal" data-aura-skeleton-type="default" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-trips-checkin-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content aura-veh-modal-large">
 
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-trips-checkin-title"><?php esc_html_e( 'Registrar Retorno', 'aura-suite' ); ?></h2>
+        <div class="aura-veh-modal-header aura-veh-modal-header--accent">
+            <div class="aura-veh-modal-heading">
+                <span class="aura-veh-modal-heading-icon"><span class="dashicons dashicons-yes-alt"></span></span>
+                <h2 id="aura-trips-checkin-title"><?php esc_html_e( 'Registrar Retorno', 'aura-suite' ); ?></h2>
+            </div>
             <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
         </div>
 
@@ -1055,12 +1061,15 @@ $trips_cfg = wp_json_encode( array(
 <!-- ══════════════════════════════════════════════════════════════
      MODAL: Cancelar salida
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-trips-modal-cancel" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-trips-cancel-title">
+<div id="aura-trips-modal-cancel" class="aura-veh-modal" data-aura-skeleton-type="compact" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-trips-cancel-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content aura-veh-modal-sm">
 
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-trips-cancel-title"><?php esc_html_e( 'Cancelar Salida', 'aura-suite' ); ?></h2>
+        <div class="aura-veh-modal-header aura-veh-modal-header--warning">
+            <div class="aura-veh-modal-heading">
+                <span class="aura-veh-modal-heading-icon"><span class="dashicons dashicons-dismiss"></span></span>
+                <h2 id="aura-trips-cancel-title"><?php esc_html_e( 'Cancelar Salida', 'aura-suite' ); ?></h2>
+            </div>
             <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
         </div>
 
@@ -1069,7 +1078,7 @@ $trips_cfg = wp_json_encode( array(
             <div class="aura-veh-form-row">
                 <div class="aura-veh-form-col" style="flex:1 1 100%;">
                     <label for="aura-cancel-reason"><strong><?php esc_html_e( 'Motivo de cancelación *', 'aura-suite' ); ?></strong></label>
-                    <textarea id="aura-cancel-reason" rows="3" class="large-text"
+                    <textarea id="aura-cancel-reason" rows="3" class="form-control large-text"
                               placeholder="<?php esc_attr_e( 'Describa el motivo…', 'aura-suite' ); ?>"></textarea>
                 </div>
             </div>
@@ -1089,18 +1098,24 @@ $trips_cfg = wp_json_encode( array(
 <!-- ══════════════════════════════════════════════════════════════
      MODAL: Eliminar salida (confirmar)
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-trips-modal-delete" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-trips-delete-title">
+<div id="aura-trips-modal-delete" class="aura-veh-modal" data-aura-skeleton-type="compact" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-trips-delete-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content aura-veh-modal-sm">
 
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-trips-delete-title"><?php esc_html_e( 'Confirmar eliminación', 'aura-suite' ); ?></h2>
+        <div class="aura-veh-modal-header aura-veh-modal-header--danger">
+            <div class="aura-veh-modal-heading">
+                <span class="aura-veh-modal-heading-icon"><span class="dashicons dashicons-trash"></span></span>
+                <h2 id="aura-trips-delete-title"><?php esc_html_e( 'Confirmar eliminación', 'aura-suite' ); ?></h2>
+            </div>
             <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
         </div>
 
         <div class="aura-veh-modal-body">
             <input type="hidden" id="aura-delete-trip-id" value="">
-            <p><?php esc_html_e( '¿Eliminar esta salida? Esta acción no se puede deshacer.', 'aura-suite' ); ?></p>
+            <div class="alert-card alert-danger" style="margin:0;">
+                <span class="dashicons dashicons-warning"></span>
+                <p style="margin:0;"><?php esc_html_e( '¿Eliminar esta salida? Esta acción no se puede deshacer.', 'aura-suite' ); ?></p>
+            </div>
         </div>
 
         <div class="aura-veh-modal-footer">
@@ -1116,7 +1131,7 @@ $trips_cfg = wp_json_encode( array(
 <!-- ══════════════════════════════════════════════════════════════
      MODAL: Detalle de la salida (solo lectura)
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-trips-modal-detail" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-trips-detail-title">
+<div id="aura-trips-modal-detail" class="aura-veh-modal" data-aura-skeleton-type="view" data-async-modal="true" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-trips-detail-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content aura-veh-modal-large aura-veh-view-modal-content">
 
@@ -1141,7 +1156,7 @@ $trips_cfg = wp_json_encode( array(
 <!-- ══════════════════════════════════════════════════════════════
      MODAL SECUNDARIO: Selector visual de vehículo
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-trips-modal-vehicle-picker" class="aura-veh-modal aura-veh-modal--nested" data-nested-modal="true" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-trips-vpick-title">
+<div id="aura-trips-modal-vehicle-picker" class="aura-veh-modal aura-veh-modal--nested" data-nested-modal="true" data-aura-skeleton-type="list" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-trips-vpick-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content aura-veh-modal-large aura-trips-vpick-modal-content">
 

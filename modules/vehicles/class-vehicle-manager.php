@@ -222,14 +222,17 @@ class Aura_Vehicle_Manager {
             return null;
         }
 
-        $vehicle->areas            = self::get_vehicle_areas( $id );
-        $vehicle->authorized_users = self::get_vehicle_users( $id );
-        $vehicle->owner_user_name  = ! empty( $vehicle->owner_user_id ) ? self::get_user_display_name( (int) $vehicle->owner_user_id ) : null;
+        $vehicle->areas             = self::get_vehicle_areas( $id );
+        $vehicle->authorized_users  = self::get_vehicle_users( $id );
+        $owner_id                   = ! empty( $vehicle->owner_user_id ) ? (int) $vehicle->owner_user_id : 0;
+        $owner_obj                  = $owner_id > 0 ? get_userdata( $owner_id ) : null;
+        $vehicle->owner_user_name   = $owner_obj ? ( $owner_obj->display_name ?: $owner_obj->user_login ) : null;
+        $vehicle->owner_user_login  = $owner_obj ? $owner_obj->user_login : null;
+        $vehicle->owner_user_email  = $owner_obj ? $owner_obj->user_email : null;
+        $vehicle->owner_user_avatar = $owner_id > 0 ? self::get_user_avatar( $owner_id ) : '';
         $vehicle->photos_raw       = $vehicle->photos ? json_decode( $vehicle->photos, true ) : array();
-        $vehicle->photo_urls       = self::build_photo_urls( $id, $vehicle->photos_raw );
-
-        // Foto principal via Cropper.js (WP Media Library)
-        $crop_urls = aura_get_equipment_photo_urls( $vehicle->photo ?? '' );
+        $crop_urls                = self::resolve_photo_urls( $id, $vehicle->photo ?? '', $vehicle->photos_raw );
+        $vehicle->photo_urls      = $crop_urls['gallery'];
         $vehicle->photo_url       = $crop_urls['full'];
         $vehicle->photo_thumb_url = $crop_urls['thumb'];
 
@@ -320,15 +323,16 @@ class Aura_Vehicle_Manager {
                 (int) $row->id
             ) );
             $row->owner_user_name       = ! empty( $row->owner_user_id ) ? self::get_user_display_name( (int) $row->owner_user_id ) : null;
-            $photos_raw                 = $row->photos ? json_decode( $row->photos, true ) : array();
-            $row->photo_urls            = self::build_photo_urls( (int) $row->id, $photos_raw );
-            $row->can_edit              = $can_edit;
-            $row->can_delete            = $can_delete;
+            $row->owner_user_avatar     = ! empty( $row->owner_user_id ) ? self::get_user_avatar( (int) $row->owner_user_id ) : '';
+            $photos_raw           = $row->photos ? json_decode( $row->photos, true ) : array();
+            $resolved_photos      = self::resolve_photo_urls( (int) $row->id, $row->photo ?? '', $photos_raw );
+            $row->photo_urls      = $resolved_photos['gallery'];
+            $row->can_edit        = $can_edit;
+            $row->can_delete      = $can_delete;
 
-            // Foto principal via Cropper.js
-            $crop_urls            = aura_get_equipment_photo_urls( $row->photo ?? '' );
-            $row->photo_url       = $crop_urls['full'];
-            $row->photo_thumb_url = $crop_urls['thumb'];
+            // Foto principal via Cropper.js con respaldo automático a galería
+            $row->photo_url       = $resolved_photos['full'];
+            $row->photo_thumb_url = $resolved_photos['thumb'];
         }
         unset( $row );
 
@@ -985,7 +989,7 @@ class Aura_Vehicle_Manager {
     public static function get_vehicle_users( int $vehicle_id ): array {
         global $wpdb;
 
-        return $wpdb->get_results( $wpdb->prepare(
+        $rows = $wpdb->get_results( $wpdb->prepare(
             "SELECT vu.vehicle_id, vu.user_id, vu.access_level, vu.granted_at, vu.granted_by,
                     u.user_login, u.display_name, u.user_email
              FROM {$wpdb->prefix}" . self::TABLE_USERS . " vu
@@ -994,6 +998,12 @@ class Aura_Vehicle_Manager {
              ORDER BY u.display_name ASC, u.user_login ASC",
             $vehicle_id
         ) ) ?: array();
+
+        foreach ( $rows as $row ) {
+            $row->avatar_url = self::get_user_avatar( (int) $row->user_id );
+        }
+
+        return $rows;
     }
 
     /**
@@ -1122,6 +1132,16 @@ class Aura_Vehicle_Manager {
     }
 
     /**
+     * Obtener URL de avatar de perfil AURA / WordPress de un usuario.
+     */
+    public static function get_user_avatar( int $user_id ): string {
+        if ( $user_id <= 0 ) {
+            return '';
+        }
+        return (string) ( get_avatar_url( $user_id, array( 'size' => 96 ) ) ?: '' );
+    }
+
+    /**
      * Catálogo de usuarios WP elegibles para asignar propiedad o permisos en vehículos.
      */
     public static function get_eligible_users_catalog(): array {
@@ -1129,14 +1149,17 @@ class Aura_Vehicle_Manager {
             'fields'  => array( 'ID', 'user_login', 'display_name', 'user_email' ),
             'orderby' => 'display_name',
             'order'   => 'ASC',
+            'number'  => 250,
         ) );
 
         return array_map( function( $u ) {
+            $uid = (int) $u->ID;
             return array(
-                'id'           => (int) $u->ID,
+                'id'           => $uid,
                 'user_login'   => $u->user_login,
                 'display_name' => $u->display_name ?: $u->user_login,
                 'user_email'   => $u->user_email,
+                'avatar_url'   => self::get_user_avatar( $uid ),
             );
         }, $users );
     }
@@ -1184,5 +1207,47 @@ class Aura_Vehicle_Manager {
                 'url'      => $base_url . $filename,
             );
         }, $filenames );
+    }
+
+    /**
+     * Resuelve las URLs de foto principal y miniatura de un vehículo con respaldo a galería.
+     *
+     * @param  int          $vehicle_id ID del vehículo.
+     * @param  string|int   $photo      ID de adjunto o URL legacy.
+     * @param  array|string $photos_raw Array o JSON string de nombres de archivo de galería.
+     * @return array{full: string, thumb: string, gallery: array}
+     */
+    public static function resolve_photo_urls( int $vehicle_id, $photo, $photos_raw = array() ): array {
+        if ( is_string( $photos_raw ) ) {
+            $decoded    = json_decode( $photos_raw, true );
+            $photos_raw = is_array( $decoded ) ? $decoded : array();
+        } elseif ( ! is_array( $photos_raw ) ) {
+            $photos_raw = array();
+        }
+
+        $gallery = self::build_photo_urls( $vehicle_id, $photos_raw );
+        $full    = '';
+        $thumb   = '';
+
+        if ( ! empty( $photo ) && function_exists( 'aura_get_equipment_photo_urls' ) ) {
+            $crop_urls = aura_get_equipment_photo_urls( (string) $photo );
+            $full      = (string) ( $crop_urls['full'] ?? '' );
+            $thumb     = (string) ( $crop_urls['thumb'] ?? '' );
+        }
+
+        if ( '' === $full && '' === $thumb && ! empty( $gallery[0]['url'] ) ) {
+            $full  = (string) $gallery[0]['url'];
+            $thumb = (string) $gallery[0]['url'];
+        } elseif ( '' === $thumb && '' !== $full ) {
+            $thumb = $full;
+        } elseif ( '' === $full && '' !== $thumb ) {
+            $full = $thumb;
+        }
+
+        return array(
+            'full'    => $full,
+            'thumb'   => $thumb,
+            'gallery' => $gallery,
+        );
     }
 }

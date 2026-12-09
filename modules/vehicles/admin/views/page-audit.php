@@ -279,7 +279,7 @@ $settings_url  = admin_url( 'admin.php?page=aura-vehicles-settings' );
     </div>
 
     <!-- ── Modal: detalles JSON ────────────────────────────────── -->
-    <div id="aura-aud-detail-modal" class="aura-modal-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-aud-detail-title">
+    <div id="aura-aud-detail-modal" class="aura-modal-overlay" data-aura-skeleton-type="view" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-aud-detail-title">
         <div class="aura-modal-container" style="max-width:640px;">
             <div class="aura-modal-header">
                 <h2 class="aura-modal-title" id="aura-aud-detail-title"><?php esc_html_e( 'Detalles del registro', 'aura-suite' ); ?></h2>
@@ -294,11 +294,14 @@ $settings_url  = admin_url( 'admin.php?page=aura-vehicles-settings' );
                     <pre id="aura-aud-detail-json" class="aura-aud-json-pre"></pre>
                 </details>
             </div>
+            <div class="aura-modal-footer">
+                <button type="button" id="aura-aud-detail-close-btn" class="btn btn-secondary aura-modal-close"><?php esc_html_e( 'Cerrar', 'aura-suite' ); ?></button>
+            </div>
         </div>
     </div>
 
     <!-- ── Modal: limpieza de logs ─────────────────────────────── -->
-    <div id="aura-aud-cleanup-modal" class="aura-modal-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-aud-cleanup-title">
+    <div id="aura-aud-cleanup-modal" class="aura-modal-overlay" data-aura-skeleton-type="compact" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-aud-cleanup-title">
         <div class="aura-modal-container" style="max-width:440px;">
             <div class="aura-modal-header">
                 <h2 class="aura-modal-title" id="aura-aud-cleanup-title"><?php esc_html_e( 'Limpiar logs antiguos', 'aura-suite' ); ?></h2>

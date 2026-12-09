@@ -207,14 +207,25 @@ wp_enqueue_script( 'qrcodejs', 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/
 // ── Media Library ────────────────────────────────────────────────
 wp_enqueue_media();
 
-$module_url     = AURA_PLUGIN_URL . 'modules/vehicles/';
-$module_dir     = AURA_PLUGIN_DIR . 'modules/vehicles/';
-$eligible_users = Aura_Vehicle_Manager::get_eligible_users_catalog();
-$current_uid    = get_current_user_id();
+$module_url       = AURA_PLUGIN_URL . 'modules/vehicles/';
+$module_dir       = AURA_PLUGIN_DIR . 'modules/vehicles/';
+$current_uid      = get_current_user_id();
+$current_user_obj = $current_uid > 0 ? get_userdata( $current_uid ) : null;
+$current_user_cfg = $current_user_obj ? array(
+    'id'           => $current_uid,
+    'display_name' => $current_user_obj->display_name ?: $current_user_obj->user_login,
+    'user_login'   => $current_user_obj->user_login,
+    'user_email'   => $current_user_obj->user_email,
+    'avatar_url'   => Aura_Vehicle_Manager::get_user_avatar( $current_uid ),
+) : null;
+$veh_deps = array( 'jquery', 'aura-ui-core', 'datatables-responsive-js', 'cropperjs', 'qrcodejs' );
+if ( wp_script_is( 'aura-third-party-selector', 'registered' ) ) {
+    $veh_deps[] = 'aura-third-party-selector';
+}
 wp_enqueue_script(
     'aura-veh-vehicles',
     $module_url . 'assets/js/vehicle-vehicles.js',
-    array( 'jquery', 'aura-ui-core', 'datatables-responsive-js', 'cropperjs', 'qrcodejs' ),
+    $veh_deps,
     filemtime( $module_dir . 'assets/js/vehicle-vehicles.js' ),
     true
 );
@@ -232,7 +243,7 @@ $veh_cfg = wp_json_encode( array(
     'canEdit'       => $can_edit,
     'canDelete'     => $can_delete,
     'currentUid'    => $current_uid,
-    'eligibleUsers' => $eligible_users,
+    'currentUser'   => $current_user_cfg,
     'driveStatus'   => class_exists( 'Aura_Vehicle_Document_Manager' ) ? Aura_Vehicle_Document_Manager::get_drive_status() : array( 'ready' => false, 'folder' => 'Vehículos', 'settings_url' => admin_url( 'admin.php?page=aura-settings&tab=gdrive' ) ),
     'docCategories' => class_exists( 'Aura_Vehicle_Document_Manager' ) ? Aura_Vehicle_Document_Manager::get_categories() : array(),
     'txt'       => array(
@@ -283,7 +294,7 @@ $veh_cfg = wp_json_encode( array(
 <!-- ══════════════════════════════════════════════════════════════
      MODAL: Ver detalle de vehículo
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-veh-modal-view" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-view-title">
+<div id="aura-veh-modal-view" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-view-title" data-aura-skeleton-type="view" data-async-modal="true">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content aura-veh-modal-large aura-veh-view-modal-content">
 
@@ -307,61 +318,9 @@ $veh_cfg = wp_json_encode( array(
 
 
 <!-- ══════════════════════════════════════════════════════════════
-     MODAL: Usuarios autorizados (Visibilidad granular / ACL)
-══════════════════════════════════════════════════════════════ -->
-<div id="aura-veh-modal-users" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-users-title">
-    <div class="aura-veh-modal-overlay"></div>
-    <div class="aura-veh-modal-content">
-
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-veh-modal-users-title">
-                <span class="dashicons dashicons-admin-users" style="vertical-align:middle;"></span>
-                <?php esc_html_e( 'Usuarios Autorizados del Vehículo', 'aura-suite' ); ?>
-            </h2>
-            <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
-        </div>
-
-        <div class="aura-veh-modal-body">
-            <input type="hidden" id="aura-veh-users-vehicle-id" value="">
-            <div id="aura-veh-users-scope-summary" style="margin-bottom:10px;font-size:12.5px;color:var(--aura-text-muted);"></div>
-            <p class="description"><?php esc_html_e( 'Usuarios con acceso directo a toda la información de este vehículo:', 'aura-suite' ); ?></p>
-            <div id="aura-veh-current-users" style="min-height:36px;margin-bottom:14px;"></div>
-
-            <hr>
-            <p class="description"><?php esc_html_e( 'Agregar usuario autorizado:', 'aura-suite' ); ?></p>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <select id="aura-veh-user-select" class="form-select" style="flex:2 1 200px;">
-                    <option value=""><?php esc_html_e( '— Seleccionar usuario —', 'aura-suite' ); ?></option>
-                    <?php foreach ( $eligible_users as $eu ) : ?>
-                    <option value="<?php echo esc_attr( $eu['id'] ); ?>">
-                        <?php echo esc_html( $eu['display_name'] . ' (@' . $eu['user_login'] . ')' ); ?>
-                    </option>
-                    <?php endforeach; ?>
-                </select>
-                <select id="aura-veh-user-level" class="form-select" style="flex:1 1 130px;">
-                    <option value="operator"><?php esc_html_e( 'Operador', 'aura-suite' ); ?></option>
-                    <option value="viewer"><?php esc_html_e( 'Solo lectura', 'aura-suite' ); ?></option>
-                    <option value="manager"><?php esc_html_e( 'Gestor', 'aura-suite' ); ?></option>
-                </select>
-                <button type="button" id="aura-veh-user-assign-btn" class="btn btn-primary btn-shimmer">
-                    <?php esc_html_e( 'Agregar', 'aura-suite' ); ?>
-                </button>
-            </div>
-            <div id="aura-veh-users-msg" style="margin-top:8px;"></div>
-        </div>
-
-        <div class="aura-veh-modal-footer">
-            <button type="button" class="btn btn-secondary aura-veh-modal-close"><?php esc_html_e( 'Cerrar', 'aura-suite' ); ?></button>
-        </div>
-
-    </div>
-</div>
-
-
-<!-- ══════════════════════════════════════════════════════════════
      MODAL: Lightbox foto de vehículo
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-veh-modal-lightbox" class="aura-veh-modal aura-veh-lightbox" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-lightbox-title">
+<div id="aura-veh-modal-lightbox" class="aura-veh-modal aura-veh-modal--nested aura-veh-lightbox" data-nested-modal="true" data-aura-skeleton-type="view" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-lightbox-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content aura-veh-lightbox-content">
         <div class="aura-veh-modal-header aura-veh-lightbox-header">
@@ -384,12 +343,15 @@ $veh_cfg = wp_json_encode( array(
 <!-- ══════════════════════════════════════════════════════════════
      MODAL: Crear / Editar vehículo
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-veh-modal-form" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-form-title">
+<div id="aura-veh-modal-form" class="aura-veh-modal" data-aura-skeleton-type="default" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-form-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content aura-veh-modal-large">
 
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-veh-modal-form-title"><?php esc_html_e( 'Vehículo', 'aura-suite' ); ?></h2>
+        <div class="aura-veh-modal-header aura-veh-modal-header--accent">
+            <div class="aura-veh-modal-heading">
+                <span class="aura-veh-modal-heading-icon"><span class="dashicons dashicons-car"></span></span>
+                <h2 id="aura-veh-modal-form-title"><?php esc_html_e( 'Vehículo', 'aura-suite' ); ?></h2>
+            </div>
             <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
         </div>
 
@@ -411,15 +373,15 @@ $veh_cfg = wp_json_encode( array(
                 <div class="aura-veh-form-row">
                     <div class="aura-veh-form-col">
                         <label for="veh-plate"><strong><?php esc_html_e( 'Placa *', 'aura-suite' ); ?></strong></label>
-                        <input type="text" id="veh-plate" name="plate" class="regular-text" placeholder="ABC-123" maxlength="20" required>
+                        <input type="text" id="veh-plate" name="plate" class="form-control regular-text" placeholder="ABC-123" maxlength="20" required>
                     </div>
                     <div class="aura-veh-form-col">
                         <label for="veh-brand"><strong><?php esc_html_e( 'Marca *', 'aura-suite' ); ?></strong></label>
-                        <input type="text" id="veh-brand" name="brand" class="regular-text" placeholder="Toyota" maxlength="50" required>
+                        <input type="text" id="veh-brand" name="brand" class="form-control regular-text" placeholder="Toyota" maxlength="50" required>
                     </div>
                     <div class="aura-veh-form-col">
                         <label for="veh-model"><strong><?php esc_html_e( 'Modelo *', 'aura-suite' ); ?></strong></label>
-                        <input type="text" id="veh-model" name="model" class="regular-text" placeholder="Hilux" maxlength="50" required>
+                        <input type="text" id="veh-model" name="model" class="form-control regular-text" placeholder="Hilux" maxlength="50" required>
                     </div>
                 </div>
 
@@ -427,18 +389,18 @@ $veh_cfg = wp_json_encode( array(
                 <div class="aura-veh-form-row">
                     <div class="aura-veh-form-col">
                         <label for="veh-year"><?php esc_html_e( 'Año', 'aura-suite' ); ?></label>
-                        <input type="number" id="veh-year" name="year" class="small-text" min="1900" max="2099" placeholder="2020">
+                        <input type="number" id="veh-year" name="year" class="form-control small-text" min="1900" max="2099" placeholder="2020">
                     </div>
                     <div class="aura-veh-form-col">
                         <label for="veh-color"><?php esc_html_e( 'Color', 'aura-suite' ); ?></label>
-                        <input type="text" id="veh-color" name="color" class="regular-text" placeholder="Blanco" maxlength="30">
+                        <input type="text" id="veh-color" name="color" class="form-control regular-text" placeholder="Blanco" maxlength="30">
                     </div>
                     <div class="aura-veh-form-col">
                         <label for="veh-vin" class="aura-veh-label-flex">
                             <span>VIN</span>
                             <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Número de identificación vehicular (17 caracteres alfanuméricos del chasis).', 'aura-suite' ); ?>">?</span>
                         </label>
-                        <input type="text" id="veh-vin" name="vin" class="regular-text" placeholder="17 caracteres" maxlength="17">
+                        <input type="text" id="veh-vin" name="vin" class="form-control regular-text" placeholder="17 caracteres" maxlength="17">
                     </div>
                 </div>
 
@@ -455,7 +417,7 @@ $veh_cfg = wp_json_encode( array(
                 <div class="aura-veh-form-row">
                     <div class="aura-veh-form-col">
                         <label for="veh-type"><?php esc_html_e( 'Tipo', 'aura-suite' ); ?></label>
-                        <select id="veh-type" name="type">
+                        <select id="veh-type" name="type" class="form-select">
                             <option value="sedan"><?php esc_html_e( 'Sedán', 'aura-suite' ); ?></option>
                             <option value="suv">SUV</option>
                             <option value="pickup">Pickup</option>
@@ -468,7 +430,7 @@ $veh_cfg = wp_json_encode( array(
                     </div>
                     <div class="aura-veh-form-col">
                         <label for="veh-fuel_type"><?php esc_html_e( 'Combustible', 'aura-suite' ); ?></label>
-                        <select id="veh-fuel_type" name="fuel_type">
+                        <select id="veh-fuel_type" name="fuel_type" class="form-select">
                             <option value="gasoline"><?php esc_html_e( 'Gasolina', 'aura-suite' ); ?></option>
                             <option value="diesel">Diesel</option>
                             <option value="electric"><?php esc_html_e( 'Eléctrico', 'aura-suite' ); ?></option>
@@ -478,7 +440,7 @@ $veh_cfg = wp_json_encode( array(
                     </div>
                     <div class="aura-veh-form-col">
                         <label for="veh-transmission"><?php esc_html_e( 'Transmisión', 'aura-suite' ); ?></label>
-                        <select id="veh-transmission" name="transmission">
+                        <select id="veh-transmission" name="transmission" class="form-select">
                             <option value="manual"><?php esc_html_e( 'Manual', 'aura-suite' ); ?></option>
                             <option value="automatic"><?php esc_html_e( 'Automático', 'aura-suite' ); ?></option>
                         </select>
@@ -501,21 +463,28 @@ $veh_cfg = wp_json_encode( array(
                             <span><?php esc_html_e( 'Kilometraje actual', 'aura-suite' ); ?></span>
                             <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Odómetro base actual; las salidas posteriores usan el valor mayor entre este campo y el último retorno.', 'aura-suite' ); ?>">?</span>
                         </label>
-                        <input type="number" id="veh-mileage" name="mileage" class="regular-text" min="0" value="0">
+                        <div class="input-group">
+                            <input type="number" id="veh-mileage" name="mileage" class="form-control regular-text" min="0" value="0">
+                            <span class="input-group-text">km</span>
+                        </div>
                     </div>
                     <div class="aura-veh-form-col">
                         <label for="veh-rate_per_km" class="aura-veh-label-flex">
                             <span><?php esc_html_e( 'Tarifa por km', 'aura-suite' ); ?></span>
                             <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Tarifa sugerida para salidas tipo Renta de este vehículo. Si es 0 se usará la tarifa global.', 'aura-suite' ); ?>">?</span>
                         </label>
-                        <input type="number" id="veh-rate_per_km" name="rate_per_km" class="regular-text" min="0" step="0.01" value="0.00">
+                        <div class="input-group">
+                            <span class="input-group-text">$</span>
+                            <input type="number" id="veh-rate_per_km" name="rate_per_km" class="form-control regular-text" min="0" step="0.01" value="0.00">
+                            <span class="input-group-text">/km</span>
+                        </div>
                     </div>
                     <div class="aura-veh-form-col">
                         <label for="veh-status" class="aura-veh-label-flex">
                             <span><?php esc_html_e( 'Estado', 'aura-suite' ); ?></span>
                             <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Controla si el vehículo aparece disponible para nuevas salidas o rentas.', 'aura-suite' ); ?>">?</span>
                         </label>
-                        <select id="veh-status" name="status">
+                        <select id="veh-status" name="status" class="form-select">
                             <option value="available"><?php esc_html_e( 'Disponible', 'aura-suite' ); ?></option>
                             <option value="maintenance"><?php esc_html_e( 'Mantenimiento', 'aura-suite' ); ?></option>
                             <option value="unavailable"><?php esc_html_e( 'Fuera de servicio', 'aura-suite' ); ?></option>
@@ -527,7 +496,7 @@ $veh_cfg = wp_json_encode( array(
                 <div class="aura-veh-form-row">
                     <div class="aura-veh-form-col" style="flex:1 1 100%;">
                         <label for="veh-notes"><?php esc_html_e( 'Notas', 'aura-suite' ); ?></label>
-                        <textarea id="veh-notes" name="notes" rows="3" class="large-text"></textarea>
+                        <textarea id="veh-notes" name="notes" rows="3" class="form-control large-text"></textarea>
                     </div>
                 </div>
                 </div><!-- /section operativos -->
@@ -545,23 +514,10 @@ $veh_cfg = wp_json_encode( array(
                                 <span><?php esc_html_e( 'Propiedad / Alcance', 'aura-suite' ); ?></span>
                                 <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Los vehículos personales quedan restringidos estrictamente al propietario y usuarios seleccionados.', 'aura-suite' ); ?>">?</span>
                             </label>
-                            <select id="veh-ownership_scope" name="ownership_scope">
+                            <select id="veh-ownership_scope" name="ownership_scope" class="form-select">
                                 <option value="company"><?php esc_html_e( 'Empresa (Flota corporativa)', 'aura-suite' ); ?></option>
                                 <option value="area"><?php esc_html_e( 'Asociado a Área(s)', 'aura-suite' ); ?></option>
                                 <option value="personal"><?php esc_html_e( 'Personal / Privado', 'aura-suite' ); ?></option>
-                            </select>
-                        </div>
-                        <div class="aura-veh-form-col">
-                            <label for="veh-owner_user_id" class="aura-veh-label-flex">
-                                <span><?php esc_html_e( 'Usuario propietario / responsable', 'aura-suite' ); ?></span>
-                            </label>
-                            <select id="veh-owner_user_id" name="owner_user_id">
-                                <option value=""><?php esc_html_e( '— Ninguno / Institucional —', 'aura-suite' ); ?></option>
-                                <?php foreach ( $eligible_users as $eu ) : ?>
-                                <option value="<?php echo esc_attr( $eu['id'] ); ?>">
-                                    <?php echo esc_html( $eu['display_name'] . ' (@' . $eu['user_login'] . ')' ); ?>
-                                </option>
-                                <?php endforeach; ?>
                             </select>
                         </div>
                         <div class="aura-veh-form-col">
@@ -569,27 +525,70 @@ $veh_cfg = wp_json_encode( array(
                                 <span><?php esc_html_e( 'Modo de visibilidad', 'aura-suite' ); ?></span>
                                 <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'En "Solo usuarios seleccionados", ni siquiera usuarios de áreas o coordinadores globales verán el vehículo si no están en la lista.', 'aura-suite' ); ?>">?</span>
                             </label>
-                            <select id="veh-visibility_mode" name="visibility_mode">
+                            <select id="veh-visibility_mode" name="visibility_mode" class="form-select">
                                 <option value="inherit"><?php esc_html_e( 'Según áreas / coordinadores (Heredado)', 'aura-suite' ); ?></option>
                                 <option value="selected_only"><?php esc_html_e( 'Solo usuarios seleccionados y propietario (Estricto)', 'aura-suite' ); ?></option>
                             </select>
                         </div>
                     </div>
+
                     <div id="veh-visibility-hint" class="aura-veh-visibility-hint" style="display:none;">
                         <span class="dashicons dashicons-privacy"></span>
                         <span><?php esc_html_e( 'Modo estricto activo: únicamente el propietario y los usuarios seleccionados abajo tendrán acceso completo en Listado, Dashboard, Salidas, Comprobantes, Reportes y Auditoría.', 'aura-suite' ); ?></span>
                     </div>
-                    <div class="aura-veh-form-row" style="margin-top:8px;">
+
+                    <!-- Propietario / Responsable con foto de perfil + Explorador -->
+                    <div class="aura-veh-form-row" style="margin-top:10px;">
                         <div class="aura-veh-form-col" style="flex:1 1 100%;">
-                            <label><?php esc_html_e( 'Usuarios seleccionados con acceso completo a este vehículo:', 'aura-suite' ); ?></label>
-                            <div id="veh-authorized-users-checklist" class="aura-veh-acl-checklist">
-                                <?php foreach ( $eligible_users as $eu ) : ?>
-                                <label class="aura-veh-acl-chip">
-                                    <input type="checkbox" class="veh-auth-user-cb" value="<?php echo esc_attr( $eu['id'] ); ?>">
-                                    <span><?php echo esc_html( $eu['display_name'] ); ?></span>
-                                </label>
-                                <?php endforeach; ?>
+                            <label for="veh-owner-quick-search" class="aura-veh-label-flex">
+                                <span><?php esc_html_e( 'Usuario propietario / responsable', 'aura-suite' ); ?></span>
+                                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'El propietario siempre conserva visibilidad sobre el vehículo. Puedes buscarlo rápido o abrir el explorador con foto de perfil.', 'aura-suite' ); ?>">?</span>
+                            </label>
+                            <input type="hidden" id="veh-owner_user_id" name="owner_user_id" value="">
+                            <div class="aura-veh-user-picker-box">
+                                <div id="veh-owner-picker-card" class="aura-veh-user-selected-card"></div>
+                                <div class="aura-veh-user-picker-actions">
+                                    <div class="aura-veh-quick-search-wrap">
+                                        <span class="dashicons dashicons-search" aria-hidden="true"></span>
+                                        <input type="search" id="veh-owner-quick-search" class="aura-veh-quick-search-input" autocomplete="off"
+                                               placeholder="<?php esc_attr_e( 'Buscar propietario por nombre, @usuario o correo…', 'aura-suite' ); ?>">
+                                    </div>
+                                    <button type="button" id="veh-owner-explore-btn" class="btn btn-indigo btn-sm">
+                                        <span class="dashicons dashicons-admin-users"></span>
+                                        <?php esc_html_e( 'Explorar', 'aura-suite' ); ?>
+                                    </button>
+                                    <button type="button" id="veh-owner-clear-btn" class="btn btn-secondary btn-sm" style="display:none;" title="<?php esc_attr_e( 'Quitar propietario', 'aura-suite' ); ?>">
+                                        <span class="dashicons dashicons-no-alt"></span>
+                                    </button>
+                                </div>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Usuarios seleccionados escalable (solo elegidos con foto de perfil + Explorador multi-selección) -->
+                    <div class="aura-veh-form-row" style="margin-top:10px;">
+                        <div class="aura-veh-form-col" style="flex:1 1 100%;">
+                            <div class="aura-veh-acl-header-row">
+                                <label for="veh-auth-quick-search" style="margin:0;">
+                                    <?php esc_html_e( 'Usuarios autorizados con acceso completo:', 'aura-suite' ); ?>
+                                    <span id="veh-auth-selected-count" class="badge badge-indigo" style="margin-left:6px;">0</span>
+                                </label>
+                                <button type="button" id="veh-auth-clear-all-btn" class="btn btn-secondary btn-sm" style="display:none;">
+                                    <?php esc_html_e( 'Limpiar lista', 'aura-suite' ); ?>
+                                </button>
+                            </div>
+                            <div class="aura-veh-acl-toolbar">
+                                <div class="aura-veh-quick-search-wrap">
+                                    <span class="dashicons dashicons-search" aria-hidden="true"></span>
+                                    <input type="search" id="veh-auth-quick-search" class="aura-veh-quick-search-input" autocomplete="off"
+                                           placeholder="<?php esc_attr_e( 'Buscar y agregar usuario por nombre, @usuario o correo…', 'aura-suite' ); ?>">
+                                </div>
+                                <button type="button" id="veh-auth-explore-btn" class="btn btn-indigo btn-sm btn-shimmer">
+                                    <span class="dashicons dashicons-groups"></span>
+                                    <?php esc_html_e( 'Explorar usuarios', 'aura-suite' ); ?>
+                                </button>
+                            </div>
+                            <div id="veh-auth-selected-list" class="aura-veh-acl-selected-grid"></div>
                         </div>
                     </div>
                 </div><!-- /section propiedad y visibilidad -->
@@ -605,7 +604,7 @@ $veh_cfg = wp_json_encode( array(
                     <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Imagen principal mostrada en la tabla, el selector visual de salidas y el detalle del vehículo.', 'aura-suite' ); ?>">?</span>
                 </div>
                 <input type="hidden" id="veh-photo" value="">
-                <div id="aura-veh-photo-preview" style="margin-bottom:10px;min-height:80px;border-radius:4px;overflow:hidden;background:#f0f0f0;"></div>
+                <div id="aura-veh-photo-preview" class="aura-veh-photo-preview-box"></div>
                 <div style="display:flex;flex-direction:column;gap:6px;">
                     <button type="button" id="aura-veh-photo-select-btn" class="btn btn-secondary btn-sm" style="width:100%;display:flex;align-items:center;justify-content:center;gap:6px;">
                         <span class="dashicons dashicons-format-image"></span>
@@ -639,12 +638,15 @@ $veh_cfg = wp_json_encode( array(
 <!-- ══════════════════════════════════════════════════════════════
      MODAL: Gestión de áreas
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-veh-modal-areas" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-areas-title">
+<div id="aura-veh-modal-areas" class="aura-veh-modal" data-aura-skeleton-type="list" data-async-modal="true" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-areas-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content">
 
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-veh-modal-areas-title"><?php esc_html_e( 'Gestión de Áreas', 'aura-suite' ); ?></h2>
+        <div class="aura-veh-modal-header aura-veh-modal-header--accent">
+            <div class="aura-veh-modal-heading">
+                <span class="aura-veh-modal-heading-icon"><span class="dashicons dashicons-networking"></span></span>
+                <h2 id="aura-veh-modal-areas-title"><?php esc_html_e( 'Gestión de Áreas', 'aura-suite' ); ?></h2>
+            </div>
             <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
         </div>
 
@@ -676,68 +678,18 @@ $veh_cfg = wp_json_encode( array(
     </div>
 </div>
 
-
-<!-- ══════════════════════════════════════════════════════════════
-     MODAL: Usuarios autorizados (Visibilidad granular / ACL)
-══════════════════════════════════════════════════════════════ -->
-<div id="aura-veh-modal-users" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-users-title">
-    <div class="aura-veh-modal-overlay"></div>
-    <div class="aura-veh-modal-content">
-
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-veh-modal-users-title">
-                <span class="dashicons dashicons-admin-users" style="vertical-align:middle;"></span>
-                <?php esc_html_e( 'Usuarios Autorizados del Vehículo', 'aura-suite' ); ?>
-            </h2>
-            <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
-        </div>
-
-        <div class="aura-veh-modal-body">
-            <input type="hidden" id="aura-veh-users-vehicle-id" value="">
-            <div id="aura-veh-users-scope-summary" style="margin-bottom:10px;font-size:12.5px;color:var(--aura-text-muted);"></div>
-            <p class="description"><?php esc_html_e( 'Usuarios con acceso directo a toda la información de este vehículo:', 'aura-suite' ); ?></p>
-            <div id="aura-veh-current-users" style="min-height:36px;margin-bottom:14px;"></div>
-
-            <hr>
-            <p class="description"><?php esc_html_e( 'Agregar usuario autorizado:', 'aura-suite' ); ?></p>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <select id="aura-veh-user-select" class="form-select" style="flex:2 1 200px;">
-                    <option value=""><?php esc_html_e( '— Seleccionar usuario —', 'aura-suite' ); ?></option>
-                    <?php foreach ( $eligible_users as $eu ) : ?>
-                    <option value="<?php echo esc_attr( $eu['id'] ); ?>">
-                        <?php echo esc_html( $eu['display_name'] . ' (@' . $eu['user_login'] . ')' ); ?>
-                    </option>
-                    <?php endforeach; ?>
-                </select>
-                <select id="aura-veh-user-level" class="form-select" style="flex:1 1 130px;">
-                    <option value="operator"><?php esc_html_e( 'Operador', 'aura-suite' ); ?></option>
-                    <option value="viewer"><?php esc_html_e( 'Solo lectura', 'aura-suite' ); ?></option>
-                    <option value="manager"><?php esc_html_e( 'Gestor', 'aura-suite' ); ?></option>
-                </select>
-                <button type="button" id="aura-veh-user-assign-btn" class="btn btn-primary btn-shimmer">
-                    <?php esc_html_e( 'Agregar', 'aura-suite' ); ?>
-                </button>
-            </div>
-            <div id="aura-veh-users-msg" style="margin-top:8px;"></div>
-        </div>
-
-        <div class="aura-veh-modal-footer">
-            <button type="button" class="btn btn-secondary aura-veh-modal-close"><?php esc_html_e( 'Cerrar', 'aura-suite' ); ?></button>
-        </div>
-
-    </div>
-</div>
-
-
 <!-- ══════════════════════════════════════════════════════════════
      MODAL: Dar de baja
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-veh-modal-unavailable" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-unavailable-title">
+<div id="aura-veh-modal-unavailable" class="aura-veh-modal" data-aura-skeleton-type="compact" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-unavailable-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content">
 
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-veh-modal-unavailable-title"><?php esc_html_e( 'Dar de Baja', 'aura-suite' ); ?></h2>
+        <div class="aura-veh-modal-header aura-veh-modal-header--warning">
+            <div class="aura-veh-modal-heading">
+                <span class="aura-veh-modal-heading-icon"><span class="dashicons dashicons-warning"></span></span>
+                <h2 id="aura-veh-modal-unavailable-title"><?php esc_html_e( 'Dar de Baja', 'aura-suite' ); ?></h2>
+            </div>
             <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
         </div>
 
@@ -745,15 +697,18 @@ $veh_cfg = wp_json_encode( array(
             <input type="hidden" id="aura-veh-unavail-vehicle-id" value="">
             <div class="aura-veh-form-row">
                 <div class="aura-veh-form-col" style="flex:1 1 100%;">
-                    <label for="aura-veh-unavail-reason"><strong><?php esc_html_e( 'Motivo *', 'aura-suite' ); ?></strong></label>
-                    <input type="text" id="aura-veh-unavail-reason" class="large-text"
+                    <label for="aura-veh-unavail-reason" class="aura-veh-label-flex">
+                        <strong><?php esc_html_e( 'Motivo *', 'aura-suite' ); ?></strong>
+                        <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'El vehículo dejará de aparecer como disponible para nuevas salidas hasta que se reactive.', 'aura-suite' ); ?>">?</span>
+                    </label>
+                    <input type="text" id="aura-veh-unavail-reason" class="form-control large-text"
                            placeholder="<?php esc_attr_e( 'Ej.: Accidente, retiro definitivo…', 'aura-suite' ); ?>">
                 </div>
             </div>
             <div class="aura-veh-form-row">
                 <div class="aura-veh-form-col" style="flex:1 1 100%;">
                     <label for="aura-veh-unavail-notes"><?php esc_html_e( 'Observaciones', 'aura-suite' ); ?></label>
-                    <textarea id="aura-veh-unavail-notes" rows="3" class="large-text"></textarea>
+                    <textarea id="aura-veh-unavail-notes" rows="3" class="form-control large-text"></textarea>
                 </div>
             </div>
             <div id="aura-veh-unavail-msg" style="margin-top:8px;"></div>
@@ -773,12 +728,15 @@ $veh_cfg = wp_json_encode( array(
 <!-- ══════════════════════════════════════════════════════════════
      MODAL: Transferir
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-veh-modal-transfer" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-transfer-title">
+<div id="aura-veh-modal-transfer" class="aura-veh-modal" data-aura-skeleton-type="compact" data-async-modal="true" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-transfer-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content">
 
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-veh-modal-transfer-title"><?php esc_html_e( 'Transferir Vehículo', 'aura-suite' ); ?></h2>
+        <div class="aura-veh-modal-header aura-veh-modal-header--accent">
+            <div class="aura-veh-modal-heading">
+                <span class="aura-veh-modal-heading-icon"><span class="dashicons dashicons-randomize"></span></span>
+                <h2 id="aura-veh-modal-transfer-title"><?php esc_html_e( 'Transferir Vehículo', 'aura-suite' ); ?></h2>
+            </div>
             <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
         </div>
 
@@ -817,12 +775,15 @@ $veh_cfg = wp_json_encode( array(
 <!-- ══════════════════════════════════════════════════════════════
      MODAL: Fotos
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-veh-modal-photos" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-photos-title">
+<div id="aura-veh-modal-photos" class="aura-veh-modal" data-aura-skeleton-type="list" data-async-modal="true" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-photos-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content aura-veh-modal-large">
 
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-veh-modal-photos-title"><?php esc_html_e( 'Fotos', 'aura-suite' ); ?></h2>
+        <div class="aura-veh-modal-header aura-veh-modal-header--accent">
+            <div class="aura-veh-modal-heading">
+                <span class="aura-veh-modal-heading-icon"><span class="dashicons dashicons-format-gallery"></span></span>
+                <h2 id="aura-veh-modal-photos-title"><?php esc_html_e( 'Fotos', 'aura-suite' ); ?></h2>
+            </div>
             <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
         </div>
 
@@ -860,61 +821,9 @@ $veh_cfg = wp_json_encode( array(
 
 
 <!-- ══════════════════════════════════════════════════════════════
-     MODAL: Usuarios autorizados (Visibilidad granular / ACL)
-══════════════════════════════════════════════════════════════ -->
-<div id="aura-veh-modal-users" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-users-title">
-    <div class="aura-veh-modal-overlay"></div>
-    <div class="aura-veh-modal-content">
-
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-veh-modal-users-title">
-                <span class="dashicons dashicons-admin-users" style="vertical-align:middle;"></span>
-                <?php esc_html_e( 'Usuarios Autorizados del Vehículo', 'aura-suite' ); ?>
-            </h2>
-            <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
-        </div>
-
-        <div class="aura-veh-modal-body">
-            <input type="hidden" id="aura-veh-users-vehicle-id" value="">
-            <div id="aura-veh-users-scope-summary" style="margin-bottom:10px;font-size:12.5px;color:var(--aura-text-muted);"></div>
-            <p class="description"><?php esc_html_e( 'Usuarios con acceso directo a toda la información de este vehículo:', 'aura-suite' ); ?></p>
-            <div id="aura-veh-current-users" style="min-height:36px;margin-bottom:14px;"></div>
-
-            <hr>
-            <p class="description"><?php esc_html_e( 'Agregar usuario autorizado:', 'aura-suite' ); ?></p>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <select id="aura-veh-user-select" class="form-select" style="flex:2 1 200px;">
-                    <option value=""><?php esc_html_e( '— Seleccionar usuario —', 'aura-suite' ); ?></option>
-                    <?php foreach ( $eligible_users as $eu ) : ?>
-                    <option value="<?php echo esc_attr( $eu['id'] ); ?>">
-                        <?php echo esc_html( $eu['display_name'] . ' (@' . $eu['user_login'] . ')' ); ?>
-                    </option>
-                    <?php endforeach; ?>
-                </select>
-                <select id="aura-veh-user-level" class="form-select" style="flex:1 1 130px;">
-                    <option value="operator"><?php esc_html_e( 'Operador', 'aura-suite' ); ?></option>
-                    <option value="viewer"><?php esc_html_e( 'Solo lectura', 'aura-suite' ); ?></option>
-                    <option value="manager"><?php esc_html_e( 'Gestor', 'aura-suite' ); ?></option>
-                </select>
-                <button type="button" id="aura-veh-user-assign-btn" class="btn btn-primary btn-shimmer">
-                    <?php esc_html_e( 'Agregar', 'aura-suite' ); ?>
-                </button>
-            </div>
-            <div id="aura-veh-users-msg" style="margin-top:8px;"></div>
-        </div>
-
-        <div class="aura-veh-modal-footer">
-            <button type="button" class="btn btn-secondary aura-veh-modal-close"><?php esc_html_e( 'Cerrar', 'aura-suite' ); ?></button>
-        </div>
-
-    </div>
-</div>
-
-
-<!-- ══════════════════════════════════════════════════════════════
      MODAL: Expediente Digital y Comprobantes (Google Drive / Local)
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-veh-modal-documents" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-docs-title">
+<div id="aura-veh-modal-documents" class="aura-veh-modal" data-aura-skeleton-type="list" data-async-modal="true" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-docs-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content aura-veh-modal-large aura-veh-view-modal-content">
 
@@ -942,7 +851,7 @@ $veh_cfg = wp_json_encode( array(
                     <div class="aura-veh-form-row">
                         <div class="aura-veh-form-col">
                             <label for="aura-veh-doc-category"><strong><?php esc_html_e( 'Categoría *', 'aura-suite' ); ?></strong></label>
-                            <select id="aura-veh-doc-category" name="category" required>
+                            <select id="aura-veh-doc-category" name="category" class="form-select" required>
                                 <?php
                                 $doc_cats = class_exists( 'Aura_Vehicle_Document_Manager' ) ? Aura_Vehicle_Document_Manager::get_categories() : array();
                                 foreach ( $doc_cats as $ckey => $clabel ) :
@@ -953,26 +862,29 @@ $veh_cfg = wp_json_encode( array(
                         </div>
                         <div class="aura-veh-form-col" style="flex:2 1 240px;">
                             <label for="aura-veh-doc-title"><strong><?php esc_html_e( 'Título / Concepto *', 'aura-suite' ); ?></strong></label>
-                            <input type="text" id="aura-veh-doc-title" name="title" class="regular-text" maxlength="180" required placeholder="<?php esc_attr_e( 'Ej.: Factura compra llantas / Póliza seguro 2026', 'aura-suite' ); ?>">
+                            <input type="text" id="aura-veh-doc-title" name="title" class="form-control regular-text" maxlength="180" required placeholder="<?php esc_attr_e( 'Ej.: Factura compra llantas / Póliza seguro 2026', 'aura-suite' ); ?>">
                         </div>
                         <div class="aura-veh-form-col">
                             <label for="aura-veh-doc-date"><?php esc_html_e( 'Fecha documento', 'aura-suite' ); ?></label>
-                            <input type="date" id="aura-veh-doc-date" name="document_date" value="<?php echo esc_attr( current_time( 'Y-m-d' ) ); ?>">
+                            <input type="date" id="aura-veh-doc-date" name="document_date" class="form-control" value="<?php echo esc_attr( current_time( 'Y-m-d' ) ); ?>">
                         </div>
                     </div>
 
                     <div class="aura-veh-form-row">
                         <div class="aura-veh-form-col">
                             <label for="aura-veh-doc-provider"><?php esc_html_e( 'Proveedor / Taller / Emisor', 'aura-suite' ); ?></label>
-                            <input type="text" id="aura-veh-doc-provider" name="provider_name" class="regular-text" maxlength="150" placeholder="<?php esc_attr_e( 'Ej.: Agencia, Refaccionaria, Aseguradora', 'aura-suite' ); ?>">
+                            <input type="text" id="aura-veh-doc-provider" name="provider_name" class="form-control regular-text" maxlength="150" placeholder="<?php esc_attr_e( 'Ej.: Agencia, Refaccionaria, Aseguradora', 'aura-suite' ); ?>">
                         </div>
                         <div class="aura-veh-form-col">
                             <label for="aura-veh-doc-amount"><?php esc_html_e( 'Monto (opcional)', 'aura-suite' ); ?></label>
-                            <input type="number" id="aura-veh-doc-amount" name="amount" class="small-text" min="0" step="0.01" placeholder="0.00">
+                            <div class="input-group">
+                                <span class="input-group-text">$</span>
+                                <input type="number" id="aura-veh-doc-amount" name="amount" class="form-control small-text" min="0" step="0.01" placeholder="0.00">
+                            </div>
                         </div>
                         <div class="aura-veh-form-col" style="flex:2 1 240px;">
                             <label for="aura-veh-doc-trip"><?php esc_html_e( 'Vincular a salida / mantenimiento (opcional)', 'aura-suite' ); ?></label>
-                            <select id="aura-veh-doc-trip" name="trip_id">
+                            <select id="aura-veh-doc-trip" name="trip_id" class="form-select">
                                 <option value="0"><?php esc_html_e( '— General del vehículo (sin salida específica) —', 'aura-suite' ); ?></option>
                             </select>
                         </div>
@@ -981,7 +893,7 @@ $veh_cfg = wp_json_encode( array(
                     <div class="aura-veh-form-row">
                         <div class="aura-veh-form-col" style="flex:2 1 320px;">
                             <label for="aura-veh-doc-desc"><?php esc_html_e( 'Notas / Antecedentes', 'aura-suite' ); ?></label>
-                            <input type="text" id="aura-veh-doc-desc" name="description" class="large-text" placeholder="<?php esc_attr_e( 'Garantía, número de factura, observaciones…', 'aura-suite' ); ?>">
+                            <input type="text" id="aura-veh-doc-desc" name="description" class="form-control large-text" placeholder="<?php esc_attr_e( 'Garantía, número de factura, observaciones…', 'aura-suite' ); ?>">
                         </div>
                         <div class="aura-veh-form-col" style="flex:1 1 260px;">
                             <label for="aura-veh-doc-file"><strong><?php esc_html_e( 'Archivo (Imagen, PDF, Office, XML — máx. 15 MB) *', 'aura-suite' ); ?></strong></label>
@@ -1033,45 +945,63 @@ $veh_cfg = wp_json_encode( array(
 <!-- ══════════════════════════════════════════════════════════════
      MODAL: Usuarios autorizados (Visibilidad granular / ACL)
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-veh-modal-users" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-users-title">
+<div id="aura-veh-modal-users" class="aura-veh-modal" data-aura-skeleton-type="list" data-async-modal="true" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-users-title">
     <div class="aura-veh-modal-overlay"></div>
-    <div class="aura-veh-modal-content">
+    <div class="aura-veh-modal-content aura-veh-modal-md">
 
-        <div class="aura-veh-modal-header">
+        <div class="aura-veh-modal-header aura-veh-view-header">
             <h2 id="aura-veh-modal-users-title">
                 <span class="dashicons dashicons-admin-users" style="vertical-align:middle;"></span>
-                <?php esc_html_e( 'Usuarios Autorizados del Vehículo', 'aura-suite' ); ?>
+                <?php esc_html_e( 'Usuarios Autorizados y Acceso', 'aura-suite' ); ?>
+                <span id="aura-veh-users-veh-badge" class="badge badge-indigo" style="margin-left:8px;"></span>
             </h2>
             <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
         </div>
 
         <div class="aura-veh-modal-body">
             <input type="hidden" id="aura-veh-users-vehicle-id" value="">
-            <div id="aura-veh-users-scope-summary" style="margin-bottom:10px;font-size:12.5px;color:var(--aura-text-muted);"></div>
-            <p class="description"><?php esc_html_e( 'Usuarios con acceso directo a toda la información de este vehículo:', 'aura-suite' ); ?></p>
-            <div id="aura-veh-current-users" style="min-height:36px;margin-bottom:14px;"></div>
 
-            <hr>
-            <p class="description"><?php esc_html_e( 'Agregar usuario autorizado:', 'aura-suite' ); ?></p>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <select id="aura-veh-user-select" class="form-select" style="flex:2 1 200px;">
-                    <option value=""><?php esc_html_e( '— Seleccionar usuario —', 'aura-suite' ); ?></option>
-                    <?php foreach ( $eligible_users as $eu ) : ?>
-                    <option value="<?php echo esc_attr( $eu['id'] ); ?>">
-                        <?php echo esc_html( $eu['display_name'] . ' (@' . $eu['user_login'] . ')' ); ?>
-                    </option>
-                    <?php endforeach; ?>
-                </select>
-                <select id="aura-veh-user-level" class="form-select" style="flex:1 1 130px;">
-                    <option value="operator"><?php esc_html_e( 'Operador', 'aura-suite' ); ?></option>
-                    <option value="viewer"><?php esc_html_e( 'Solo lectura', 'aura-suite' ); ?></option>
-                    <option value="manager"><?php esc_html_e( 'Gestor', 'aura-suite' ); ?></option>
-                </select>
-                <button type="button" id="aura-veh-user-assign-btn" class="btn btn-primary btn-shimmer">
-                    <?php esc_html_e( 'Agregar', 'aura-suite' ); ?>
-                </button>
+            <div id="aura-veh-users-scope-summary" class="aura-veh-users-summary-card"></div>
+
+            <?php if ( $can_edit ) : ?>
+            <div class="aura-veh-users-add-card">
+                <div class="aura-veh-users-add-title">
+                    <span class="dashicons dashicons-plus-alt2"></span>
+                    <?php esc_html_e( 'Agregar usuario autorizado (con foto de perfil y filtros)', 'aura-suite' ); ?>
+                </div>
+                <div class="aura-veh-users-add-row">
+                    <div class="aura-veh-quick-search-wrap" style="flex:2 1 230px;">
+                        <span class="dashicons dashicons-search" aria-hidden="true"></span>
+                        <input type="search" id="aura-veh-users-quick-search" class="aura-veh-quick-search-input" autocomplete="off"
+                               placeholder="<?php esc_attr_e( 'Buscar por nombre, @usuario o correo…', 'aura-suite' ); ?>">
+                    </div>
+                    <select id="aura-veh-user-level" class="form-select" style="flex:0 1 155px;" title="<?php esc_attr_e( 'Nivel de acceso asignado al agregar', 'aura-suite' ); ?>">
+                        <option value="operator"><?php esc_html_e( 'Operador', 'aura-suite' ); ?></option>
+                        <option value="viewer"><?php esc_html_e( 'Solo lectura', 'aura-suite' ); ?></option>
+                        <option value="manager"><?php esc_html_e( 'Gestor', 'aura-suite' ); ?></option>
+                    </select>
+                    <button type="button" id="aura-veh-users-explore-btn" class="btn btn-indigo btn-sm btn-shimmer">
+                        <span class="dashicons dashicons-groups"></span>
+                        <?php esc_html_e( 'Explorar usuarios', 'aura-suite' ); ?>
+                    </button>
+                </div>
             </div>
-            <div id="aura-veh-users-msg" style="margin-top:8px;"></div>
+            <?php endif; ?>
+
+            <div class="aura-veh-users-list-header">
+                <div class="aura-veh-users-list-title">
+                    <span><?php esc_html_e( 'Usuarios con acceso directo', 'aura-suite' ); ?></span>
+                    <span id="aura-veh-users-count" class="badge badge-indigo">0</span>
+                </div>
+                <div class="aura-veh-quick-search-wrap aura-veh-quick-search-wrap--sm" id="aura-veh-users-local-wrap" style="display:none;">
+                    <span class="dashicons dashicons-filter" aria-hidden="true"></span>
+                    <input type="search" id="aura-veh-users-filter-local" class="aura-veh-quick-search-input" autocomplete="off"
+                           placeholder="<?php esc_attr_e( 'Filtrar asignados…', 'aura-suite' ); ?>">
+                </div>
+            </div>
+
+            <div id="aura-veh-current-users" class="aura-veh-users-list"></div>
+            <div id="aura-veh-users-msg" style="margin-top:10px;"></div>
         </div>
 
         <div class="aura-veh-modal-footer">
@@ -1085,10 +1015,10 @@ $veh_cfg = wp_json_encode( array(
 <!-- ══════════════════════════════════════════════════════════════
      MODAL: Visor de Documento (PDF / Vista previa)
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-veh-modal-doc-preview" class="aura-veh-modal aura-veh-modal--nested" data-nested-modal="true" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-doc-preview-title">
+<div id="aura-veh-modal-doc-preview" class="aura-veh-modal aura-veh-modal--nested" data-nested-modal="true" data-aura-skeleton-type="view" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-doc-preview-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content aura-veh-modal-large aura-veh-view-modal-content">
-        <div class="aura-veh-modal-header">
+        <div class="aura-veh-modal-header aura-veh-view-header">
             <h2 id="aura-veh-doc-preview-title"><?php esc_html_e( 'Vista previa de documento', 'aura-suite' ); ?></h2>
             <a id="aura-veh-doc-preview-download" href="#" class="btn btn-sm btn-glass" target="_blank" rel="noopener" style="margin-left:auto;margin-right:8px;">
                 <span class="dashicons dashicons-download"></span>
@@ -1104,17 +1034,20 @@ $veh_cfg = wp_json_encode( array(
 <!-- ══════════════════════════════════════════════════════════════
      MODAL: Recortar foto (Cropper.js)
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-veh-crop-modal" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-crop-modal-title">
+<div id="aura-veh-crop-modal" class="aura-veh-modal aura-veh-modal--nested" data-nested-modal="true" data-aura-skeleton-type="view" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-crop-modal-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content aura-veh-modal-large">
 
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-veh-crop-modal-title"><?php esc_html_e( 'Ajustar Foto', 'aura-suite' ); ?></h2>
+        <div class="aura-veh-modal-header aura-veh-modal-header--accent">
+            <div class="aura-veh-modal-heading">
+                <span class="aura-veh-modal-heading-icon"><span class="dashicons dashicons-image-crop"></span></span>
+                <h2 id="aura-veh-crop-modal-title"><?php esc_html_e( 'Ajustar Foto', 'aura-suite' ); ?></h2>
+            </div>
             <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
         </div>
 
         <div class="aura-veh-modal-body" style="text-align:center;">
-            <div style="max-height:420px;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center;">
+            <div class="aura-veh-crop-stage">
                 <img id="aura-veh-crop-img" src="" alt="" style="max-width:100%;display:block;">
             </div>
             <p class="description" style="margin-top:8px;"><?php esc_html_e( 'Ajusta el área de recorte (proporción 4:3). Luego haz clic en "Aplicar".', 'aura-suite' ); ?></p>
@@ -1135,18 +1068,24 @@ $veh_cfg = wp_json_encode( array(
 <!-- ══════════════════════════════════════════════════════════════
      MODAL: Confirmar eliminación
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-veh-modal-delete" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-delete-title">
+<div id="aura-veh-modal-delete" class="aura-veh-modal" data-aura-skeleton-type="compact" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-delete-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content aura-veh-modal-sm">
 
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-veh-modal-delete-title"><?php esc_html_e( 'Confirmar eliminación', 'aura-suite' ); ?></h2>
+        <div class="aura-veh-modal-header aura-veh-modal-header--danger">
+            <div class="aura-veh-modal-heading">
+                <span class="aura-veh-modal-heading-icon"><span class="dashicons dashicons-trash"></span></span>
+                <h2 id="aura-veh-modal-delete-title"><?php esc_html_e( 'Confirmar eliminación', 'aura-suite' ); ?></h2>
+            </div>
             <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
         </div>
 
         <div class="aura-veh-modal-body">
             <input type="hidden" id="aura-veh-delete-vehicle-id" value="">
-            <p><?php esc_html_e( '¿Eliminar este vehículo? Esta acción no se puede deshacer.', 'aura-suite' ); ?></p>
+            <div class="alert-card alert-danger" style="margin:0;">
+                <span class="dashicons dashicons-warning"></span>
+                <p style="margin:0;"><?php esc_html_e( '¿Eliminar este vehículo? Esta acción no se puede deshacer.', 'aura-suite' ); ?></p>
+            </div>
         </div>
 
         <div class="aura-veh-modal-footer">
@@ -1163,45 +1102,45 @@ $veh_cfg = wp_json_encode( array(
 <!-- ══════════════════════════════════════════════════════════════
      MODAL: Código QR del vehículo
 ══════════════════════════════════════════════════════════════ -->
-<div id="aura-veh-modal-qr" class="aura-veh-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-qr-title">
+<div id="aura-veh-modal-qr" class="aura-veh-modal" data-aura-skeleton-type="qr" data-async-modal="true" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="aura-veh-modal-qr-title">
     <div class="aura-veh-modal-overlay"></div>
     <div class="aura-veh-modal-content aura-veh-modal-sm">
 
-        <div class="aura-veh-modal-header">
-            <h2 id="aura-veh-modal-qr-title">
-                <span class="dashicons dashicons-share" style="vertical-align:middle;"></span>
-                <?php esc_html_e( 'Código QR', 'aura-suite' ); ?>
-                <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Permite imprimir etiquetas en hoja Carta a color para despachar o recibir el vehículo desde el móvil.', 'aura-suite' ); ?>">?</span>
-            </h2>
+        <div class="aura-veh-modal-header aura-veh-modal-header--accent">
+            <div class="aura-veh-modal-heading">
+                <span class="aura-veh-modal-heading-icon"><span class="dashicons dashicons-share"></span></span>
+                <h2 id="aura-veh-modal-qr-title">
+                    <?php esc_html_e( 'Código QR', 'aura-suite' ); ?>
+                    <span class="aura-help-icon" tabindex="0" data-tooltip="<?php esc_attr_e( 'Permite imprimir etiquetas en hoja Carta a color para despachar o recibir el vehículo desde el móvil.', 'aura-suite' ); ?>">?</span>
+                </h2>
+            </div>
             <button type="button" class="aura-veh-modal-close dashicons dashicons-no-alt" aria-label="<?php esc_attr_e( 'Cerrar', 'aura-suite' ); ?>"></button>
         </div>
 
         <div class="aura-veh-modal-body" style="text-align:center;padding:20px;">
             <input type="hidden" id="aura-veh-qr-vehicle-id" value="">
-            <p id="aura-veh-qr-vehicle-name" style="font-weight:600;font-size:15px;margin:0 0 12px;"></p>
+            <p id="aura-veh-qr-vehicle-name" class="aura-veh-qr-vehicle-title"></p>
 
-            <!-- Loader -->
-            <div id="aura-veh-qr-loader" style="padding:30px 0;">
-                <span class="spinner is-active" style="float:none;margin:0 auto;display:block;"></span>
-            </div>
+            <!-- Contenedor reservado para estado de carga legacy oculto (manejado por AuraUI Skeleton Loader) -->
+            <div id="aura-veh-qr-loader" style="display:none;"></div>
 
             <!-- Contenedor QR (se inyecta dinámicamente) -->
             <div id="aura-veh-qr-canvas-wrap" style="display:none;">
-                <div id="aura-veh-qr-canvas" style="display:inline-block;padding:12px;background:#fff;border:1px solid #ddd;border-radius:8px;"></div>
-                <p class="description" style="margin-top:10px;font-size:12px;word-break:break-all;" id="aura-veh-qr-url-text"></p>
+                <div id="aura-veh-qr-canvas" class="aura-veh-qr-canvas-box"></div>
+                <p class="description aura-veh-qr-url-text" id="aura-veh-qr-url-text"></p>
             </div>
 
             <!-- Sin QR -->
-            <div id="aura-veh-qr-empty" style="display:none;padding:20px 0;">
-                <span class="dashicons dashicons-share" style="font-size:40px;color:#ccc;display:block;margin:0 auto 10px;"></span>
-                <p style="color:#666;"><?php esc_html_e( 'Este vehículo aún no tiene QR. Haz clic en "Generar QR".', 'aura-suite' ); ?></p>
+            <div id="aura-veh-qr-empty" class="aura-veh-qr-empty" style="display:none;">
+                <span class="dashicons dashicons-share aura-veh-qr-empty-icon"></span>
+                <p><?php esc_html_e( 'Este vehículo aún no tiene QR. Haz clic en "Generar QR".', 'aura-suite' ); ?></p>
             </div>
 
             <!-- Mensaje error/éxito -->
             <div id="aura-veh-qr-msg" style="margin-top:10px;display:none;"></div>
 
             <!-- Botones de acción QR -->
-            <div id="aura-veh-qr-actions" style="display:none;margin-top:16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">
+            <div id="aura-veh-qr-actions" class="aura-veh-qr-actions" style="display:none;">
                 <button type="button" id="aura-veh-qr-download" class="btn btn-secondary btn-sm">
                     <span class="dashicons dashicons-download" style="vertical-align:middle;"></span>
                     <?php esc_html_e( 'Descargar PNG', 'aura-suite' ); ?>

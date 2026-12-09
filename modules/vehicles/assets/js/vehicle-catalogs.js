@@ -279,24 +279,6 @@
        MODAL
     ════════════════════════════════════════════════════════════ */
 
-    function buildCatSkeleton() {
-        return '<div class="aura-modal-skeleton" data-aura-cat-skeleton="1">' +
-            '<div class="aura-modal-skeleton-grid">' +
-                '<div><div class="skeleton skel-line w-35" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-input"></div></div>' +
-                '<div><div class="skeleton skel-line w-40" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-input"></div></div>' +
-            '</div>' +
-            '<div style="margin-top:8px;"><div class="skeleton skel-line w-25" style="height:12px;margin-bottom:8px;"></div><div class="skeleton skel-textarea"></div></div>' +
-        '</div>';
-    }
-
-    function hideCatSkeleton() {
-        var $body = $( '#aura-cat-modal .aura-veh-modal-body' );
-        $body.find( '[data-aura-cat-skeleton="1"]' ).remove();
-        var $children = $body.children().not( '[data-aura-cat-skeleton="1"]' );
-        $children.show().addClass( 'aura-modal-content-revealing' );
-        setTimeout( function () { $children.removeClass( 'aura-modal-content-revealing' ); }, 300 );
-    }
-
     function openModal( type, id ) {
         state.editingId = id;
         resetForm();
@@ -304,34 +286,47 @@
         var meta = TYPE_META[ type ] || { singular: type };
         $( '#aura-cat-modal-title' ).text( id ? sprintf( __( 'Editar %s', 'aura-suite' ), meta.singular ) : sprintf( __( 'Nuevo %s', 'aura-suite' ), meta.singular ) );
 
-        var $body = $( '#aura-cat-modal .aura-veh-modal-body' );
-        $body.find( '[data-aura-cat-skeleton="1"]' ).remove();
-        $body.children().not( '[data-aura-cat-skeleton="1"]' ).hide();
-        $body.prepend( buildCatSkeleton() );
-
-        $( '#aura-cat-modal' ).css( 'display', 'flex' ).hide().fadeIn( 150 );
+        var $modal = $( '#aura-cat-modal' );
+        $modal.css( 'display', 'flex' );
         $( 'body' ).addClass( 'aura-veh-modal-open aura-modal-open' );
+
+        if ( window.AuraUI && typeof window.AuraUI.showModalSkeleton === 'function' ) {
+            window.AuraUI.showModalSkeleton( $modal[0], { async: Boolean( id ), type: 'default' } );
+        }
 
         if ( id ) {
             API( 'vehicles/catalogs/' + id, 'GET' )
                 .done( function ( item ) {
                     populateForm( item );
-                    hideCatSkeleton();
+                    if ( window.AuraUI && typeof window.AuraUI.hideModalSkeleton === 'function' ) {
+                        window.AuraUI.hideModalSkeleton( $modal[0] );
+                    }
                 } )
                 .fail( function () {
-                    hideCatSkeleton();
+                    if ( window.AuraUI && typeof window.AuraUI.hideModalSkeleton === 'function' ) {
+                        window.AuraUI.hideModalSkeleton( $modal[0] );
+                    }
                     showNotice( 'error', __( 'Error al cargar el ítem.', 'aura-suite' ) );
                     closeModal();
                 } );
-        } else {
-            setTimeout( hideCatSkeleton, 220 );
         }
     }
 
     function closeModal() {
-        $( '#aura-cat-modal' ).fadeOut( 120, function () {
-            hideCatSkeleton();
-        } );
+        var $modal = $( '#aura-cat-modal' );
+        $modal.hide();
+        if ( $modal.length && $modal[0]._auraSkeletonTimer ) {
+            clearTimeout( $modal[0]._auraSkeletonTimer );
+            $modal[0]._auraSkeletonTimer = null;
+        }
+        if ( $modal.length ) {
+            $modal[0]._auraSkeletonActive = false;
+            $modal[0]._auraSkeletonRecentlyShown = false;
+        }
+        $modal.find( '.aura-modal-skeleton' ).hide().removeClass( 'is-hiding' );
+        $modal.find( '[data-aura-hidden-by-skeleton="true"]' )
+            .removeAttr( 'data-aura-hidden-by-skeleton' )
+            .removeClass( 'aura-modal-content-hidden aura-modal-content-revealing' );
         $( 'body' ).removeClass( 'aura-veh-modal-open aura-modal-open' );
         state.editingId = null;
     }

@@ -296,9 +296,16 @@ class Aura_Vehicle_Rest_Qr {
             $vehicle->id
         ) );
 
-        // URL de foto del vehículo
+        // URL de foto del vehículo (foto principal con respaldo a galería legacy)
         $photo_url = '';
-        if ( ! empty( $vehicle->photo ) ) {
+        if ( class_exists( 'Aura_Vehicle_Manager' ) ) {
+            $resolved_photo = Aura_Vehicle_Manager::resolve_photo_urls(
+                (int) $vehicle->id,
+                $vehicle->photo ?? '',
+                $vehicle->photos ?? array()
+            );
+            $photo_url = $resolved_photo['thumb'] ?: $resolved_photo['full'];
+        } elseif ( ! empty( $vehicle->photo ) ) {
             $photo_url = (string) ( wp_get_attachment_image_url( (int) $vehicle->photo, 'medium' ) ?: '' );
         }
 

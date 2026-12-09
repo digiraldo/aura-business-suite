@@ -32,6 +32,7 @@ window.AuraThirdPartySelector = (function($) {
     let currentFilterWpRole = 'all';
     let currentFilterArea = 'all';
     let currentSort = 'name_asc';
+    let explorerVisibleLimit = 60;
 
     /**
      * Adjuntar autocompletado inteligente a un campo de texto
@@ -42,6 +43,8 @@ window.AuraThirdPartySelector = (function($) {
             hiddenId: null,
             previewContainer: null,
             allowUsers: true,
+            onlyUsers: false,
+            clearAfterSelect: false,
             onSelect: null,
             onClear: null
         }, options);
@@ -58,6 +61,12 @@ window.AuraThirdPartySelector = (function($) {
         $input.autocomplete({
             minLength: 1,
             delay: 200,
+            open: function() {
+                const $w = $input.autocomplete('widget');
+                if ($w && $w.length) {
+                    $w.css('z-index', 1002100);
+                }
+            },
             source: function(request, response) {
                 $.ajax({
                     url: ajaxUrl,
@@ -69,7 +78,13 @@ window.AuraThirdPartySelector = (function($) {
                     },
                     success: function(res) {
                         if (res.success && Array.isArray(res.data)) {
-                            response(res.data);
+                            let list = res.data;
+                            if (settings.onlyUsers) {
+                                list = list.filter(function(entry) {
+                                    return entry && (entry.type === 'wp_user' || entry.party_type === 'user' || !!entry.user_id);
+                                });
+                            }
+                            response(list);
                         } else {
                             response([]);
                         }
@@ -79,7 +94,7 @@ window.AuraThirdPartySelector = (function($) {
             },
             select: function(event, ui) {
                 const item = ui.item;
-                $input.val(item.commercial_name || item.name || item.value).trigger('input').trigger('change');
+                $input.val(settings.clearAfterSelect ? '' : (item.commercial_name || item.name || item.value)).trigger('input').trigger('change');
 
                 if ($hiddenId && $hiddenId.length) {
                     let idVal;
@@ -284,6 +299,10 @@ window.AuraThirdPartySelector = (function($) {
                     </div>
                     
                     <div id="aura-tp-explorer-grid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(280px, 1fr));gap:14px;"></div>
+
+                    <div id="aura-tp-explorer-load-more-wrap" style="display:none;text-align:center;padding:18px 0 6px;">
+                        <button type="button" id="aura-tp-explorer-load-more" class="button button-secondary" style="border-radius:10px;padding:4px 18px;font-weight:600;"></button>
+                    </div>
                     
                     <!-- Empty State -->
                     <div id="aura-tp-explorer-empty" style="display:none;text-align:center;padding:50px 20px;color:#64748b;">
@@ -327,13 +346,51 @@ window.AuraThirdPartySelector = (function($) {
         // Cerrar modal
         $modal.on('click', '.aura-tp-modal-close-icon, .aura-tp-modal-btn-cancel, .aura-tp-modal-close', function(e) {
             e.preventDefault();
+            if (activeExplorerOptions && activeExplorerOptions.multiSelect && isWpUser) {
+                if (!Array.isArray(activeExplorerOptions.selectedUserIds)) {
+                    activeExplorerOptions.selectedUserIds = [];
+                }
+                const uidInt = parseInt(userId, 10);
+                if (activeExplorerOptions.selectedUserIds.indexOf(uidInt) === -1) {
+                    activeExplorerOptions.selectedUserIds.push(uidInt);
+                }
+                if (typeof activeExplorerOptions.onSelect === 'function') {
+                    activeExplorerOptions.onSelect(item);
+                }
+                const $btn = $(this);
+                $btn.prop('disabled', true)
+                    .removeClass('button-primary')
+                    .addClass('is-added')
+                    .html('<span class="dashicons dashicons-yes" style="font-size:13px;width:13px;height:13px;"></span> ' + escHtml(__('Agregado', 'aura-suite')));
+                return;
+            }
+
             closeExplorer();
         });
 
         // Cerrar con backdrop
         $modal.on('click', function(e) {
             if ($(e.target).is('#aura-tp-explorer-modal')) {
-                closeExplorer();
+                if (activeExplorerOptions && activeExplorerOptions.multiSelect && isWpUser) {
+                if (!Array.isArray(activeExplorerOptions.selectedUserIds)) {
+                    activeExplorerOptions.selectedUserIds = [];
+                }
+                const uidInt = parseInt(userId, 10);
+                if (activeExplorerOptions.selectedUserIds.indexOf(uidInt) === -1) {
+                    activeExplorerOptions.selectedUserIds.push(uidInt);
+                }
+                if (typeof activeExplorerOptions.onSelect === 'function') {
+                    activeExplorerOptions.onSelect(item);
+                }
+                const $btn = $(this);
+                $btn.prop('disabled', true)
+                    .removeClass('button-primary')
+                    .addClass('is-added')
+                    .html('<span class="dashicons dashicons-yes" style="font-size:13px;width:13px;height:13px;"></span> ' + escHtml(__('Agregado', 'aura-suite')));
+                return;
+            }
+
+            closeExplorer();
                 e.stopPropagation();
             }
         });
@@ -341,7 +398,26 @@ window.AuraThirdPartySelector = (function($) {
         // Cerrar con Escape
         $(document).on('keydown', function(e) {
             if (e.key === 'Escape' && $('#aura-tp-explorer-modal').is(':visible')) {
-                closeExplorer();
+                if (activeExplorerOptions && activeExplorerOptions.multiSelect && isWpUser) {
+                if (!Array.isArray(activeExplorerOptions.selectedUserIds)) {
+                    activeExplorerOptions.selectedUserIds = [];
+                }
+                const uidInt = parseInt(userId, 10);
+                if (activeExplorerOptions.selectedUserIds.indexOf(uidInt) === -1) {
+                    activeExplorerOptions.selectedUserIds.push(uidInt);
+                }
+                if (typeof activeExplorerOptions.onSelect === 'function') {
+                    activeExplorerOptions.onSelect(item);
+                }
+                const $btn = $(this);
+                $btn.prop('disabled', true)
+                    .removeClass('button-primary')
+                    .addClass('is-added')
+                    .html('<span class="dashicons dashicons-yes" style="font-size:13px;width:13px;height:13px;"></span> ' + escHtml(__('Agregado', 'aura-suite')));
+                return;
+            }
+
+            closeExplorer();
                 e.preventDefault();
                 e.stopPropagation();
                 e.stopImmediatePropagation();
@@ -354,6 +430,7 @@ window.AuraThirdPartySelector = (function($) {
             $modal.find('.aura-type-tab-btn').removeClass('is-active');
             $(this).addClass('is-active');
             currentFilterType = $(this).data('type') || 'all';
+            explorerVisibleLimit = 60;
 
             if (currentFilterType === 'user') {
                 $('#aura-user-role-filters').css('display', 'flex');
@@ -373,12 +450,14 @@ window.AuraThirdPartySelector = (function($) {
         // Cambio de filtro dropdown de Rol Contable
         $modal.on('change', '#aura-tp-filter-role', function() {
             currentFilterRole = $(this).val() || 'all';
+            explorerVisibleLimit = 60;
             renderExplorerItems();
         });
 
         // Cambio de filtro por Área / Departamento
         $modal.on('change', '#aura-tp-filter-area', function() {
             currentFilterArea = $(this).val() || 'all';
+            explorerVisibleLimit = 60;
             renderExplorerItems();
         });
 
@@ -388,12 +467,14 @@ window.AuraThirdPartySelector = (function($) {
             $modal.find('.aura-role-pill').removeClass('is-active');
             $(this).addClass('is-active');
             currentFilterWpRole = $(this).data('wp-role') || 'all';
+            explorerVisibleLimit = 60;
             renderExplorerItems();
         });
 
         // Ordenamiento
         $modal.on('change', '#aura-tp-sort', function() {
             currentSort = $(this).val();
+            explorerVisibleLimit = 60;
             renderExplorerItems();
         });
 
@@ -408,8 +489,16 @@ window.AuraThirdPartySelector = (function($) {
             }
             clearTimeout(searchTimer);
             searchTimer = setTimeout(function() {
+                explorerVisibleLimit = 60;
                 renderExplorerItems();
             }, 120);
+        });
+
+        // Paginación incremental en Explorador
+        $modal.on('click', '#aura-tp-explorer-load-more', function(e) {
+            e.preventDefault();
+            explorerVisibleLimit += 60;
+            renderExplorerItems();
         });
 
         // Botón limpiar búsqueda
@@ -571,6 +660,25 @@ window.AuraThirdPartySelector = (function($) {
                 if (typeof activeExplorerOptions.onSelect === 'function') {
                     activeExplorerOptions.onSelect(item);
                 }
+            }
+
+            if (activeExplorerOptions && activeExplorerOptions.multiSelect && isWpUser) {
+                if (!Array.isArray(activeExplorerOptions.selectedUserIds)) {
+                    activeExplorerOptions.selectedUserIds = [];
+                }
+                const uidInt = parseInt(userId, 10);
+                if (activeExplorerOptions.selectedUserIds.indexOf(uidInt) === -1) {
+                    activeExplorerOptions.selectedUserIds.push(uidInt);
+                }
+                if (typeof activeExplorerOptions.onSelect === 'function') {
+                    activeExplorerOptions.onSelect(item);
+                }
+                const $btn = $(this);
+                $btn.prop('disabled', true)
+                    .removeClass('button-primary')
+                    .addClass('is-added')
+                    .html('<span class="dashicons dashicons-yes" style="font-size:13px;width:13px;height:13px;"></span> ' + escHtml(__('Agregado', 'aura-suite')));
+                return;
             }
 
             closeExplorer();
@@ -786,13 +894,16 @@ window.AuraThirdPartySelector = (function($) {
 
         const $grid = $('#aura-tp-explorer-grid').empty();
         $('#aura-tp-explorer-loading').hide();
+        const $loadMoreWrap = $('#aura-tp-explorer-load-more-wrap');
 
         // Actualizar contador
         const totalShown = filtered.length;
         const totalBase = scopedBase.length;
-        $('#aura-tp-results-count').text(`${__('Mostrando', 'aura-suite')} ${totalShown} ${__('de', 'aura-suite')} ${totalBase} ${__('registros', 'aura-suite')}`);
+        const visibleSlice = filtered.slice(0, explorerVisibleLimit);
+        $('#aura-tp-results-count').text(`${__('Mostrando', 'aura-suite')} ${visibleSlice.length} ${__('de', 'aura-suite')} ${totalShown} ${totalShown !== totalBase ? `(${totalBase} total)` : __('registros', 'aura-suite')}`);
 
         if (!filtered.length) {
+            $loadMoreWrap.hide();
             $('#aura-tp-explorer-empty').show();
             if (searchTerm) {
                 $('#aura-tp-empty-hint').text(`${__('No hay coincidencias para', 'aura-suite')} "${$('#aura-tp-explorer-search').val()}".`);
@@ -806,7 +917,11 @@ window.AuraThirdPartySelector = (function($) {
 
         $('#aura-tp-explorer-empty').hide();
 
-        filtered.forEach(function(item) {
+        const selectedIdsSet = (activeExplorerOptions && activeExplorerOptions.multiSelect && Array.isArray(activeExplorerOptions.selectedUserIds))
+            ? activeExplorerOptions.selectedUserIds.map(function(x) { return parseInt(x, 10); })
+            : [];
+
+        visibleSlice.forEach(function(item) {
             let avatarHtml = '';
             if (item.logo_url) {
                 avatarHtml = `<img src="${item.logo_url}" width="42" height="42" style="border-radius:10px;object-fit:cover;flex-shrink:0;border:1px solid #cbd5e1;">`;
@@ -818,6 +933,7 @@ window.AuraThirdPartySelector = (function($) {
             const docText = item.document_id ? (item.tax_id_type + ': ' + item.document_id) : (item.email || __('Sin documento', 'aura-suite'));
             const badgeClass = item.badge_class || 'aura-pill--muted';
             const isUser = item.is_wp_user;
+            const isAlreadyAdded = !!(isUser && activeExplorerOptions && activeExplorerOptions.multiSelect && selectedIdsSet.indexOf(parseInt(item.user_id, 10)) !== -1);
             let areasBadges = '';
             if (isUser && Array.isArray(item.areas) && item.areas.length) {
                 areasBadges = item.areas.slice(0, 3).map(function(a) {
@@ -830,6 +946,11 @@ window.AuraThirdPartySelector = (function($) {
             const extraMeta = isUser 
                 ? ((item.user_role_label ? `<span class="aura-pill aura-pill--muted" style="font-size:10px;font-weight:600;">${escHtml(item.user_role_label)}</span>` : '') + areasBadges)
                 : (item.phone ? `<span style="font-size:11px;color:#64748b;">📞 ${item.phone}</span>` : '');
+
+            const btnCls = isAlreadyAdded ? 'button button-small aura-tp-card-select-btn is-added' : 'button button-small button-primary aura-tp-card-select-btn';
+            const btnLabel = isAlreadyAdded
+                ? __('Agregado', 'aura-suite')
+                : (activeExplorerOptions && activeExplorerOptions.multiSelect ? __('Agregar', 'aura-suite') : __('Seleccionar', 'aura-suite'));
 
             const cardHtml = `
             <div class="aura-tp-explorer-card">
@@ -848,7 +969,7 @@ window.AuraThirdPartySelector = (function($) {
                         <span class="aura-pill ${badgeClass}" style="font-size:10.5px;padding:2px 8px;font-weight:700;">${item.accounting_role_label}</span>
                         ${extraMeta}
                     </div>
-                    <button type="button" class="button button-small button-primary aura-tp-card-select-btn" 
+                    <button type="button" class="${btnCls}" ${isAlreadyAdded ? 'disabled' : ''}
                             data-id="${item.id}"
                             data-user-id="${item.user_id || 0}"
                             data-is-user="${item.is_wp_user ? '1' : '0'}"
@@ -856,16 +977,16 @@ window.AuraThirdPartySelector = (function($) {
                             data-role-label="${item.accounting_role_label}"
                             data-party-type="${item.party_type}"
                             data-party-type-label="${item.party_type_label}"
-                            data-name="${item.name}"
-                            data-login="${item.login || ''}"
-                            data-email="${item.email || ''}"
-                            data-phone="${item.phone || ''}"
-                            data-commercial="${item.commercial_name || ''}"
-                            data-doc="${item.document_id || ''}"
-                            data-tax="${item.tax_id_type || 'NIT'}"
-                            data-logo="${item.logo_url || ''}"
+                            data-name="${escHtml(item.name)}"
+                            data-login="${escHtml(item.login || '')}"
+                            data-email="${escHtml(item.email || '')}"
+                            data-phone="${escHtml(item.phone || '')}"
+                            data-commercial="${escHtml(item.commercial_name || '')}"
+                            data-doc="${escHtml(item.document_id || '')}"
+                            data-tax="${escHtml(item.tax_id_type || 'NIT')}"
+                            data-logo="${escHtml(item.logo_url || '')}"
                             style="font-size:11.5px;font-weight:600;height:28px;padding:0 12px;border-radius:8px;display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">
-                        <span class="dashicons dashicons-yes" style="font-size:13px;width:13px;height:13px;"></span> ${escHtml(__('Seleccionar', 'aura-suite'))}
+                        <span class="dashicons dashicons-yes" style="font-size:13px;width:13px;height:13px;"></span> ${escHtml(btnLabel)}
                     </button>
                 </div>
             </div>
@@ -873,6 +994,15 @@ window.AuraThirdPartySelector = (function($) {
 
             $grid.append(cardHtml);
         });
+
+        const remaining = totalShown - visibleSlice.length;
+        if (remaining > 0) {
+            const nextChunk = Math.min(60, remaining);
+            $('#aura-tp-explorer-load-more').text(`${__('Mostrar', 'aura-suite')} ${nextChunk} ${__('más', 'aura-suite')} (${remaining} ${__('restantes', 'aura-suite')})`);
+            $loadMoreWrap.show();
+        } else {
+            $loadMoreWrap.hide();
+        }
     }
 
     function openExplorer(options) {
@@ -925,6 +1055,8 @@ window.AuraThirdPartySelector = (function($) {
         currentFilterRole = 'all';
         currentFilterWpRole = 'all';
         currentFilterArea = 'all';
+        explorerVisibleLimit = 60;
+        $modal.find('.aura-tp-modal-btn-cancel').text(activeExplorerOptions.closeLabel || __('Cerrar', 'aura-suite'));
 
         $('#aura-tp-explorer-search').val('');
         $('#aura-tp-search-clear').hide();
