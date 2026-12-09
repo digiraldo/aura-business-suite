@@ -346,7 +346,9 @@ class Aura_Certificates_Issuer {
             $user = get_user_by( 'id', $wp_user_id );
             if ( $user ) {
                 $rtype      = 'wp_user';
-                $rtype_lbl  = __( 'Usuario WP', 'aura-suite' );
+                $rtype_lbl  = ! empty( $payload['recipient_type_label'] )
+                    ? sanitize_text_field( (string) $payload['recipient_type_label'] )
+                    : __( 'Usuario WP', 'aura-suite' );
                 $first_name = $user->first_name ?: '';
                 $last_name  = $user->last_name ?: '';
                 if ( $full_name === '' ) {

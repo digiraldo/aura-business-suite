@@ -288,7 +288,38 @@
         }
     }
 
+    function isRawTextType(t) {
+        return t === 'textbox' || t === 'i-text' || t === 'text';
+    }
+
+    function normalizeRawTextStyles(node) {
+        if (!node || typeof node !== 'object') return;
+        if (isRawTextType(node.type)) {
+            if (!node.styles || typeof node.styles !== 'object' || Array.isArray(node.styles)) {
+                node.styles = {};
+            }
+        }
+        if (Array.isArray(node.objects)) {
+            node.objects.forEach(normalizeRawTextStyles);
+        }
+    }
+
+    function normalizeLiveTextStyles(obj) {
+        if (!obj) return;
+        if (isTextObject(obj)) {
+            if (!obj.styles || typeof obj.styles !== 'object' || Array.isArray(obj.styles)) {
+                obj.styles = {};
+            }
+        }
+        if (obj.type === 'group' && typeof obj.getObjects === 'function') {
+            obj.getObjects().forEach(normalizeLiveTextStyles);
+        }
+    }
+
     function serializeCanvas() {
+        if (canvas && typeof canvas.getObjects === 'function') {
+            canvas.getObjects().forEach(normalizeLiveTextStyles);
+        }
         var obj = canvas.toJSON(CUSTOM_PROPS);
         obj.canvasW = docW;
         obj.canvasH = docH;
@@ -310,6 +341,7 @@
     function restoreCanvasFromData(designObj, onDone) {
         historyLock = true;
         var parsed = typeof designObj === 'string' ? JSON.parse(designObj) : designObj;
+        normalizeRawTextStyles(parsed);
 
         var srcW = (parsed.canvasW || docW);
         var srcH = (parsed.canvasH || docH);
@@ -321,6 +353,7 @@
 
         canvas.loadFromJSON(parsed, function () {
             canvas.getObjects().forEach(function (obj) {
+                normalizeLiveTextStyles(obj);
                 if (obj.auraLocked) {
                     applyLockState(obj, true);
                 }
@@ -356,7 +389,7 @@
     }
 
     function loadTemplate(id) {
-        ajaxPost('aura_cert_get_template', { id: id }).done(function (res) {
+        ajaxPost('aura_cert_load_template', { id: id }).done(function (res) {
             if (!res.success || !res.data) {
                 alert(extractError(res, __('No se pudo cargar la plantilla.', 'aura-suite')));
                 history.push(serializeCanvas());
@@ -2273,11 +2306,68 @@
         addTextbox(vKey, { width: 340, fontSize: 20, fontFamily: 'Montserrat', textAlign: 'center' });
     });
 
+    var DEFAULT_SAMPLE_DATA = $.extend({}, SAMPLE_DATA);
+
+    function applyAcademySampleCourse(courseId) {
+        var courses = Array.isArray(CB.academyCourses) ? CB.academyCourses : [];
+        var found = null;
+        if (courseId) {
+            for (var i = 0; i < courses.length; i++) {
+                if (String(courses[i].id) === String(courseId)) {
+                    found = courses[i];
+                    break;
+                }
+            }
+        }
+        if (!found) {
+            $.extend(SAMPLE_DATA, DEFAULT_SAMPLE_DATA);
+            return;
+        }
+        SAMPLE_DATA['{tipo_destinatario}'] = __('Estudiante', 'aura-suite');
+        SAMPLE_DATA['{curso}']             = found.title || DEFAULT_SAMPLE_DATA['{curso}'];
+        SAMPLE_DATA['{programa}']          = found.program_name || __('Academia LMS', 'aura-suite');
+        SAMPLE_DATA['{categoria}']         = found.category_name || __('Curso en Línea', 'aura-suite');
+        SAMPLE_DATA['{instructor}']        = found.instructor_name || DEFAULT_SAMPLE_DATA['{instructor}'];
+        SAMPLE_DATA['{horas}']             = found.hours_label || __('Modalidad Virtual', 'aura-suite');
+        SAMPLE_DATA['{calificacion}']      = '98%';
+        SAMPLE_DATA['{ciudad}']            = __('Campus Virtual', 'aura-suite');
+        SAMPLE_DATA['{descripcion}']       = found.description || DEFAULT_SAMPLE_DATA['{descripcion}'];
+    }
+
+    function populateAcademySampleSelector() {
+        var $wrap = $('#aura-cb-academy-course-sample-wrap');
+        var $sel  = $('#aura-cb-academy-course-sample');
+        if (!$wrap.length || !$sel.length || $sel.data('auraPopulated')) return;
+
+        var courses = Array.isArray(CB.academyCourses) ? CB.academyCourses : [];
+        if (!courses.length) {
+            $wrap.hide();
+            return;
+        }
+
+        $sel.data('auraPopulated', true);
+        $sel.empty();
+        $sel.append($('<option>').val('').text(__('— Datos genéricos de ejemplo —', 'aura-suite')));
+        courses.forEach(function (c) {
+            var lbl = c.title + (c.instructor_name ? ' · ' + c.instructor_name : '');
+            $sel.append($('<option>').val(String(c.id)).text(lbl));
+        });
+        // Preseleccionar el primer curso real de Academia LMS para vista previa inmediata
+        $sel.val(String(courses[0].id));
+        applyAcademySampleCourse(courses[0].id);
+        $wrap.show();
+    }
+
+    $(document).on('change', '#aura-cb-academy-course-sample', function () {
+        applyAcademySampleCourse($(this).val());
+    });
+
     /* ═════════════════════════════════════════
-       DISEÑOS PREDEFINIDOS (13 PLANTILLAS BASE)
+       DISEÑOS PREDEFINIDOS (17 PLANTILLAS BASE)
        ═════════════════════════════════════════ */
 
     function populatePrebuilt(filterMode) {
+        populateAcademySampleSelector();
         var $list = $('#aura-cb-prebuilt-list');
         if (!$list.length) return;
         $list.empty();
@@ -2308,8 +2398,10 @@
             var sigCount = objs.filter(function (o) {
                 return o && (o.auraElementType === 'signer_sig' || (o.name && String(o.name).indexOf('signer_slot_') === 0));
             }).length;
-            var isVert   = d.orientation === 'portrait' || d.orientation === 'letter_portrait';
+            var isVert    = d.orientation === 'portrait' || d.orientation === 'letter_portrait';
+            var isAcademy = !!d.is_academy;
 
+            if (filterMode === 'academy' && !isAcademy) return;
             if (filterMode === 'photo' && !hasPhoto) return;
             if (filterMode === 'landscape' && isVert) return;
             if (filterMode === 'portrait' && !isVert) return;
@@ -2318,6 +2410,9 @@
             var bgPrev = (d.json && d.json.background) || '#ffffff';
             var accent = d.accent || '#7c3aed';
             var badges = '<span class="aura-cb-preset-tag">' + escHtml(oriLabels[d.orientation] || d.orientation) + '</span>';
+            if (isAcademy) {
+                badges += '<span class="aura-cb-preset-tag is-academy">🎓 ' + escHtml(__('Academia LMS', 'aura-suite')) + '</span>';
+            }
             if (hasPhoto) {
                 badges += '<span class="aura-cb-preset-tag is-photo">👤 ' + escHtml(__('Con Foto', 'aura-suite')) + '</span>';
             }
@@ -2944,17 +3039,30 @@
         var desc        = $('#aura-cb-tmpl-desc').val().trim();
 
         var prevZoom = currentZoom;
-        canvas.discardActiveObject();
-        canvas.setDimensions({ width: docW, height: docH });
-        canvas.setZoom(1);
-        canvas.renderAll();
-
-        var canvasJson   = serializeCanvas();
+        var canvasJson = '';
         var thumbnailB64 = '';
+
         try {
-            thumbnailB64 = canvas.toDataURL({ format: 'png', quality: 0.82 });
-        } catch (err) {
-            console.warn('[AuraCertBuilder] No se pudo generar miniatura:', err);
+            canvas.discardActiveObject();
+            canvas.setDimensions({ width: docW, height: docH });
+            canvas.setZoom(1);
+            canvas.renderAll();
+
+            canvasJson = serializeCanvas();
+            try {
+                thumbnailB64 = canvas.toDataURL({ format: 'png', quality: 0.82 });
+            } catch (thumbErr) {
+                console.warn('[AuraCertBuilder] No se pudo generar miniatura:', thumbErr);
+            }
+        } catch (serErr) {
+            console.error('[AuraCertBuilder] Error al preparar diseño para guardar:', serErr);
+            currentZoom = prevZoom;
+            applyZoom();
+            showSaveStatus(__('Error al preparar diseño', 'aura-suite'), true);
+            alert(__('No se pudo serializar el diseño del certificado: ', 'aura-suite') + (serErr && serErr.message ? serErr.message : serErr));
+            $btn.prop('disabled', false);
+            $exitBtn.prop('disabled', false);
+            return;
         }
 
         currentZoom = prevZoom;
@@ -3008,9 +3116,12 @@
             } else {
                 finishSave();
             }
-        }).fail(function () {
-            showSaveStatus(__('Error de conexión', 'aura-suite'), true);
-            alert(__('Error de conexión al guardar.', 'aura-suite'));
+        }).fail(function (xhr) {
+            var serverMsg = (xhr && xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message)
+                ? xhr.responseJSON.data.message
+                : __('Error de conexión al guardar.', 'aura-suite');
+            showSaveStatus(serverMsg, true);
+            alert(serverMsg);
             $btn.prop('disabled', false);
             $exitBtn.prop('disabled', false);
         });

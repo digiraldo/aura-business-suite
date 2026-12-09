@@ -20,6 +20,7 @@ class Aura_Certificates_Templates {
     public static function init(): void {
         add_action( 'wp_ajax_aura_cert_save_template',   [ __CLASS__, 'ajax_save_template' ] );
         add_action( 'wp_ajax_aura_cert_load_template',   [ __CLASS__, 'ajax_load_template' ] );
+        add_action( 'wp_ajax_aura_cert_get_template',    [ __CLASS__, 'ajax_load_template' ] );
         add_action( 'wp_ajax_aura_cert_delete_template', [ __CLASS__, 'ajax_delete_template' ] );
         add_action( 'wp_ajax_aura_cert_list_templates',  [ __CLASS__, 'ajax_list_templates' ] );
         add_action( 'wp_ajax_aura_cert_set_default',     [ __CLASS__, 'ajax_set_default' ] );
@@ -216,7 +217,7 @@ class Aura_Certificates_Templates {
                 wp_send_json_error( [ 'message' => __( 'Plantilla no encontrada.', 'aura-suite' ) ], 404 );
             }
 
-            $wpdb->update(
+            $updated = $wpdb->update(
                 $table,
                 [
                     'name'        => $name,
@@ -232,6 +233,10 @@ class Aura_Certificates_Templates {
                 [ '%s', '%s', '%s', '%s', '%f', '%f', '%s', '%s' ],
                 [ '%d' ]
             );
+
+            if ( false === $updated ) {
+                wp_send_json_error( [ 'message' => __( 'No se pudo actualizar la plantilla en base de datos.', 'aura-suite' ) ] );
+            }
 
             wp_send_json_success( [ 'id' => $id, 'message' => __( 'Plantilla actualizada.', 'aura-suite' ) ] );
 
@@ -251,7 +256,7 @@ class Aura_Certificates_Templates {
                 $unique_slug = $base_slug . '-' . $counter;
             }
 
-            $wpdb->insert(
+            $inserted = $wpdb->insert(
                 $table,
                 [
                     'name'        => $name,
@@ -271,6 +276,10 @@ class Aura_Certificates_Templates {
             );
 
             $new_id = (int) $wpdb->insert_id;
+
+            if ( false === $inserted || $new_id <= 0 ) {
+                wp_send_json_error( [ 'message' => __( 'No se pudo guardar la plantilla en base de datos.', 'aura-suite' ) ] );
+            }
 
             wp_send_json_success( [
                 'id'      => $new_id,

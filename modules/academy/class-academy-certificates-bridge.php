@@ -130,29 +130,35 @@ class Aura_Academy_Certificates_Bridge {
 		$grade_label = self::calculate_enrollment_grade_label( $enrollment_id );
 		$doc_id      = self::resolve_user_document_id( (int) $user->ID, (int) ( $enrollment->student_id ?? 0 ) );
 
+		$default_city = class_exists( 'Aura_Certificates_Settings' )
+			? sanitize_text_field( (string) Aura_Certificates_Settings::get( 'default_city', '' ) )
+			: '';
+
 		$payload = array(
-			'recipient_type'     => 'wp_user',
-			'wp_user_id'         => (int) $user->ID,
-			'student_id'         => ! empty( $enrollment->student_id ) ? (int) $enrollment->student_id : 0,
-			'enrollment_id'      => $enrollment_id,
-			'recipient_name'     => $recipient_name,
-			'recipient_email'    => (string) $user->user_email,
-			'recipient_document' => $doc_id,
-			'course_name'        => (string) $course->title,
-			'program_name'       => (string) ( $course->area_name ?: ( $course->category_name ?: __( 'Academia LMS', 'aura-suite' ) ) ),
-			'instructor_name'    => (string) ( $course->instructor_name ?: '' ),
-			'category'           => (string) ( $course->category_name ?: __( 'Curso en Línea', 'aura-suite' ) ),
-			'hours'              => $hours_label,
-			'grade'              => $grade_label,
-			'graduation_date'    => ! empty( $enrollment->completed_at ) ? substr( (string) $enrollment->completed_at, 0, 10 ) : current_time( 'Y-m-d' ),
-			'template_id'        => $resolved_tpl,
-			'description'        => sprintf(
+			'recipient_type'       => 'wp_user',
+			'recipient_type_label' => __( 'Estudiante', 'aura-suite' ),
+			'wp_user_id'           => (int) $user->ID,
+			'student_id'           => ! empty( $enrollment->student_id ) ? (int) $enrollment->student_id : 0,
+			'enrollment_id'        => $enrollment_id,
+			'recipient_name'       => $recipient_name,
+			'recipient_email'      => (string) $user->user_email,
+			'recipient_document'   => $doc_id,
+			'course_name'          => (string) $course->title,
+			'program_name'         => (string) ( $course->area_name ?: ( $course->category_name ?: __( 'Academia LMS', 'aura-suite' ) ) ),
+			'instructor_name'      => (string) ( $course->instructor_name ?: '' ),
+			'category'             => (string) ( $course->category_name ?: __( 'Curso en Línea', 'aura-suite' ) ),
+			'hours'                => $hours_label,
+			'grade'                => $grade_label,
+			'city'                 => $default_city ?: __( 'Campus Virtual', 'aura-suite' ),
+			'graduation_date'      => ! empty( $enrollment->completed_at ) ? substr( (string) $enrollment->completed_at, 0, 10 ) : current_time( 'Y-m-d' ),
+			'template_id'          => $resolved_tpl,
+			'description'          => sprintf(
 				/* translators: %s: título del curso */
 				__( 'Por haber completado satisfactoriamente el curso "%s".', 'aura-suite' ),
 				$course->title
 			),
-			'send_email'         => false,
-			'send_whatsapp'      => false,
+			'send_email'           => false,
+			'send_whatsapp'        => false,
 		);
 
 		$result = Aura_Certificates_Issuer::issue_custom_certificate( $payload );
@@ -276,7 +282,7 @@ class Aura_Academy_Certificates_Bridge {
 		) );
 
 		if ( $total_sec <= 0 ) {
-			return '';
+			return __( 'Modalidad Virtual', 'aura-suite' );
 		}
 
 		$hours = max( 1, (int) ceil( $total_sec / 3600 ) );
@@ -321,7 +327,7 @@ class Aura_Academy_Certificates_Bridge {
 		}
 
 		if ( empty( $scores ) ) {
-			return '';
+			return __( 'Aprobado (100%)', 'aura-suite' );
 		}
 
 		$avg = round( array_sum( $scores ) / count( $scores ), 1 );

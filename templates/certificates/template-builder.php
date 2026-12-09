@@ -221,10 +221,15 @@ document.documentElement.classList.add('aura-cb-fullscreen-mode');
                 <div class="aura-cb-side-pane" data-lpane-content="designs">
                     <div class="aura-cb-pane-label"><?php esc_html_e( 'Plantillas de Inicio Rápido', 'aura-suite' ); ?></div>
                     <p class="aura-cb-help-tiny" style="margin-bottom:6px;">
-                        <?php esc_html_e( '13 diseños profesionales adaptables a A4 y Carta (incluyen foto de estudiante y hasta 4 firmas).', 'aura-suite' ); ?>
+                        <?php esc_html_e( '17 diseños profesionales adaptables a A4 y Carta (incluyen 4 diseños para Academia LMS, foto de estudiante y hasta 4 firmas).', 'aura-suite' ); ?>
                     </p>
+                    <div class="aura-cb-academy-sample-box" id="aura-cb-academy-course-sample-wrap" style="display:none;">
+                        <label for="aura-cb-academy-course-sample">🎓 <?php esc_html_e( 'Probar con curso de Academia LMS', 'aura-suite' ); ?></label>
+                        <select id="aura-cb-academy-course-sample" class="aura-input"></select>
+                    </div>
                     <div class="aura-cb-preset-filter-bar" id="aura-cb-preset-filters">
                         <button type="button" class="aura-cb-preset-filter is-active" data-filter="all"><?php esc_html_e( 'Todas', 'aura-suite' ); ?></button>
+                        <button type="button" class="aura-cb-preset-filter" data-filter="academy">🎓 <?php esc_html_e( 'Academia', 'aura-suite' ); ?></button>
                         <button type="button" class="aura-cb-preset-filter" data-filter="photo">👤 <?php esc_html_e( 'Con Foto', 'aura-suite' ); ?></button>
                         <button type="button" class="aura-cb-preset-filter" data-filter="landscape"><?php esc_html_e( 'Horizontal', 'aura-suite' ); ?></button>
                         <button type="button" class="aura-cb-preset-filter" data-filter="portrait"><?php esc_html_e( 'Vertical', 'aura-suite' ); ?></button>

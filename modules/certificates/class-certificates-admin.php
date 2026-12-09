@@ -302,6 +302,7 @@ class Aura_Certificates_Admin {
                     'dynamicVars'     => Aura_Certificates_Templates::get_dynamic_variables_list(),
                     'signers'         => Aura_Certificates_Signers::get_active_signers_for_js(),
                     'prebuiltDesigns' => self::get_prebuilt_designs(),
+                    'academyCourses'  => self::get_academy_courses_for_builder(),
                     'clipartLibrary'  => self::get_clipart_library(),
                 ]
             ) );
@@ -350,6 +351,10 @@ class Aura_Certificates_Admin {
      */
     private static function get_prebuilt_designs(): array {
         return [
+            self::preset_academy_diploma_indigo(),
+            self::preset_academy_credencial_foto(),
+            self::preset_academy_dark_masterclass(),
+            self::preset_academy_vertical_foto(),
             self::preset_diploma_clasico_dorado(),
             self::preset_credencial_academica_foto(),
             self::preset_academico_azul_real(),
@@ -363,6 +368,442 @@ class Aura_Certificates_Admin {
             self::preset_ejecutivo_foto_vertical(),
             self::preset_reconocimiento_honorifico(),
             self::preset_gala_excelencia_carta(),
+        ];
+    }
+
+    /**
+     * Obtiene el catálogo resumido de cursos de Academia LMS para pruebas y plantillas rápidas.
+     */
+    private static function get_academy_courses_for_builder(): array {
+        if ( ! class_exists( 'Aura_Academy_Courses' ) ) {
+            return [];
+        }
+
+        global $wpdb;
+        $t_courses = $wpdb->prefix . 'aura_academy_courses';
+        $t_lessons = $wpdb->prefix . 'aura_academy_lessons';
+
+        if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $t_courses ) ) !== $t_courses ) {
+            return [];
+        }
+
+        $res   = Aura_Academy_Courses::get_list( [ 'per_page' => 30 ] );
+        $items = $res['items'] ?? [];
+        if ( empty( $items ) ) {
+            return [];
+        }
+
+        $has_lessons = ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $t_lessons ) ) === $t_lessons );
+        $out         = [];
+
+        foreach ( $items as $c ) {
+            $cid       = (int) $c->id;
+            $total_sec = (int) ( $c->duration_sec ?? 0 );
+            if ( $total_sec <= 0 && $has_lessons ) {
+                $total_sec = (int) $wpdb->get_var( $wpdb->prepare(
+                    "SELECT COALESCE(SUM(duration_sec), 0) FROM `{$t_lessons}` WHERE course_id = %d AND status = 'published'",
+                    $cid
+                ) );
+            }
+
+            if ( $total_sec > 0 ) {
+                $hours       = max( 1, (int) ceil( $total_sec / 3600 ) );
+                $hours_label = sprintf(
+                    /* translators: %d: número de horas académicas */
+                    _n( '%d hora', '%d horas', $hours, 'aura-suite' ),
+                    $hours
+                );
+            } else {
+                $hours_label = __( 'Modalidad Virtual', 'aura-suite' );
+            }
+
+            $title        = (string) ( $c->title ?? '' );
+            $program_name = (string) ( ! empty( $c->area_name ) ? $c->area_name : ( ! empty( $c->category_name ) ? $c->category_name : __( 'Academia LMS', 'aura-suite' ) ) );
+            $cat_name     = (string) ( ! empty( $c->category_name ) ? $c->category_name : __( 'Curso en Línea', 'aura-suite' ) );
+            $instructor   = (string) ( $c->instructor_name ?? '' );
+            $desc         = sprintf(
+                /* translators: %s: título del curso LMS */
+                __( 'Por haber completado satisfactoriamente el curso "%s".', 'aura-suite' ),
+                $title
+            );
+
+            $out[] = [
+                'id'              => $cid,
+                'title'           => $title,
+                'program_name'    => $program_name,
+                'category_name'   => $cat_name,
+                'instructor_name' => $instructor ?: __( 'Equipo Docente', 'aura-suite' ),
+                'hours_label'     => $hours_label,
+                'description'     => $desc,
+            ];
+        }
+
+        return $out;
+    }
+
+    // ─── LMS 1. Academia LMS — Diploma Moderno E-Learning (A4 Landscape) ──
+    private static function preset_academy_diploma_indigo(): array {
+        $w = 1122;
+        $h = 794;
+
+        $objects = [
+            // Cabecera y acento lateral LMS índigo
+            [ 'type' => 'rect', 'left' => 0, 'top' => 0, 'width' => $w, 'height' => 14, 'fill' => '#4f46e5', 'stroke' => null ],
+            [ 'type' => 'rect', 'left' => 26, 'top' => 30, 'width' => $w - 52, 'height' => $h - 56,
+              'fill' => 'transparent', 'stroke' => '#c7d2fe', 'strokeWidth' => 2, 'perPixelTargetFind' => true, 'targetFindTolerance' => 8 ],
+            [ 'type' => 'rect', 'left' => 36, 'top' => 40, 'width' => $w - 72, 'height' => $h - 76,
+              'fill' => 'transparent', 'stroke' => '#4f46e5', 'strokeWidth' => 1, 'perPixelTargetFind' => true, 'targetFindTolerance' => 8 ],
+
+            // Encabezado institución y categoría del curso
+            [ 'type' => 'textbox', 'left' => 80, 'top' => 64, 'width' => 660,
+              'text' => '{organizacion}', 'fontSize' => 15, 'fontFamily' => 'Montserrat',
+              'fontWeight' => 'bold', 'fill' => '#3730a3', 'textAlign' => 'left', 'charSpacing' => 180 ],
+            [ 'type' => 'rect', 'left' => 800, 'top' => 60, 'width' => 242, 'height' => 30,
+              'fill' => '#eef2ff', 'stroke' => '#c7d2fe', 'strokeWidth' => 1, 'rx' => 15, 'ry' => 15 ],
+            [ 'type' => 'textbox', 'left' => 806, 'top' => 67, 'width' => 230,
+              'text' => '{categoria}', 'fontSize' => 12, 'fontFamily' => 'Montserrat',
+              'fontWeight' => 'bold', 'fill' => '#4338ca', 'textAlign' => 'center' ],
+
+            [ 'type' => 'textbox', 'left' => 80, 'top' => 112, 'width' => 962,
+              'text' => 'CERTIFICADO DE FINALIZACIÓN', 'fontSize' => 38, 'fontFamily' => 'Montserrat',
+              'fontWeight' => 'bold', 'fill' => '#0f172a', 'textAlign' => 'center', 'charSpacing' => 70 ],
+            [ 'type' => 'rect', 'left' => 451, 'top' => 168, 'width' => 220, 'height' => 3, 'fill' => '#6366f1', 'stroke' => null ],
+
+            [ 'type' => 'textbox', 'left' => 80, 'top' => 192, 'width' => 962,
+              'text' => 'Se otorga el presente certificado a:',
+              'fontSize' => 16, 'fontFamily' => 'Lato', 'fill' => '#475569', 'textAlign' => 'center' ],
+
+            [ 'type' => 'textbox', 'left' => 80, 'top' => 226, 'width' => 962,
+              'text' => '{nombre_completo}', 'fontSize' => 46, 'fontFamily' => 'Playfair Display',
+              'fontWeight' => 'bold', 'fill' => '#312e81', 'textAlign' => 'center' ],
+            [ 'type' => 'textbox', 'left' => 80, 'top' => 286, 'width' => 962,
+              'text' => 'Documento: {documento}  •  {tipo_destinatario}',
+              'fontSize' => 13, 'fontFamily' => 'Lato', 'fill' => '#64748b', 'textAlign' => 'center' ],
+
+            [ 'type' => 'textbox', 'left' => 100, 'top' => 324, 'width' => 922,
+              'text' => 'Por haber completado satisfactoriamente el curso:',
+              'fontSize' => 15, 'fontFamily' => 'Lato', 'fill' => '#334155', 'textAlign' => 'center' ],
+            [ 'type' => 'textbox', 'left' => 80, 'top' => 356, 'width' => 962,
+              'text' => '{curso}', 'fontSize' => 30, 'fontFamily' => 'Montserrat',
+              'fontWeight' => 'bold', 'fill' => '#0f172a', 'textAlign' => 'center' ],
+            [ 'type' => 'textbox', 'left' => 130, 'top' => 404, 'width' => 862,
+              'text' => '{descripcion}', 'fontSize' => 14, 'fontFamily' => 'Lato',
+              'fontStyle' => 'italic', 'fill' => '#64748b', 'textAlign' => 'center' ],
+
+            // Banda de métricas LMS (Programa, Horas, Calificación, Instructor, Graduación)
+            [ 'type' => 'rect', 'left' => 80, 'top' => 462, 'width' => 962, 'height' => 64,
+              'fill' => '#f8fafc', 'stroke' => '#e2e8f0', 'strokeWidth' => 1, 'rx' => 10, 'ry' => 10 ],
+            [ 'type' => 'textbox', 'left' => 96, 'top' => 476, 'width' => 930,
+              'text' => "Programa / Área: {programa}   •   Duración: {horas}   •   Calificación: {calificacion}\nInstructor: {instructor}   •   Aprobado el {fecha_graduacion}",
+              'fontSize' => 13, 'fontFamily' => 'Lato', 'fill' => '#334155', 'textAlign' => 'center', 'lineHeight' => 1.55 ],
+
+            // 2 Firmas + QR
+            [ 'type' => 'rect', 'left' => 170, 'top' => 560, 'width' => 170, 'height' => 58,
+              'fill' => 'transparent', 'stroke' => '#cbd5e1', 'strokeWidth' => 1, 'strokeDashArray' => [4, 4],
+              'name' => 'signer_slot_1', 'auraElementType' => 'signer_sig', 'signerSlot' => 1 ],
+            [ 'type' => 'line', 'left' => 135, 'top' => 626, 'x1' => 0, 'y1' => 0, 'x2' => 240, 'y2' => 0, 'stroke' => '#312e81', 'strokeWidth' => 1.5 ],
+            [ 'type' => 'textbox', 'left' => 125, 'top' => 636, 'width' => 260,
+              'text' => "{firmante_1_nombre}\n{firmante_1_cargo}", 'fontSize' => 12.5, 'fontFamily' => 'Lato', 'fill' => '#1e293b', 'textAlign' => 'center' ],
+
+            [ 'type' => 'rect', 'left' => 505, 'top' => 560, 'width' => 170, 'height' => 58,
+              'fill' => 'transparent', 'stroke' => '#cbd5e1', 'strokeWidth' => 1, 'strokeDashArray' => [4, 4],
+              'name' => 'signer_slot_2', 'auraElementType' => 'signer_sig', 'signerSlot' => 2 ],
+            [ 'type' => 'line', 'left' => 470, 'top' => 626, 'x1' => 0, 'y1' => 0, 'x2' => 240, 'y2' => 0, 'stroke' => '#312e81', 'strokeWidth' => 1.5 ],
+            [ 'type' => 'textbox', 'left' => 460, 'top' => 636, 'width' => 260,
+              'text' => "{firmante_2_nombre}\n{firmante_2_cargo}", 'fontSize' => 12.5, 'fontFamily' => 'Lato', 'fill' => '#1e293b', 'textAlign' => 'center' ],
+
+            [ 'type' => 'rect', 'left' => 926, 'top' => 556, 'width' => 98, 'height' => 98,
+              'fill' => '#ffffff', 'stroke' => '#4f46e5', 'strokeWidth' => 1.5,
+              'name' => 'qr_placeholder', 'auraElementType' => 'qr' ],
+            [ 'type' => 'textbox', 'left' => 866, 'top' => 664, 'width' => 210,
+              'text' => "Folio: {folio}\nCód: {codigo_verificacion}",
+              'fontSize' => 10.5, 'fontFamily' => 'Courier New', 'fill' => '#475569', 'textAlign' => 'center' ],
+            [ 'type' => 'textbox', 'left' => 80, 'top' => 706, 'width' => 680,
+              'text' => 'Emitido el {fecha_emision_larga}  •  Verificar en {url_verificacion}',
+              'fontSize' => 11, 'fontFamily' => 'Lato', 'fill' => '#64748b', 'textAlign' => 'left' ],
+        ];
+
+        return [
+            'name'        => __( 'Academia LMS — Diploma E-Learning', 'aura-suite' ),
+            'orientation' => 'landscape',
+            'accent'      => '#4f46e5',
+            'is_academy'  => true,
+            'description' => __( 'Diseñado para Academia LMS con curso, instructor, horas, calificación y QR', 'aura-suite' ),
+            'json'        => [
+                'version'    => '5.3.1',
+                'background' => '#ffffff',
+                'objects'    => $objects,
+            ],
+        ];
+    }
+
+    // ─── LMS 2. Academia LMS — Credencial con Foto (A4 Landscape) ──
+    private static function preset_academy_credencial_foto(): array {
+        $w = 1122;
+        $h = 794;
+
+        $objects = [
+            // Panel lateral izquierdo Academia
+            [ 'type' => 'rect', 'left' => 0, 'top' => 0, 'width' => 310, 'height' => $h, 'fill' => '#1e1b4b', 'stroke' => null ],
+            [ 'type' => 'rect', 'left' => 310, 'top' => 0, 'width' => 6, 'height' => $h, 'fill' => '#10b981', 'stroke' => null ],
+
+            // Foto circular estudiante LMS
+            [ 'type' => 'rect', 'left' => 85, 'top' => 68, 'width' => 140, 'height' => 140,
+              'fill' => '#312e81', 'stroke' => '#10b981', 'strokeWidth' => 4,
+              'rx' => 70, 'ry' => 70,
+              'name' => 'student_photo_placeholder',
+              'auraElementType' => 'student_photo',
+              'auraPhotoShape' => 'circle',
+              'auraPhotoRadius' => 70,
+              'auraPhotoPad' => 4,
+              'auraPhotoBorderStyle' => 'double',
+              'shadow' => [ 'color' => 'rgba(0,0,0,0.35)', 'blur' => 12, 'offsetX' => 0, 'offsetY' => 4 ] ],
+
+            [ 'type' => 'textbox', 'left' => 28, 'top' => 228, 'width' => 254,
+              'text' => "ACADEMIA LMS\n{tipo_destinatario}", 'fontSize' => 12.5, 'fontFamily' => 'Montserrat',
+              'fontWeight' => 'bold', 'fill' => '#6ee7b7', 'textAlign' => 'center', 'charSpacing' => 140 ],
+            [ 'type' => 'rect', 'left' => 75, 'top' => 278, 'width' => 160, 'height' => 1.5, 'fill' => '#4f46e5', 'stroke' => null ],
+            [ 'type' => 'textbox', 'left' => 28, 'top' => 298, 'width' => 254,
+              'text' => "Documento: {documento}\nCategoría: {categoria}\nDuración: {horas}\nCalificación: {calificacion}\nGraduación: {fecha_graduacion}",
+              'fontSize' => 12, 'fontFamily' => 'Lato', 'fill' => '#e2e8f0', 'textAlign' => 'center', 'lineHeight' => 1.6 ],
+
+            // QR en panel lateral
+            [ 'type' => 'rect', 'left' => 103, 'top' => 540, 'width' => 104, 'height' => 104,
+              'fill' => '#ffffff', 'stroke' => '#10b981', 'strokeWidth' => 2,
+              'name' => 'qr_placeholder', 'auraElementType' => 'qr' ],
+            [ 'type' => 'textbox', 'left' => 28, 'top' => 656, 'width' => 254,
+              'text' => "FOLIO: {folio}\nCÓD: {codigo_verificacion}",
+              'fontSize' => 11, 'fontFamily' => 'Courier New', 'fill' => '#a5b4fc', 'textAlign' => 'center' ],
+
+            // Cuerpo principal
+            [ 'type' => 'textbox', 'left' => 360, 'top' => 66, 'width' => 700,
+              'text' => '{organizacion}  •  {programa}', 'fontSize' => 14.5, 'fontFamily' => 'Montserrat',
+              'fontWeight' => 'bold', 'fill' => '#4f46e5', 'textAlign' => 'left', 'charSpacing' => 120 ],
+            [ 'type' => 'textbox', 'left' => 360, 'top' => 102, 'width' => 700,
+              'text' => 'ACREDITACIÓN ACADÉMICA', 'fontSize' => 35, 'fontFamily' => 'Montserrat',
+              'fontWeight' => 'bold', 'fill' => '#0f172a', 'textAlign' => 'left', 'charSpacing' => 60 ],
+            [ 'type' => 'rect', 'left' => 360, 'top' => 154, 'width' => 180, 'height' => 3.5, 'fill' => '#10b981', 'stroke' => null ],
+
+            [ 'type' => 'textbox', 'left' => 360, 'top' => 186, 'width' => 700,
+              'text' => 'Se certifica que el estudiante:',
+              'fontSize' => 16, 'fontFamily' => 'Lato', 'fill' => '#64748b', 'textAlign' => 'left' ],
+            [ 'type' => 'textbox', 'left' => 360, 'top' => 222, 'width' => 700,
+              'text' => '{nombre_completo}', 'fontSize' => 44, 'fontFamily' => 'Playfair Display',
+              'fontWeight' => 'bold', 'fill' => '#1e1b4b', 'textAlign' => 'left' ],
+
+            [ 'type' => 'textbox', 'left' => 360, 'top' => 294, 'width' => 700,
+              'text' => 'Aprobó el curso en línea y sus evaluaciones:',
+              'fontSize' => 15, 'fontFamily' => 'Lato', 'fill' => '#334155', 'textAlign' => 'left' ],
+            [ 'type' => 'textbox', 'left' => 360, 'top' => 328, 'width' => 700,
+              'text' => '{curso}', 'fontSize' => 30, 'fontFamily' => 'Montserrat',
+              'fontWeight' => 'bold', 'fill' => '#0f172a', 'textAlign' => 'left' ],
+            [ 'type' => 'textbox', 'left' => 360, 'top' => 382, 'width' => 690,
+              'text' => '{descripcion}', 'fontSize' => 14, 'fontFamily' => 'Lato',
+              'fontStyle' => 'italic', 'fill' => '#64748b', 'textAlign' => 'left' ],
+            [ 'type' => 'textbox', 'left' => 360, 'top' => 448, 'width' => 690,
+              'text' => 'Instructor / Tutor: {instructor}  •  Emitido: {fecha_emision_larga}',
+              'fontSize' => 13.5, 'fontFamily' => 'Lato', 'fontWeight' => 'bold', 'fill' => '#334155', 'textAlign' => 'left' ],
+
+            // 2 Firmas
+            [ 'type' => 'rect', 'left' => 400, 'top' => 556, 'width' => 170, 'height' => 58,
+              'fill' => 'transparent', 'stroke' => '#cbd5e1', 'strokeWidth' => 1, 'strokeDashArray' => [4, 4],
+              'name' => 'signer_slot_1', 'auraElementType' => 'signer_sig', 'signerSlot' => 1 ],
+            [ 'type' => 'line', 'left' => 365, 'top' => 622, 'x1' => 0, 'y1' => 0, 'x2' => 240, 'y2' => 0, 'stroke' => '#1e1b4b', 'strokeWidth' => 1.5 ],
+            [ 'type' => 'textbox', 'left' => 355, 'top' => 632, 'width' => 260,
+              'text' => "{firmante_1_nombre}\n{firmante_1_cargo}", 'fontSize' => 13, 'fontFamily' => 'Lato', 'fill' => '#1e293b', 'textAlign' => 'center' ],
+
+            [ 'type' => 'rect', 'left' => 755, 'top' => 556, 'width' => 170, 'height' => 58,
+              'fill' => 'transparent', 'stroke' => '#cbd5e1', 'strokeWidth' => 1, 'strokeDashArray' => [4, 4],
+              'name' => 'signer_slot_2', 'auraElementType' => 'signer_sig', 'signerSlot' => 2 ],
+            [ 'type' => 'line', 'left' => 720, 'top' => 622, 'x1' => 0, 'y1' => 0, 'x2' => 240, 'y2' => 0, 'stroke' => '#1e1b4b', 'strokeWidth' => 1.5 ],
+            [ 'type' => 'textbox', 'left' => 710, 'top' => 632, 'width' => 260,
+              'text' => "{firmante_2_nombre}\n{firmante_2_cargo}", 'fontSize' => 13, 'fontFamily' => 'Lato', 'fill' => '#1e293b', 'textAlign' => 'center' ],
+        ];
+
+        return [
+            'name'        => __( 'Academia LMS — Credencial con Foto', 'aura-suite' ),
+            'orientation' => 'landscape',
+            'accent'      => '#10b981',
+            'is_academy'  => true,
+            'description' => __( 'Credencial LMS con foto circular del estudiante, instructor, nota y QR', 'aura-suite' ),
+            'json'        => [
+                'version'    => '5.3.1',
+                'background' => '#ffffff',
+                'objects'    => $objects,
+            ],
+        ];
+    }
+
+    // ─── LMS 3. Academia LMS — Masterclass / Bootcamp Dark Tech ───
+    private static function preset_academy_dark_masterclass(): array {
+        $w = 1122;
+        $h = 794;
+
+        $objects = [
+            [ 'type' => 'rect', 'left' => 26, 'top' => 26, 'width' => $w - 52, 'height' => $h - 52,
+              'fill' => 'transparent', 'stroke' => '#22d3ee', 'strokeWidth' => 2, 'perPixelTargetFind' => true, 'targetFindTolerance' => 8 ],
+            [ 'type' => 'rect', 'left' => 0, 'top' => 0, 'width' => 14, 'height' => $h, 'fill' => '#06b6d4', 'stroke' => null ],
+
+            [ 'type' => 'textbox', 'left' => 76, 'top' => 64, 'width' => 650,
+              'text' => '{organizacion}  •  {programa}', 'fontSize' => 15, 'fontFamily' => 'Montserrat',
+              'fontWeight' => 'bold', 'fill' => '#22d3ee', 'textAlign' => 'left', 'charSpacing' => 160 ],
+            [ 'type' => 'rect', 'left' => 812, 'top' => 60, 'width' => 240, 'height' => 28,
+              'fill' => '#164e63', 'stroke' => '#22d3ee', 'strokeWidth' => 1, 'rx' => 14, 'ry' => 14 ],
+            [ 'type' => 'textbox', 'left' => 818, 'top' => 66, 'width' => 228,
+              'text' => '{categoria}', 'fontSize' => 11.5, 'fontFamily' => 'Montserrat',
+              'fontWeight' => 'bold', 'fill' => '#cffafe', 'textAlign' => 'center' ],
+
+            [ 'type' => 'textbox', 'left' => 76, 'top' => 112, 'width' => 960,
+              'text' => 'CERTIFICADO DIGITAL DE COMPETENCIA', 'fontSize' => 30, 'fontFamily' => 'Montserrat',
+              'fontWeight' => 'bold', 'fill' => '#f8fafc', 'textAlign' => 'left', 'charSpacing' => 80 ],
+            [ 'type' => 'textbox', 'left' => 76, 'top' => 176, 'width' => 960,
+              'text' => 'Otorgado a:', 'fontSize' => 15, 'fontFamily' => 'Lato', 'fill' => '#94a3b8', 'textAlign' => 'left' ],
+            [ 'type' => 'textbox', 'left' => 76, 'top' => 210, 'width' => 960,
+              'text' => '{nombre_completo}', 'fontSize' => 48, 'fontFamily' => 'Playfair Display',
+              'fontWeight' => 'bold', 'fill' => '#ffffff', 'textAlign' => 'left' ],
+            [ 'type' => 'textbox', 'left' => 76, 'top' => 280, 'width' => 960,
+              'text' => 'ID: {documento}   •   Intensidad: {horas}   •   Resultado: {calificacion}   •   Fecha: {fecha_graduacion}',
+              'fontSize' => 13.5, 'fontFamily' => 'Lato', 'fill' => '#cbd5e1', 'textAlign' => 'left' ],
+
+            [ 'type' => 'rect', 'left' => 76, 'top' => 322, 'width' => 970, 'height' => 1.5, 'fill' => '#1e293b', 'stroke' => null ],
+
+            [ 'type' => 'textbox', 'left' => 76, 'top' => 348, 'width' => 960,
+              'text' => '{curso}', 'fontSize' => 32, 'fontFamily' => 'Montserrat',
+              'fontWeight' => 'bold', 'fill' => '#38bdf8', 'textAlign' => 'left' ],
+            [ 'type' => 'textbox', 'left' => 76, 'top' => 402, 'width' => 820,
+              'text' => '{descripcion}', 'fontSize' => 14.5, 'fontFamily' => 'Lato',
+              'fill' => '#94a3b8', 'textAlign' => 'left' ],
+            [ 'type' => 'textbox', 'left' => 76, 'top' => 458, 'width' => 740,
+              'text' => 'Docente / Instructor: {instructor}  •  Emitido: {fecha_emision_larga}',
+              'fontSize' => 13.5, 'fontFamily' => 'Lato', 'fill' => '#e2e8f0', 'textAlign' => 'left' ],
+
+            // 2 Firmas + QR
+            [ 'type' => 'rect', 'left' => 120, 'top' => 548, 'width' => 170, 'height' => 56,
+              'fill' => 'transparent', 'stroke' => '#334155', 'strokeWidth' => 1, 'strokeDashArray' => [4, 4],
+              'name' => 'signer_slot_1', 'auraElementType' => 'signer_sig', 'signerSlot' => 1 ],
+            [ 'type' => 'line', 'left' => 85, 'top' => 612, 'x1' => 0, 'y1' => 0, 'x2' => 240, 'y2' => 0, 'stroke' => '#22d3ee', 'strokeWidth' => 1.5 ],
+            [ 'type' => 'textbox', 'left' => 76, 'top' => 622, 'width' => 260,
+              'text' => "{firmante_1_nombre}\n{firmante_1_cargo}", 'fontSize' => 12.5, 'fontFamily' => 'Lato', 'fill' => '#e2e8f0', 'textAlign' => 'center' ],
+
+            [ 'type' => 'rect', 'left' => 440, 'top' => 548, 'width' => 170, 'height' => 56,
+              'fill' => 'transparent', 'stroke' => '#334155', 'strokeWidth' => 1, 'strokeDashArray' => [4, 4],
+              'name' => 'signer_slot_2', 'auraElementType' => 'signer_sig', 'signerSlot' => 2 ],
+            [ 'type' => 'line', 'left' => 405, 'top' => 612, 'x1' => 0, 'y1' => 0, 'x2' => 240, 'y2' => 0, 'stroke' => '#22d3ee', 'strokeWidth' => 1.5 ],
+            [ 'type' => 'textbox', 'left' => 395, 'top' => 622, 'width' => 260,
+              'text' => "{firmante_2_nombre}\n{firmante_2_cargo}", 'fontSize' => 12.5, 'fontFamily' => 'Lato', 'fill' => '#e2e8f0', 'textAlign' => 'center' ],
+
+            [ 'type' => 'rect', 'left' => 926, 'top' => 538, 'width' => 104, 'height' => 104,
+              'fill' => '#ffffff', 'stroke' => '#22d3ee', 'strokeWidth' => 2,
+              'name' => 'qr_placeholder', 'auraElementType' => 'qr' ],
+            [ 'type' => 'textbox', 'left' => 856, 'top' => 652, 'width' => 224,
+              'text' => "Folio: {folio}\nCód: {codigo_verificacion}",
+              'fontSize' => 11, 'fontFamily' => 'Courier New', 'fill' => '#94a3b8', 'textAlign' => 'center' ],
+        ];
+
+        return [
+            'name'        => __( 'Academia LMS — Bootcamp / Tech Dark', 'aura-suite' ),
+            'orientation' => 'landscape',
+            'accent'      => '#06b6d4',
+            'is_academy'  => true,
+            'description' => __( 'Estética oscura tecnológica para cursos en línea y certificaciones técnicas', 'aura-suite' ),
+            'json'        => [
+                'version'    => '5.3.1',
+                'background' => '#0f172a',
+                'objects'    => $objects,
+            ],
+        ];
+    }
+
+    // ─── LMS 4. Academia LMS — Vertical Universitario con Foto (A4 Portrait) ──
+    private static function preset_academy_vertical_foto(): array {
+        $w = 794;
+        $h = 1122;
+
+        $objects = [
+            [ 'type' => 'rect', 'left' => 0, 'top' => 0, 'width' => $w, 'height' => 184, 'fill' => '#312e81', 'stroke' => null ],
+            [ 'type' => 'rect', 'left' => 0, 'top' => 184, 'width' => $w, 'height' => 6, 'fill' => '#f59e0b', 'stroke' => null ],
+            [ 'type' => 'rect', 'left' => 30, 'top' => 210, 'width' => $w - 60, 'height' => $h - 240,
+              'fill' => 'transparent', 'stroke' => '#c7d2fe', 'strokeWidth' => 1.5, 'perPixelTargetFind' => true, 'targetFindTolerance' => 8 ],
+
+            [ 'type' => 'textbox', 'left' => 50, 'top' => 36, 'width' => $w - 100,
+              'text' => '{organizacion}  •  {categoria}', 'fontSize' => 13.5, 'fontFamily' => 'Montserrat',
+              'fontWeight' => 'bold', 'fill' => '#fde68a', 'textAlign' => 'center', 'charSpacing' => 150 ],
+            [ 'type' => 'textbox', 'left' => 50, 'top' => 68, 'width' => $w - 100,
+              'text' => 'CERTIFICADO ACADÉMICO LMS', 'fontSize' => 29, 'fontFamily' => 'Cinzel',
+              'fontWeight' => 'bold', 'fill' => '#ffffff', 'textAlign' => 'center', 'charSpacing' => 70 ],
+
+            // Foto estudiante
+            [ 'type' => 'rect', 'left' => 332, 'top' => 126, 'width' => 130, 'height' => 130,
+              'fill' => '#ffffff', 'stroke' => '#f59e0b', 'strokeWidth' => 4,
+              'rx' => 65, 'ry' => 65,
+              'name' => 'student_photo_placeholder',
+              'auraElementType' => 'student_photo',
+              'auraPhotoShape' => 'circle',
+              'auraPhotoRadius' => 65,
+              'auraPhotoPad' => 4,
+              'auraPhotoBorderStyle' => 'double',
+              'shadow' => [ 'color' => 'rgba(15,23,42,0.28)', 'blur' => 12, 'offsetX' => 0, 'offsetY' => 4 ] ],
+
+            [ 'type' => 'textbox', 'left' => 60, 'top' => 278, 'width' => $w - 120,
+              'text' => 'Se certifica que {tipo_destinatario}:', 'fontSize' => 15.5, 'fontFamily' => 'Lato',
+              'fill' => '#64748b', 'textAlign' => 'center' ],
+            [ 'type' => 'textbox', 'left' => 50, 'top' => 314, 'width' => $w - 100,
+              'text' => '{nombre_completo}', 'fontSize' => 40, 'fontFamily' => 'Playfair Display',
+              'fontWeight' => 'bold', 'fill' => '#1e1b4b', 'textAlign' => 'center' ],
+            [ 'type' => 'textbox', 'left' => 80, 'top' => 372, 'width' => $w - 160,
+              'text' => 'Documento: {documento}', 'fontSize' => 13.5, 'fontFamily' => 'Montserrat',
+              'fontWeight' => 'bold', 'fill' => '#4338ca', 'textAlign' => 'center' ],
+
+            [ 'type' => 'rect', 'left' => 277, 'top' => 408, 'width' => 240, 'height' => 2, 'fill' => '#e2e8f0', 'stroke' => null ],
+
+            [ 'type' => 'textbox', 'left' => 60, 'top' => 436, 'width' => $w - 120,
+              'text' => 'Completó y aprobó satisfactoriamente el curso en línea:',
+              'fontSize' => 15.5, 'fontFamily' => 'Lato', 'fill' => '#334155', 'textAlign' => 'center' ],
+            [ 'type' => 'textbox', 'left' => 60, 'top' => 474, 'width' => $w - 120,
+              'text' => '{curso}', 'fontSize' => 29, 'fontFamily' => 'Montserrat',
+              'fontWeight' => 'bold', 'fill' => '#0f172a', 'textAlign' => 'center' ],
+            [ 'type' => 'textbox', 'left' => 80, 'top' => 544, 'width' => $w - 160,
+              'text' => '{descripcion}', 'fontSize' => 14.5, 'fontFamily' => 'Lato',
+              'fontStyle' => 'italic', 'fill' => '#475569', 'textAlign' => 'center' ],
+
+            [ 'type' => 'textbox', 'left' => 70, 'top' => 622, 'width' => $w - 140,
+              'text' => "Área / Programa: {programa}  •  Intensidad: {horas}\nCalificación: {calificacion}  •  Instructor: {instructor}\nGraduación: {fecha_graduacion}  •  Emitido: {fecha_emision_larga}",
+              'fontSize' => 13.5, 'fontFamily' => 'Lato', 'fill' => '#475569', 'textAlign' => 'center', 'lineHeight' => 1.6 ],
+
+            // 2 Firmas + QR inferior
+            [ 'type' => 'rect', 'left' => 135, 'top' => 764, 'width' => 160, 'height' => 56,
+              'fill' => 'transparent', 'stroke' => '#cbd5e1', 'strokeWidth' => 1, 'strokeDashArray' => [4, 4],
+              'name' => 'signer_slot_1', 'auraElementType' => 'signer_sig', 'signerSlot' => 1 ],
+            [ 'type' => 'line', 'left' => 105, 'top' => 828, 'x1' => 0, 'y1' => 0, 'x2' => 220, 'y2' => 0, 'stroke' => '#1e1b4b', 'strokeWidth' => 1.5 ],
+            [ 'type' => 'textbox', 'left' => 95, 'top' => 838, 'width' => 240,
+              'text' => "{firmante_1_nombre}\n{firmante_1_cargo}", 'fontSize' => 12.5, 'fontFamily' => 'Lato', 'fill' => '#1e293b', 'textAlign' => 'center' ],
+
+            [ 'type' => 'rect', 'left' => 499, 'top' => 764, 'width' => 160, 'height' => 56,
+              'fill' => 'transparent', 'stroke' => '#cbd5e1', 'strokeWidth' => 1, 'strokeDashArray' => [4, 4],
+              'name' => 'signer_slot_2', 'auraElementType' => 'signer_sig', 'signerSlot' => 2 ],
+            [ 'type' => 'line', 'left' => 469, 'top' => 828, 'x1' => 0, 'y1' => 0, 'x2' => 220, 'y2' => 0, 'stroke' => '#1e1b4b', 'strokeWidth' => 1.5 ],
+            [ 'type' => 'textbox', 'left' => 459, 'top' => 838, 'width' => 240,
+              'text' => "{firmante_2_nombre}\n{firmante_2_cargo}", 'fontSize' => 12.5, 'fontFamily' => 'Lato', 'fill' => '#1e293b', 'textAlign' => 'center' ],
+
+            [ 'type' => 'rect', 'left' => 353, 'top' => 922, 'width' => 88, 'height' => 88,
+              'fill' => '#ffffff', 'stroke' => '#4f46e5', 'strokeWidth' => 1.5,
+              'name' => 'qr_placeholder', 'auraElementType' => 'qr' ],
+            [ 'type' => 'textbox', 'left' => 227, 'top' => 1020, 'width' => 340,
+              'text' => 'Folio: {folio}  •  Verificación: {codigo_verificacion}',
+              'fontSize' => 11.5, 'fontFamily' => 'Courier New', 'fill' => '#64748b', 'textAlign' => 'center' ],
+        ];
+
+        return [
+            'name'        => __( 'Academia LMS — Vertical con Foto (A4)', 'aura-suite' ),
+            'orientation' => 'portrait',
+            'accent'      => '#312e81',
+            'is_academy'  => true,
+            'description' => __( 'Diseño vertical con foto del estudiante, instructor, nota y verificación QR', 'aura-suite' ),
+            'json'        => [
+                'version'    => '5.3.1',
+                'background' => '#ffffff',
+                'objects'    => $objects,
+            ],
         ];
     }
 
